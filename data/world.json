@@ -1,0 +1,14 @@
+{
+ "units":"meters", "coordinateSystem":"Y-up, -Z toward valley interior", "spawn":[0,22], "bounds":[-80,80,-96,40],
+ "guide":{"position":[3,19],"model":"bedouin_guide"},
+ "landmarks":[
+ {"id":"pillars","model":"twin_pillars","position":[0,-3],"radius":6.5,"colliders":[[-2.2,0,1.8],[2.4,0.5,2]]},
+ {"id":"arch","model":"sandstone_arch","position":[20,-27],"radius":5,"colliders":[[-6.3,0,2],[6.3,0,2]]},
+ {"id":"split","model":"split_boulder","position":[-8,-52],"radius":6.5,"colliders":[[-2,0,2.6],[2.1,0.1,2.2]]},
+ {"id":"lookout","model":"lookout_cairn","position":[0,-82],"radius":4,"colliders":[[0,0,1.25]]}
+ ],
+ "props":[{"model":"trail_tent","position":[-7,22],"colliders":[[0,0,2.7]]},
+ {"model":"cliff_1","position":[-30,8],"scale":2}, {"model":"cliff_2","position":[-37,-16],"scale":2.1}, {"model":"cliff_3","position":[-44,-43],"scale":2.3}, {"model":"cliff_1","position":[-37,-76],"scale":2.4},
+ {"model":"cliff_3","position":[34,9],"scale":2.1}, {"model":"cliff_2","position":[48,-18],"scale":2}, {"model":"cliff_1","position":[42,-46],"scale":2.2}, {"model":"cliff_3","position":[50,-78],"scale":2.3},
+ {"model":"cliff_2","position":[-65,-95],"scale":2.6}, {"model":"cliff_1","position":[65,-96],"scale":2.4}, {"model":"boulder","position":[9,8]}, {"model":"boulder","position":[-17,-19],"scale":2}, {"model":"boulder","position":[10,-44],"scale":1.5}, {"model":"boulder","position":[-18,-64],"scale":2}]
+}
