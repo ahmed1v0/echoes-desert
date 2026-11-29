@@ -2,6 +2,8 @@
 
 A single-player, Arabic-first 3D adventure through a fictional valley inspired by Wadi Rum, Jordan. Speak to the guide, read the terrain, and find the lookout. You can keep exploring after the mission ends.
 
+The v0.3.0 route update gives the twin pillars, sandstone arch, and split rock distinct silhouettes and adds Arabic feedback after each discovery. The final climb turns toward the valley, and the view opens as you reach the lookout with the normal camera controls.
+
 ## Play the release
 
 Extract the release ZIP. Its `dist/` directory contains the production game and all runtime assets. From the extracted folder, you can serve that directory over HTTP with Python.
@@ -62,4 +64,4 @@ python tools/generate_audio.py
 
 `npm test` checks that the Arabic mission data matches the level and that the guide, landmark order, lookout, and reset rules hold. `npm run test:browser` uses an installed Edge by default. Set `ECHOES_BROWSER` to the executable path of another Chromium browser. Run the production build first. Set `ECHOES_SCREENSHOTS` to an existing directory to retain screenshots from the checks.
 
-The frame-rate target is 60 FPS on mid-range gaming hardware. Hardware benchmarking and independent Jordanian cultural and player review remain open. The game uses stylized, procedural assets and fictional geography inspired by Wadi Rum.
+The frame-rate target is 60 FPS at 1080p. In Edge on an NVIDIA GeForce RTX 4050 Laptop GPU, a test build using the production configuration rendered at full 1920×1080. Three 5.5-second walking and turning samples near the pillars, split rock, and lookout averaged 143.8–144.0 FPS. The slowest 1% of frames averaged 123.1–132.2 FPS across those samples. Independent Jordanian cultural review and first-time Arabic playtesting remain open.

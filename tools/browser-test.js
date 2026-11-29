@@ -12,6 +12,7 @@ const browserOptions = {
 };
 const screenshotDirectory = process.env.ECHOES_SCREENSHOTS;
 const serverOptions = { host: '127.0.0.1', port: 0 };
+const desktopSizes = [{ width: 1366, height: 768 }, { width: 1920, height: 1080 }];
 
 function url(server) {
   return `http://127.0.0.1:${server.address().port}/`;
@@ -35,10 +36,20 @@ async function screenshot(page, name) {
   }
 }
 
+async function captureDesktopViews(page, name) {
+  if (!screenshotDirectory) return;
+  const initialSize = page.viewportSize();
+  for (const size of desktopSizes) {
+    await page.setViewportSize(size);
+    await screenshot(page, `${name}-${size.width}`);
+  }
+  await page.setViewportSize(initialSize);
+}
+
 async function productionSmoke(browser) {
   const server = await preview({ preview: serverOptions, logLevel: 'silent' });
   try {
-    for (const size of [{ width: 1366, height: 768 }, { width: 1920, height: 1080 }]) {
+    for (const size of desktopSizes) {
       const page = await browser.newPage({ viewport: size });
       const errors = collectErrors(page);
       const textures = [];
@@ -218,7 +229,7 @@ async function liveMission(browser) {
     await page.locator('#dialog').waitFor({ state: 'hidden' });
     await screenshot(page, 'split');
     await traverse(page, [[-1, -48], [-1, -58], [5, -72], [5, -79], [3, -82.5]]);
-    await screenshot(page, 'lookout-bend');
+    await captureDesktopViews(page, 'lookout-bend');
     await page.keyboard.down('ArrowLeft');
     await page.waitForFunction(() => {
       const { player, camera } = window.readGameTestState();
@@ -234,7 +245,7 @@ async function liveMission(browser) {
     assert.ok(before.player[1] > 9, 'player is on the upper terrain');
     assert.ok(before.camera[1] > before.player[1], 'camera stays above the lookout surface');
     assert.ok(before.camera[0] - before.player[0] > 3, 'normal camera looks across the valley from the crest');
-    await screenshot(page, 'lookout');
+    await captureDesktopViews(page, 'lookout');
     await page.keyboard.down('ArrowLeft');
     await page.waitForFunction(({ player, camera }) => {
       const current = window.readGameTestState().camera;
