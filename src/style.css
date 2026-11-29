@@ -32,7 +32,10 @@ button {
 }
 
 button:hover { background: #5e3d2d; border-color: var(--sand); }
-button:focus-visible { outline: 2px solid var(--ivory); outline-offset: 3px; }
+button:focus-visible, input:focus-visible, select:focus-visible {
+  outline: 2px solid var(--ivory);
+  outline-offset: 3px;
+}
 button:disabled { opacity: .7; cursor: wait; }
 
 kbd {
@@ -94,15 +97,15 @@ kbd {
 #play:hover { background: #f4bb89; }
 #load { min-height: 1.2em; }
 #game { pointer-events: none; }
-#game button, #dialog { pointer-events: auto; }
+#game button, .game-panel { pointer-events: auto; }
 
-#hud, #dialog, #controls, #prompt, #message, #look {
+#hud, .game-panel, #controls, #prompt, #message, #look {
   position: absolute;
   border: 1px solid var(--edge);
   border-radius: 5px;
 }
 
-#hud, #dialog, #message, #prompt { background: var(--panel); }
+#hud, .game-panel, #message, #prompt { background: var(--panel); }
 
 #hud {
   inset-block-start: 20px;
@@ -133,13 +136,14 @@ kbd {
 }
 
 #controls span { color: #c49c7c; padding-inline: .26ch; }
+#controls #sprintHint { color: inherit; padding: 0; }
 #prompt, #message { padding: 9px 13px; }
 #prompt { bottom: 62px; }
 #message { top: 20px; }
 #prompt:empty, #message:empty { display: none; }
 #look { inset-inline-end: 20px; top: 20px; padding: 8px 11px; font-size: .77rem; }
 
-#dialog {
+.game-panel {
   inset-inline-end: 20px;
   top: 50%;
   transform: translateY(-50%);
@@ -153,7 +157,7 @@ kbd {
 }
 
 #dialog .location { margin-bottom: 6px; }
-#dialog h2 { margin: 0; font-size: 1.45rem; }
+.game-panel h2 { margin: 0; font-size: 1.45rem; }
 #dialog ol { list-style: none; padding: 0; }
 #dialog p { margin-block: 10px; }
 #dialog li { padding-block: 8px; border-top: 1px solid #dba98637; }
@@ -162,16 +166,45 @@ kbd {
 #dialog li.done strong { color: #b1cc9a; }
 #dialog button { width: 100%; padding: 8px 12px; }
 
+.settings-fields {
+  display: grid;
+  gap: 14px;
+  margin-block: 16px;
+}
+
+.settings-fields label { font-weight: 700; }
+.settings-fields output { float: inline-end; color: var(--sand); }
+.settings-fields input, .settings-fields select {
+  display: block;
+  width: 100%;
+  margin: 7px 0 0;
+  accent-color: var(--sand);
+}
+
+.settings-fields select {
+  padding: 7px 9px;
+  border: 1px solid var(--edge);
+  border-radius: 4px;
+  background: #33251e;
+  color: inherit;
+  font: inherit;
+}
+
+.settings-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.settings-actions button { flex: 1 1 auto; padding: 8px 10px; }
+#settingsStatus { color: var(--sand); font-size: .85rem; }
+#settingsStatus:empty { display: none; }
+
 @keyframes reveal {
   from { opacity: 0; }
   to { opacity: 1; }
 }
 
 @media (max-width: 900px) {
-  #dialog { width: min(340px, 90vw); font-size: .88rem; }
+  .game-panel { width: min(340px, 90vw); font-size: .88rem; }
   #message { top: 115px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  #dialog, button { animation: none; transition: none; }
+  .game-panel, button { animation: none; transition: none; }
 }

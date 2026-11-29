@@ -5,7 +5,7 @@ const { clamp, damp } = THREE.MathUtils;
 const moveKeys = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft', 'ShiftRight',
   'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'];
 
-export function createController(camera, { player, animations, obstacles, cameraMeshes }) {
+export function createController(camera, { player, animations, obstacles, cameraMeshes }, preferences) {
   const mixer = new THREE.AnimationMixer(player);
   const actions = new Map(animations.map(clip => [clip.name, mixer.clipAction(clip)]));
   const keys = new Set();
@@ -19,7 +19,12 @@ export function createController(camera, { player, animations, obstacles, camera
   let yaw = 0;
   let pitch = .28;
   let distance = 4.8;
+  let sprintToggled = false;
   animation.play();
+
+  function shiftHeld() {
+    return keys.has('ShiftLeft') || keys.has('ShiftRight');
+  }
 
   function positionCamera(dt) {
     focus.copy(player.position);
@@ -44,7 +49,7 @@ export function createController(camera, { player, animations, obstacles, camera
     direction.set(right * Math.cos(yaw) - forward * Math.sin(yaw),
       -forward * Math.cos(yaw) - right * Math.sin(yaw));
     direction.normalize();
-    const sprint = keys.has('ShiftLeft') || keys.has('ShiftRight');
+    const sprint = preferences.sprintMode === 'toggle' ? sprintToggled : shiftHeld();
     const targetSpeed = sprint ? 6.3 : 3.8;
     const response = forward || right ? 9 : 14;
     velocity.x = damp(velocity.x, direction.x * targetSpeed, response, dt);
@@ -78,17 +83,29 @@ export function createController(camera, { player, animations, obstacles, camera
     positionCamera,
     setKey(code, down) {
       if (!moveKeys.includes(code)) return false;
-      if (down) keys.add(code);
-      else keys.delete(code);
+      if (down) {
+        if (preferences.sprintMode === 'toggle' && (code === 'ShiftLeft' || code === 'ShiftRight') && !shiftHeld()) {
+          sprintToggled = !sprintToggled;
+        }
+        keys.add(code);
+      } else {
+        keys.delete(code);
+      }
       return true;
     },
+    setControlPreferences(next) {
+      if (next.sprintMode !== preferences.sprintMode) sprintToggled = false;
+      preferences = next;
+    },
     look(dx, dy) {
-      yaw -= dx * .0022;
-      pitch = clamp(pitch - dy * .002, .03, .85);
+      const multiplier = preferences.mouseSensitivity / 100;
+      yaw -= dx * .0022 * multiplier;
+      pitch = clamp(pitch - dy * .002 * multiplier, .03, .85);
     },
     stop() {
       keys.clear();
       velocity.set(0, 0);
+      sprintToggled = false;
     }
   };
 }

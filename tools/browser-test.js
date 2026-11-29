@@ -46,6 +46,78 @@ async function captureDesktopViews(page, name) {
   await page.setViewportSize(initialSize);
 }
 
+async function openSettings(page) {
+  await page.locator('#settingsBtn').focus();
+  await page.keyboard.press('Enter');
+  await page.locator('#settings').waitFor();
+  await page.waitForFunction(() => document.pointerLockElement === null);
+}
+
+async function verifySettingsPersistence(page, width) {
+  await openSettings(page);
+  assert.equal(await page.locator('#settings').evaluate(node => getComputedStyle(node).direction), 'rtl');
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'mouseSensitivity');
+  await page.keyboard.press('End');
+  assert.equal(await page.locator('#mouseSensitivity').inputValue(), '200');
+  await page.keyboard.press('Tab');
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'sprintMode');
+  await page.keyboard.press('End');
+  assert.equal(await page.locator('#sprintMode').inputValue(), 'toggle');
+  assert.equal(await page.locator('#sprintHint').textContent(), 'اضغط لتبديل الركض');
+  await screenshot(page, `settings-${width}`);
+  await page.keyboard.press('Escape');
+  await page.locator('#settings').waitFor({ state: 'hidden' });
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'settingsBtn');
+  assert.equal(await page.evaluate(() => document.pointerLockElement), null);
+  assert.match(await page.locator('#progress').textContent(), /0/);
+
+  await page.reload();
+  await page.locator('#play').click();
+  await page.locator('#game').waitFor();
+  assert.equal(await page.locator('#progress').textContent(), '');
+  await openSettings(page);
+  assert.equal(await page.locator('#mouseSensitivity').inputValue(), '200');
+  assert.equal(await page.locator('#sprintMode').inputValue(), 'toggle');
+  await page.locator('#resetControls').click();
+  assert.equal(await page.locator('#mouseSensitivity').inputValue(), '100');
+  assert.equal(await page.locator('#sprintMode').inputValue(), 'hold');
+  assert.equal(await page.locator('#sprintHint').textContent(), 'اضغط مطولًا للركض');
+  if (width === 1366) {
+    await page.evaluate(() => localStorage.setItem('echoes-desert.controls.v1',
+      JSON.stringify({ mouseSensitivity: 999, sprintMode: 'invalid' })));
+    await page.reload();
+    await page.locator('#play').click();
+    await page.locator('#game').waitFor();
+    await openSettings(page);
+    assert.equal(await page.locator('#mouseSensitivity').inputValue(), '100', 'invalid sensitivity falls back');
+    assert.equal(await page.locator('#sprintMode').inputValue(), 'hold', 'invalid sprint mode falls back');
+  }
+}
+
+async function verifyStorageFallback(browser, address) {
+  const page = await browser.newPage({ viewport: { width: 960, height: 600 } });
+  const errors = collectErrors(page);
+  try {
+    await page.addInitScript(() => {
+      Object.defineProperty(window, 'localStorage', {
+        get() { throw new DOMException('Storage blocked', 'SecurityError'); }
+      });
+    });
+    await page.goto(address);
+    await page.locator('#play').click();
+    await page.locator('#game').waitFor();
+    await openSettings(page);
+    assert.equal(await page.locator('#mouseSensitivity').inputValue(), '100');
+    assert.equal(await page.locator('#sprintMode').inputValue(), 'hold');
+    await page.keyboard.press('Home');
+    assert.equal(await page.locator('#mouseSensitivity').inputValue(), '50');
+    assert.match(await page.locator('#settingsStatus').textContent(), /هذه الجلسة فقط/);
+    assert.deepEqual(errors, []);
+  } finally {
+    await page.close();
+  }
+}
+
 async function productionSmoke(browser) {
   const server = await preview({ preview: serverOptions, logLevel: 'silent' });
   try {
@@ -88,10 +160,14 @@ async function productionSmoke(browser) {
       await page.locator('#dialog').waitFor();
       assert.equal(await page.locator('#clueBtn').getAttribute('aria-expanded'), 'true');
       await screenshot(page, `clues-${size.width}`);
+      await page.keyboard.press('KeyQ');
+      await verifySettingsPersistence(page, size.width);
       assert.deepEqual(errors, []);
       await page.close();
       console.log(`Production WebGL and Arabic UI passed at ${size.width}×${size.height} with ${format} textures.`);
     }
+    await verifyStorageFallback(browser, url(server.httpServer));
+    console.log('Control preferences persist on reload, reset to defaults, and work for the session with storage blocked.');
   } finally {
     await server.close();
   }
@@ -144,6 +220,104 @@ async function walk(page, x, z) {
 
 async function traverse(page, points) {
   for (const point of points) await walk(page, ...point);
+}
+
+async function mouseTurn(page, movementX) {
+  const offset = await page.evaluate(() => {
+    const { player, camera } = window.readGameTestState();
+    return Math.atan2(camera[0] - player[0], camera[2] - player[2]);
+  });
+  await page.evaluate(dx => document.dispatchEvent(new MouseEvent('mousemove', { movementX: dx })), movementX);
+  const result = await page.waitForFunction(before => {
+    const { player, camera } = window.readGameTestState();
+    const angle = Math.atan2(camera[0] - player[0], camera[2] - player[2]);
+    return Math.abs(angle - before) > .01 ? [angle] : null;
+  }, offset);
+  const [angle] = await result.jsonValue();
+  return Math.abs(angle - offset);
+}
+
+async function sampleTravelSpeed(page, key) {
+  await page.keyboard.down(key);
+  try {
+    await page.waitForTimeout(400);
+    return await page.evaluate(async () => {
+      const nextFrame = () => new Promise(resolve => requestAnimationFrame(resolve));
+      let previous = await nextFrame();
+      const start = window.readGameTestState().player;
+      let seconds = 0;
+      for (let i = 0; i < 8; i++) {
+        const now = await nextFrame();
+        seconds += Math.min((now - previous) / 1000, .05);
+        previous = now;
+      }
+      const end = window.readGameTestState().player;
+      return Math.hypot(end[0] - start[0], end[2] - start[2]) / seconds;
+    });
+  } finally {
+    await page.keyboard.up(key);
+    await page.waitForTimeout(220);
+  }
+}
+
+async function verifyControlEffects(page) {
+  await openSettings(page);
+  await page.keyboard.press('Escape');
+  await page.locator('#look').click();
+  await page.waitForFunction(() => document.pointerLockElement === document.querySelector('canvas'));
+  const normalTurn = await mouseTurn(page, 50);
+  await mouseTurn(page, -50);
+  await openSettings(page);
+  await page.keyboard.press('End');
+  await page.keyboard.press('Escape');
+  await page.locator('#look').click();
+  await page.waitForFunction(() => document.pointerLockElement === document.querySelector('canvas'));
+  const fastTurn = await mouseTurn(page, 50);
+  await mouseTurn(page, -50);
+  assert.ok(Math.abs(fastTurn / normalTurn - 2) < .1, 'double sensitivity turns the camera twice as far');
+
+  await page.keyboard.down('ShiftLeft');
+  assert.ok(await sampleTravelSpeed(page, 'KeyW') > 5, 'holding Shift sprints');
+  await page.keyboard.up('ShiftLeft');
+  assert.ok(await sampleTravelSpeed(page, 'KeyS') < 4.8, 'releasing Shift returns to walking');
+
+  await openSettings(page);
+  await page.locator('#sprintMode').selectOption('toggle');
+  await page.keyboard.press('Escape');
+  await page.keyboard.down('ShiftLeft');
+  await page.keyboard.down('ShiftLeft');
+  await page.keyboard.down('ShiftRight');
+  await page.keyboard.up('ShiftRight');
+  await page.keyboard.up('ShiftLeft');
+  assert.ok(await sampleTravelSpeed(page, 'KeyW') > 5, 'a repeated press and the other Shift key count once');
+  await page.keyboard.press('ShiftRight');
+  assert.ok(await sampleTravelSpeed(page, 'KeyS') < 4.8, 'a second fresh Shift press turns sprint off');
+
+  await page.keyboard.press('ShiftLeft');
+  await page.keyboard.down('KeyW');
+  const beforePanel = await page.evaluate(() => window.readGameTestState().player);
+  await page.waitForFunction(start => window.readGameTestState().player[2] < start[2] - .2, beforePanel);
+  await openSettings(page);
+  const paused = await page.evaluate(() => window.readGameTestState());
+  await page.keyboard.press('ArrowLeft');
+  await page.waitForTimeout(220);
+  const afterPanel = await page.evaluate(() => window.readGameTestState());
+  assert.deepEqual(afterPanel.player, paused.player, 'settings stop movement while a key is held');
+  assert.deepEqual(afterPanel.camera, paused.camera, 'using slider arrows does not turn the camera');
+  await page.keyboard.press('Escape');
+  await page.keyboard.down('KeyW');
+  await page.waitForTimeout(220);
+  assert.deepEqual(await page.evaluate(() => window.readGameTestState().player), paused.player);
+  await page.keyboard.up('KeyW');
+  assert.ok(await sampleTravelSpeed(page, 'KeyW') < 4.8, 'opening settings clears the active sprint');
+  await page.keyboard.press('ShiftLeft');
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+  assert.ok(await sampleTravelSpeed(page, 'KeyS') < 4.8, 'focus loss clears the active sprint');
+
+  await openSettings(page);
+  await page.locator('#resetControls').click();
+  await page.keyboard.press('Escape');
+  console.log('Mouse sensitivity changes camera rotation. Both sprint modes and their reset conditions work.');
 }
 
 async function verifyCluePause(page) {
@@ -219,6 +393,7 @@ async function liveMission(browser) {
       assert.equal(progress, count === null ? '' : `المعالم: ${count} / 3`);
     };
 
+    await verifyControlEffects(page);
     await walk(page, 0, 2);
     await progressIs(null);
     await walk(page, 1.6, 20);

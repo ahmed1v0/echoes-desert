@@ -24,24 +24,47 @@
       <button id="clueBtn" type="button" aria-controls="dialog" aria-expanded="false" hidden>
         عرض وصف الطريق <kbd>Q</kbd>
       </button>
+      <button id="settingsBtn" type="button" aria-controls="settings" aria-expanded="false">الإعدادات</button>
     </aside>
     <div id="message" role="status"></div>
     <div id="prompt"></div>
     <div id="controls">
       الحركة <kbd>W A S D</kbd> <span>·</span>
       النظر بالفأرة أو الأسهم <span>·</span>
-      الركض <kbd>Shift</kbd> <span>·</span>
+      <span id="sprintHint"></span> <kbd>Shift</kbd> <span>·</span>
       الحديث <kbd>E</kbd> <span>·</span>
       الوصف <kbd>Q</kbd>
     </div>
     <button id="look" type="button" hidden>استئناف النظر بالفأرة</button>
-    <section id="dialog" hidden role="dialog" aria-modal="true" aria-labelledby="missionTitle">
+    <section id="dialog" class="game-panel" hidden role="dialog" aria-modal="true" aria-labelledby="missionTitle">
       <p class="location">حديث الدليل</p>
       <h2 id="missionTitle"></h2>
       <p id="intro"></p>
       <ol id="clues"></ol>
       <p id="lastClue"></p>
       <button id="close" type="button">متابعة الاستكشاف <kbd>Q</kbd></button>
+    </section>
+    <section id="settings" class="game-panel" hidden role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+      <h2 id="settingsTitle">إعدادات التحكم</h2>
+      <div class="settings-fields">
+        <div>
+          <label for="mouseSensitivity">حساسية الفأرة</label>
+          <output id="sensitivityValue" for="mouseSensitivity" aria-hidden="true"></output>
+          <input id="mouseSensitivity" type="range">
+        </div>
+        <div>
+          <label for="sprintMode">طريقة الركض</label>
+          <select id="sprintMode">
+            <option value="hold">الضغط المطوّل</option>
+            <option value="toggle">الضغط للتبديل</option>
+          </select>
+        </div>
+      </div>
+      <p id="settingsStatus" role="status"></p>
+      <div class="settings-actions">
+        <button id="closeSettings" type="button">متابعة الاستكشاف</button>
+        <button id="resetControls" type="button">استعادة الإعدادات الافتراضية</button>
+      </div>
     </section>
   </div>
   <script type="module" src="./src/main.js"></script>
