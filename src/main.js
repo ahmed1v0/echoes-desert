@@ -83,6 +83,10 @@ function lockMouse() {
   }
 }
 
+function updateMouseLookButton() {
+  $('look').hidden = dialog || document.pointerLockElement === engine.renderer.domElement;
+}
+
 function notify(message, duration = 3300) {
   $('message').textContent = message;
   noticeUntil = performance.now() + duration;
@@ -109,14 +113,19 @@ function renderClues() {
 }
 
 function showDialog(open) {
-  if (!state.started) return;
+  if (!state.started || dialog === open) return;
   dialog = open;
   $('dialog').hidden = !open;
+  $('hud').inert = open;
   $('clueBtn').setAttribute('aria-expanded', String(open));
-  $('look').hidden = open || document.pointerLockElement === engine.renderer.domElement;
+  updateMouseLookButton();
   if (open) {
-    document.exitPointerLock?.();
+    engine.controller.stop();
+    if (document.pointerLockElement) document.exitPointerLock?.();
     renderClues();
+    $('close').focus();
+  } else {
+    $('clueBtn').focus();
   }
 }
 
@@ -144,7 +153,6 @@ function updateMission() {
       audio?.discovery();
     }
     updateHud();
-    if (dialog) renderClues();
   }
 }
 
@@ -172,17 +180,17 @@ function frame(time) {
   lastFrame = time;
   if (dt <= 0) return;
   const { controller, guide, renderer, scene, camera, lighting, player } = engine;
-  const speed = controller.step(dt);
+  const speed = dialog ? 0 : controller.step(dt);
   guide.update(dt);
   lighting.follow(player.position);
   audio?.update(dt, speed, player.position, camera);
-  const prompt = distanceTo(world.guide.position) < 3.6 ? 'اضغط E للتحدّث إلى الدليل' : '';
+  const prompt = !dialog && distanceTo(world.guide.position) < 3.6 ? 'اضغط E للتحدّث إلى الدليل' : '';
   if ($('prompt').textContent !== prompt) $('prompt').textContent = prompt;
   if (noticeUntil && time > noticeUntil) {
     $('message').textContent = '';
     noticeUntil = 0;
   }
-  updateMission();
+  if (!dialog) updateMission();
   updateResolution(renderer, elapsed);
   renderer.render(scene, camera);
 }
@@ -230,10 +238,7 @@ $('play').addEventListener('click', start);
 $('look').addEventListener('click', lockMouse);
 $('viewport').addEventListener('click', lockMouse);
 $('clueBtn').addEventListener('click', () => showDialog(!dialog));
-$('close').addEventListener('click', () => {
-  showDialog(false);
-  $('clueBtn').focus();
-});
+$('close').addEventListener('click', () => showDialog(false));
 addEventListener('resize', () => {
   resize();
   if (engine && !active) renderOpening();
@@ -256,20 +261,26 @@ document.addEventListener('visibilitychange', () => document.hidden ? suspend() 
 document.addEventListener('pointerlockchange', () => {
   if (!active) return;
   const locked = document.pointerLockElement === engine.renderer.domElement;
-  $('look').hidden = locked || dialog;
-  if (!locked && !dialog) engine.controller.stop();
+  updateMouseLookButton();
+  if (locked && dialog) document.exitPointerLock?.();
+  if (!locked) engine.controller.stop();
 });
 document.addEventListener('mousemove', event => {
-  if (active && document.pointerLockElement === engine.renderer.domElement) {
+  if (active && !dialog && document.pointerLockElement === engine.renderer.domElement) {
     engine.controller.look(event.movementX, event.movementY);
   }
 });
 document.addEventListener('keydown', event => {
-  if (!active) return;
+  if (!active || event.repeat) return;
+  if (dialog) {
+    if (event.code === 'KeyQ' || event.code === 'Escape') {
+      event.preventDefault();
+      showDialog(false);
+    }
+    return;
+  }
   if (engine.controller.setKey(event.code, true) || ['KeyQ', 'KeyE'].includes(event.code)) event.preventDefault();
-  if (event.repeat) return;
-  if (event.code === 'KeyQ') showDialog(!dialog);
-  if (event.code === 'Escape' && dialog) showDialog(false);
+  if (event.code === 'KeyQ') showDialog(true);
   if (event.code === 'KeyE' && distanceTo(world.guide.position) < 3.6) {
     state.started = true;
     audio?.guide();

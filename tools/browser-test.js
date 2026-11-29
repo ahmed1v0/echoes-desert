@@ -146,6 +146,44 @@ async function traverse(page, points) {
   for (const point of points) await walk(page, ...point);
 }
 
+async function verifyCluePause(page) {
+  await page.locator('#look').click();
+  await page.waitForFunction(() => document.pointerLockElement === document.querySelector('canvas'));
+  const approach = await page.evaluate(() => window.readGameTestState().player);
+  await page.keyboard.down('ShiftLeft');
+  await page.keyboard.down('KeyW');
+  await page.waitForFunction(start => window.readGameTestState().player[2] < start[2] - .25, approach);
+  await page.keyboard.press('KeyQ');
+  await page.locator('#dialog').waitFor();
+  await page.waitForFunction(() => document.pointerLockElement === null);
+  const stopped = await page.evaluate(() => window.readGameTestState());
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.down('KeyW');
+  await page.waitForTimeout(240);
+  const paused = await page.evaluate(() => window.readGameTestState());
+  assert.deepEqual(paused.player, stopped.player, 'clues stop a held move and sprint');
+  assert.deepEqual(paused.camera, stopped.camera, 'clues stop keyboard look');
+
+  await page.keyboard.press('Escape');
+  await page.locator('#dialog').waitFor({ state: 'hidden' });
+  await page.locator('#look').waitFor();
+  assert.equal(await page.evaluate(() => document.pointerLockElement), null);
+  await page.keyboard.down('KeyW');
+  await page.waitForTimeout(240);
+  assert.deepEqual(await page.evaluate(() => window.readGameTestState().player), stopped.player,
+    'a key held across closing cannot restart movement');
+  await page.keyboard.up('KeyW');
+  await page.keyboard.up('ShiftLeft');
+  await page.keyboard.down('KeyW');
+  await page.waitForFunction(start => window.readGameTestState().player[2] < start[2] - .25, stopped.player);
+  await page.keyboard.up('KeyW');
+  await page.locator('#look').click();
+  await page.waitForFunction(() => document.pointerLockElement === document.querySelector('canvas'));
+  await page.evaluate(() => document.exitPointerLock());
+  await page.locator('#look').waitFor();
+  console.log('Clues paused held input and camera movement. Keyboard movement and click-to-resume mouse look recovered.');
+}
+
 async function liveMission(browser) {
   const server = await createServer({
     logLevel: 'silent',
@@ -188,6 +226,10 @@ async function liveMission(browser) {
     await page.locator('#dialog').waitFor();
     assert.equal(await page.locator('#clues li').count(), 3);
     await page.keyboard.press('KeyQ');
+    await progressIs(0);
+
+    await walk(page, 0, 6.3);
+    await verifyCluePause(page);
     await progressIs(0);
 
     // Pass to the east of the pillars and enter the arch and lookout zones early.
@@ -264,6 +306,7 @@ async function liveMission(browser) {
       window.dispatchEvent(new Event('blur'));
       return window.readGameTestState().player;
     });
+    await page.keyboard.down('KeyW');
     await page.waitForTimeout(220);
     await page.keyboard.up('KeyW');
     assert.deepEqual(await page.evaluate(() => window.readGameTestState().player), stopped);
