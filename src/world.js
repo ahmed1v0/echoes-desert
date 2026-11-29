@@ -10,10 +10,13 @@ export function asset(path) {
 
 export function groundHeight(x, z) {
   const rise = THREE.MathUtils.clamp((-z - 55) / 27, 0, 1);
+  const spur = 10 * rise * rise * (3 - 2 * rise) * THREE.MathUtils.smoothstep(x, -39, -12);
+  const saddle = 2.4 * Math.exp(-(((x + 8) / 5.5) ** 2) - (((z + 70) / 9) ** 2));
+  const crestBank = 2.4 * Math.exp(-(((x - 1) / 11) ** 2) - (((z + 91) / 4.5) ** 2));
   const dunes = .46 * Math.sin(x * .115 + z * .038) + .23 * Math.sin(z * .23 - x * .11);
   const shoulder = 1.3 * Math.exp(-(((x + 24) / 23) ** 2) - (((z + 50) / 23) ** 2));
   const bowl = -.9 * Math.exp(-(((x - 15) / 26) ** 2) - (((z + 31) / 17) ** 2));
-  return 10 * rise * rise * (3 - 2 * rise) + dunes + shoulder + bowl;
+  return spur + saddle + crestBank + dunes + shoulder + bowl;
 }
 
 const playerRadius = .32;

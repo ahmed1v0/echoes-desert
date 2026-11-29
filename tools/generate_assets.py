@@ -73,13 +73,22 @@ def stone(x, z, radius, height, seed, sides=23, layers=15, shape="spire"):
 
 def height(x, z):
     rise = np.clip((-z - 55) / 27, 0, 1)
+    west_edge = np.clip((x + 39) / 27, 0, 1)
+    spur = 10 * rise**2 * (3 - 2 * rise) * west_edge**2 * (3 - 2 * west_edge)
+    saddle = 2.4 * np.exp(-((x + 8) / 5.5)**2 - ((z + 70) / 9)**2)
+    crest_bank = 2.4 * np.exp(-((x - 1) / 11)**2 - ((z + 91) / 4.5)**2)
     dunes = .46 * np.sin(x * .115 + z * .038) + .23 * np.sin(z * .23 - x * .11)
     shoulder = 1.3 * np.exp(-((x + 24) / 23)**2 - ((z + 50) / 23)**2)
     bowl = -.9 * np.exp(-((x - 15) / 26)**2 - ((z + 31) / 17)**2)
-    return 10 * rise * rise * (3 - 2 * rise) + dunes + shoulder + bowl
+    return spur + saddle + crest_bank + dunes + shoulder + bowl
 
-# terrain with material and slight relief
-s=scene(); xs=np.arange(-98,99,1.75); zs=np.arange(-110,52,1.75); v=[[x,height(x,z),z] for z in zs for x in xs]; f=[]; nx=len(xs)
+# Coarse samples outside the play area carry the valley under the distant cliffs.
+s = scene()
+xs = np.concatenate((np.linspace(-186, -98, 16, endpoint=False), np.arange(-98, 99, 1.75), np.linspace(99, 154, 8)))
+zs = np.concatenate((np.linspace(-192, -110, 14, endpoint=False), np.arange(-110, 52, 1.75), np.linspace(52, 96, 8)))
+v = [[x, height(x, z), z] for z in zs for x in xs]
+f = []
+nx = len(xs)
 for i in range(len(zs)-1):
  for j in range(nx-1):
   a=i*nx+j; f.extend([[a,a+nx,a+1],[a+1,a+nx,a+nx+1]])

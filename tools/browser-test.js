@@ -91,13 +91,19 @@ async function walk(page, x, z) {
     const send = (type, code) => document.dispatchEvent(new KeyboardEvent(type, { code }));
     const start = performance.now();
     const timer = setInterval(() => {
-      const point = window.readGameTestState().player;
-      if (!point) return;
+      const { player: point, camera } = window.readGameTestState();
       const dx = x - point[0];
       const dz = z - point[2];
+      const yaw = Math.atan2(camera[0] - point[0], camera[2] - point[2]);
+      const sideways = dx * Math.cos(yaw) - dz * Math.sin(yaw);
+      const forward = -dx * Math.sin(yaw) - dz * Math.cos(yaw);
       const next = new Set(['ShiftLeft']);
-      if (Math.abs(dx) > .25 && Math.abs(dx) > Math.abs(dz) * .42) next.add(dx > 0 ? 'KeyD' : 'KeyA');
-      if (Math.abs(dz) > .25 && Math.abs(dz) > Math.abs(dx) * .42) next.add(dz > 0 ? 'KeyS' : 'KeyW');
+      if (Math.abs(sideways) > .25 && Math.abs(sideways) > Math.abs(forward) * .42) {
+        next.add(sideways > 0 ? 'KeyD' : 'KeyA');
+      }
+      if (Math.abs(forward) > .25 && Math.abs(forward) > Math.abs(sideways) * .42) {
+        next.add(forward > 0 ? 'KeyW' : 'KeyS');
+      }
       for (const code of keys) {
         if (next.has(code)) continue;
         keys.delete(code);
@@ -176,11 +182,12 @@ async function liveMission(browser) {
     await traverse(page, [[6.3, 11], [6.7, 5], [8, 2], [8, -15], [20, -23]]);
     await progressIs(0);
     assert.match(await page.locator('#message').textContent(), /لم يحن/);
-    await traverse(page, [[16, -44], [6, -58], [3, -78], [0, -81]]);
+    await traverse(page, [[16, -44], [6, -58], [5, -78], [2, -82], [-5.5, -82.5]]);
     await progressIs(0);
+    assert.match(await page.locator('#message').textContent(), /لم يحن/);
     console.log('Early visits to the arch and lookout left progress unchanged.');
 
-    await traverse(page, [[5, -51], [3, -15], [0, -7]]);
+    await traverse(page, [[3, -81], [5, -51], [3, -15], [0, -7]]);
     await progressIs(1);
     await screenshot(page, 'pillars');
     await walk(page, -2.2, -6.7);
@@ -200,13 +207,24 @@ async function liveMission(browser) {
     await traverse(page, [[17, -43], [7, -44], [-5, -48]]);
     await progressIs(3);
     await screenshot(page, 'split');
-    await traverse(page, [[-1, -48], [-1, -60], [0, -81]]);
+    await traverse(page, [[-1, -48], [-1, -58], [5, -72], [5, -79], [3, -82.5]]);
+    await screenshot(page, 'lookout-bend');
+    await page.keyboard.down('ArrowLeft');
+    await page.waitForFunction(() => {
+      const { player, camera } = window.readGameTestState();
+      const yaw = Math.atan2(camera[0] - player[0], camera[2] - player[2]);
+      return yaw > 1.65 && yaw < 2.1;
+    });
+    await page.keyboard.up('ArrowLeft');
+    await walk(page, -5.5, -82.5);
     assert.equal(await page.locator('#message').textContent(), 'أحسنت! لقد وجدت الطريق إلى المطل.');
     await progressIs(3);
 
     const before = await page.evaluate(() => window.readGameTestState());
     assert.ok(before.player[1] > 9, 'player is on the upper terrain');
     assert.ok(before.camera[1] > before.player[1], 'camera stays above the lookout surface');
+    assert.ok(before.camera[0] - before.player[0] > 3, 'normal camera looks across the valley from the crest');
+    await screenshot(page, 'lookout');
     await page.keyboard.down('ArrowLeft');
     await page.waitForFunction(({ player, camera }) => {
       const current = window.readGameTestState().camera;
@@ -214,7 +232,6 @@ async function liveMission(browser) {
         (current[2] - player[2]) * (camera[2] - player[2]) < -14;
     }, before);
     await page.keyboard.up('ArrowLeft');
-    await screenshot(page, 'lookout');
     const after = await page.evaluate(() => window.readGameTestState());
     assert.notDeepEqual(after.camera, before.camera);
     await page.keyboard.down('KeyW');
