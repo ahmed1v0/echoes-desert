@@ -2,12 +2,12 @@ import * as THREE from 'three';
 import { DDSLoader } from 'three/addons/loaders/DDSLoader.js';
 import { asset, groundHeight } from './world.js';
 
-const sunDirection = new THREE.Vector3(-.66, .58, .42).normalize();
+const sunDirection = new THREE.Vector3(-.36, .63, .69).normalize();
 
 export function makeLighting(scene) {
-  scene.fog = new THREE.FogExp2('#d7a98a', .0065);
-  scene.add(new THREE.HemisphereLight('#e5e8f5', '#a07051', 1.7));
-  const sun = new THREE.DirectionalLight('#ffcc97', 2.7);
+  scene.fog = new THREE.FogExp2('#cfada0', .0074);
+  scene.add(new THREE.HemisphereLight('#dce6fc', '#a2765e', 1.75));
+  const sun = new THREE.DirectionalLight('#ffdbab', 2.6);
   sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024);
   Object.assign(sun.shadow.camera, { left: -23, right: 23, top: 23, bottom: -23, near: 1, far: 130 });
@@ -32,8 +32,8 @@ export function addSky(scene) {
     depthWrite: false,
     fog: false,
     uniforms: {
-      horizon: { value: new THREE.Color('#e4b18b') },
-      zenith: { value: new THREE.Color('#638fac') },
+      horizon: { value: new THREE.Color('#e7bd9f') },
+      zenith: { value: new THREE.Color('#6d9fbc') },
       sunDirection: { value: sunDirection }
     },
     vertexShader: `
@@ -58,7 +58,7 @@ export function addSky(scene) {
       void main() {
         vec3 ray = normalize(vSky);
         float elevation = clamp(ray.y, 0., 1.);
-        vec3 color = mix(horizon, zenith, smoothstep(-.015, .65, elevation));
+        vec3 color = mix(horizon, zenith, smoothstep(-.015, .48, elevation));
         float sunlight = max(0., dot(ray, sunDirection));
         color += vec3(1., .48, .20) * (.34 * pow(sunlight, 8.) + .32 * pow(sunlight, 44.));
         color += vec3(2.8, 1.65, .75) * smoothstep(.9988, .9995, sunlight);
@@ -108,9 +108,12 @@ export async function loadSurfaceMaterials(renderer) {
                  + sin(site.y * .36 + site.x * .04) * .047;
       float phase = site.y * 14. + site.x * 6. + 4.*sin(site.x*.53 + site.y*.25);
       float ripple = sin(phase) * (1. - smoothstep(.58, 2.8, fwidth(phase)));
-      float grain = texture2D(grainMap, site * .51).r - .75;
-      float underRock = smoothstep(7.3, 8., vSurfaceWorld.y);
-      diffuseColor.rgb *= (.95 + dune + grain * .8 + ripple * .014) * mix(vec3(1.), vec3(.92,.89,.82), underRock);
+      float fine = texture2D(grainMap, site * .67).r - .75;
+      float coarse = texture2D(grainMap, site * .13).r - .75;
+      vec3 slopeNormal = normalize(cross(dFdx(vSurfaceWorld), dFdy(vSurfaceWorld)));
+      float bank = smoothstep(.025, .16, 1. - abs(slopeNormal.y));
+      vec3 sandTone = mix(vec3(1.03,1.02,.97), vec3(.9,.84,.78), bank * .82);
+      diffuseColor.rgb *= (.97 + dune + fine * .53 + coarse * .94 + ripple * .018) * sandTone;
     `),
     sandstone: surface('#a66048', stone, 'rock', `
       vec3 p = vSurfaceWorld;
@@ -118,7 +121,9 @@ export async function loadSurfaceMaterials(renderer) {
       float bands = sin(tilted*2.7 + .7*sin(p.y*.41))+.39*sin(tilted*8.4)+.18*sin(tilted*21.);
       float mineral = smoothstep(-.24,.84,bands);
       float grain = mix(texture2D(grainMap, p.xy*.31).r, texture2D(grainMap, p.zy*.37).r, .5) - .61;
-      diffuseColor.rgb *= mix(vec3(.78,.69,.65), vec3(1.18,1.13,1.04), mineral) + grain*.58;
+      float pigment = .5 + .5 * sin(p.x*.058 + p.z*.072) * cos(p.y*.24 - p.z*.043);
+      vec3 tone = mix(vec3(.87,.95,1.06), vec3(1.16,1.01,.88), pigment);
+      diffuseColor.rgb *= (mix(vec3(.79,.72,.69), vec3(1.2,1.14,1.07), mineral) + grain*.65) * tone;
     `),
     scarf: surface('#f1e0ce', fabric, 'scarf', `
       vec3 p = vSurfaceLocal;
@@ -196,5 +201,38 @@ export function scatterScrub(scene, obstacles) {
     cluster.computeBoundingSphere();
     cluster.receiveShadow = true;
     scene.add(cluster);
+  }
+}
+
+export function scatterScree(scene, landmarks, obstacles) {
+  const geometry = new THREE.IcosahedronGeometry(1);
+  const material = new THREE.MeshStandardMaterial({ color: '#a9846d', roughness: .95, flatShading: true });
+  const transform = new THREE.Object3D();
+  const color = new THREE.Color();
+  const light = new THREE.Color('#f5d5b0');
+  const dark = new THREE.Color('#99725a');
+  const random = THREE.MathUtils.seededRandom;
+  random(1971);
+  for (const { position: [centerX, centerZ] } of landmarks) {
+    const stones = new THREE.InstancedMesh(geometry, material, 46);
+    let count = 0;
+    for (let i = 0; i < 46; i++) {
+      const angle = random() * Math.PI * 2;
+      const distance = 2 + Math.sqrt(random()) * 7;
+      const x = centerX + Math.cos(angle) * distance;
+      const z = centerZ + Math.sin(angle) * distance;
+      if (obstacles.some(({ x: cx, z: cz, radius }) => (x - cx) ** 2 + (z - cz) ** 2 < radius ** 2)) continue;
+      const size = .07 + random() ** 2 * .32;
+      transform.position.set(x, groundHeight(x, z) - size * .08, z);
+      transform.rotation.set(0, random() * Math.PI * 2, 0);
+      transform.scale.set(size * 1.3, size * .47, size);
+      transform.updateMatrix();
+      stones.setMatrixAt(count, transform.matrix);
+      stones.setColorAt(count++, color.copy(dark).lerp(light, random()));
+    }
+    stones.count = count;
+    stones.computeBoundingSphere();
+    stones.receiveShadow = true;
+    scene.add(stones);
   }
 }

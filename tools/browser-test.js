@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { chromium } from 'playwright-core';
 import { createServer, preview } from 'vite';
+import mission from '../data/mission.json' with { type: 'json' };
 
 const browserOptions = {
   args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
@@ -189,6 +190,7 @@ async function liveMission(browser) {
 
     await traverse(page, [[3, -81], [5, -51], [3, -15], [0, -7]]);
     await progressIs(1);
+    assert.equal(await page.locator('#message').textContent(), mission.clues[0].success);
     await screenshot(page, 'pillars');
     await walk(page, -2.2, -6.7);
     await page.keyboard.down('KeyS');
@@ -203,9 +205,17 @@ async function liveMission(browser) {
     await walk(page, -2.2, -7);
     await traverse(page, [[8, -10], [19, -23]]);
     await progressIs(2);
+    assert.equal(await page.locator('#message').textContent(), mission.clues[1].success);
     await screenshot(page, 'arch');
     await traverse(page, [[17, -43], [7, -44], [-5, -48]]);
     await progressIs(3);
+    assert.equal(await page.locator('#message').textContent(), mission.clues[2].success);
+    assert.equal(await page.locator('#objective').textContent(), 'اصعد إلى المطلّ');
+    await page.keyboard.press('KeyQ');
+    await page.locator('#dialog').waitFor();
+    assert.equal(await page.locator('#clues .done').count(), 3);
+    await page.keyboard.press('KeyQ');
+    await page.locator('#dialog').waitFor({ state: 'hidden' });
     await screenshot(page, 'split');
     await traverse(page, [[-1, -48], [-1, -58], [5, -72], [5, -79], [3, -82.5]]);
     await screenshot(page, 'lookout-bend');

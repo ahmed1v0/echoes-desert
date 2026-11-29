@@ -96,25 +96,35 @@ terrain = mesh(v, f, SAND)
 terrain.vertex_normals
 add(s, terrain, 'terrain')
 save(s, 'terrain')
-s=scene();add(s,stone(-2.2,0,1.8,10,10),'pillar_left');add(s,stone(2.4,.5,2,13,11),'pillar_right');save(s,'twin_pillars')
+
+s = scene()
+add(s, stone(-2.2, 0, 1.8, 8.7, 10, shape='mesa'), 'pillar_left')
+add(s, stone(2.4, .5, 2, 13.6, 11, shape='escarpment'), 'pillar_right')
+save(s, 'twin_pillars')
+
 # arch tube vertical plane, open center
 s=scene(); v=[]; f=[]; n=16; steps=32
 for i in range(steps+1):
- q=np.pi*i/steps; cx=6.3*np.cos(q); cy=7.0*np.sin(q)**.89 + .43*np.sin(q*2); rad=1.45+.27*np.sin(q*5)+.23*np.cos(q*2)
+ q=np.pi*i/steps
+ cx=6.3*np.cos(q)+.74*np.sin(q)**2
+ cy=7.2*np.sin(q)**.89+.72*np.sin(q*2)
+ cz=.42*np.sin(q*2)-.19*np.sin(q)
+ rad=1.46+.28*np.sin(q*5)+.30*np.cos(q*2)+.11*np.cos(q)
  for j in range(n):
-  a=2*np.pi*j/n; rr=rad*(1+.11*np.sin(q*8+a*3)+.07*np.sin(a*6-q*4));v.append([cx+np.cos(q)*rr*np.cos(a),cy+np.sin(q)*rr*np.cos(a),rr*np.sin(a)])
+  a=2*np.pi*j/n; rr=rad*(1+.11*np.sin(q*8+a*3)+.07*np.sin(a*6-q*4));v.append([cx+np.cos(q)*rr*np.cos(a),cy+np.sin(q)*rr*np.cos(a),cz+rr*np.sin(a)])
 for i in range(steps):
  for j in range(n):
   a=i*n+j;b=i*n+(j+1)%n;f.extend([[a,b,a+n],[b,b+n,a+n]])
 for j in range(1,n-1):f.extend([[0,j+1,j],[steps*n,steps*n+j,steps*n+j+1]])
-a=mesh(v,f,[173,89,51]);a.fix_normals();add(s,a,'arch_span');add(s,stone(-6.3,0,2,2.2,9),'left_base');add(s,stone(6.3,0,2,2.2,8),'right_base');save(s,'sandstone_arch')
+a=mesh(v,f,[173,89,51]);a.fix_normals();add(s,a,'arch_span');add(s,stone(-6.3,0,2,2.8,9,shape='mesa'),'left_base');add(s,stone(6.3,0,2,2.1,8),'right_base');save(s,'sandstone_arch')
 s = scene()
-for side, center, width, top, seed in [(-1, -2.0, 2.82, 5.1, 15), (1, 2.1, 2.65, 5.6, 16)]:
-    slab = stone(center, 0, width, top, seed)
+for side, center, width, top, seed in [(-1, -2.0, 2.82, 5.7, 15), (1, 2.1, 2.65, 5.8, 16)]:
+    slab = stone(center, 0, width, top, seed, shape='mesa')
     y, z = slab.vertices[:, 1], slab.vertices[:, 2]
-    fracture = side * (.31 + .08 * y) + .17 * np.sin(.9 * y + .6 * z)
+    slab.vertices[:, 0] = center + (slab.vertices[:, 0] - center) / 1.2
+    fracture = side * (.29 + .035 * y) + .19 * np.sin(1.2 * y + .6 * z)
     slab.vertices[:, 0] = np.minimum(slab.vertices[:, 0], fracture) if side < 0 else np.maximum(slab.vertices[:, 0], fracture)
-    slab.vertices[:, 1] += .13 * slab.vertices[:, 0] * np.minimum(1, y)
+    slab.vertices[:, 1] += .16 * slab.vertices[:, 0] * np.minimum(1, y)
     add(s, slab, 'split_left' if side < 0 else 'split_right')
 save(s, 'split_boulder')
 s=scene();add(s,stone(0,0,1.25,1.7,21),'lookout_cairn_base');add(s,ball([0,1.65,0],[.75,.43,.66],ROCK),'cairn_top');add(s,ball([0,2.07,0],[.46,.28,.43],DARK),'cairn_cap');save(s,'lookout_cairn')

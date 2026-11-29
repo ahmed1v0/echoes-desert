@@ -17,7 +17,7 @@ export function createController(camera, { player, animations, obstacles, camera
   const hits = [];
   let animation = actions.get('Idle');
   let yaw = 0;
-  let pitch = .34;
+  let pitch = .28;
   let distance = 4.8;
   animation.play();
 

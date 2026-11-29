@@ -4,7 +4,7 @@ import world from '../data/world.json';
 import { newMission, visit } from './mission.js';
 import { disposeScene, groundHeight, loadWorld } from './world.js';
 import { createController } from './controller.js';
-import { addSky, loadSurfaceMaterials, makeLighting, scatterScrub } from './environment.js';
+import { addSky, loadSurfaceMaterials, makeLighting, scatterScree, scatterScrub } from './environment.js';
 import { createAudio } from './audio.js';
 
 const $ = id => document.getElementById(id);
@@ -42,6 +42,7 @@ async function setup() {
     materials = await loadSurfaceMaterials(renderer);
     const landscape = await loadWorld(scene, materials);
     scatterScrub(scene, landscape.obstacles);
+    scatterScree(scene, world.landmarks, landscape.obstacles);
     const controller = createController(camera, landscape);
     engine = { scene, camera, renderer, controller, lighting, ...landscape };
     $('viewport').append(renderer.domElement);
@@ -89,7 +90,7 @@ function notify(message, duration = 3300) {
 
 function updateHud() {
   $('objective').textContent = state.complete ? 'اكتملت المهمة — استكشف الوادي' :
-    !state.started ? 'تحدّث إلى الدليل' : state.index === clueOrder.length ? 'اعثر على المطلّ' : 'اتبع وصف الدليل بالترتيب';
+    !state.started ? 'تحدّث إلى الدليل' : state.index === clueOrder.length ? 'اصعد إلى المطلّ' : 'اتبع وصف الدليل بالترتيب';
   $('progress').textContent = state.started ? `المعالم: ⁦${state.index} / ${clueOrder.length}⁩` : '';
   $('clueBtn').hidden = !state.started;
 }
@@ -133,7 +134,7 @@ function updateMission() {
     inside.add(landmark.id);
     const result = visit(state, landmark.id, clueOrder);
     if (result === 'found') {
-      notify(mission.clues.find(clue => clue.id === landmark.id).success);
+      notify(mission.clues.find(clue => clue.id === landmark.id).success, 4600);
       audio?.discovery();
     }
     if (result === 'wrong') notify(mission.wrongOrder);

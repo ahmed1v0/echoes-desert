@@ -5,9 +5,9 @@
   "bounds": [-80, 80, -96, 40],
   "guide": { "position": [3, 19], "model": "bedouin_guide" },
   "landmarks": [
-    { "id": "pillars", "model": "twin_pillars", "position": [0, -3], "radius": 6.5, "colliders": [[-2.2, 0, 1.8], [2.4, 0.5, 2]] },
-    { "id": "arch", "model": "sandstone_arch", "position": [20, -27], "radius": 5, "colliders": [[-6.3, 0, 2], [6.3, 0, 2]] },
-    { "id": "split", "model": "split_boulder", "position": [-8, -52], "radius": 6.5, "colliders": [[-2, 0, 2.4], [2.1, 0.1, 2.1]] },
+    { "id": "pillars", "model": "twin_pillars", "position": [0, -3], "radius": 6.5, "colliders": [[-2.2, 0, 2.1], [2.4, 0.5, 2.1]] },
+    { "id": "arch", "model": "sandstone_arch", "position": [20, -27], "radius": 5, "colliders": [[-6.3, 0, 2.5], [6.3, 0, 2.2]] },
+    { "id": "split", "model": "split_boulder", "position": [-8, -52], "radius": 6.5, "colliders": [[-2, 0, 2.75], [2.1, 0.1, 2.9], [-4.6, 0.35, 1.1]] },
     { "id": "lookout", "model": "lookout_cairn", "position": [-8, -84.5], "radius": 4, "colliders": [[0, 0, 1.25]] }
   ],
   "props": [
