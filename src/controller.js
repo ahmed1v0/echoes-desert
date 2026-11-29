@@ -4,6 +4,9 @@ import { canStand, groundHeight } from './world.js';
 const { clamp, damp } = THREE.MathUtils;
 const moveKeys = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft', 'ShiftRight',
   'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'];
+const followDistance = 4.8;
+const wallPadding = .26;
+const recoveryPause = .12;
 
 export function createController(camera, { player, animations, obstacles, cameraMeshes }, preferences) {
   const mixer = new THREE.AnimationMixer(player);
@@ -18,7 +21,8 @@ export function createController(camera, { player, animations, obstacles, camera
   let animation = actions.get('Idle');
   let yaw = 0;
   let pitch = .28;
-  let distance = 4.8;
+  let distance = followDistance;
+  let recoveryRemaining = 0;
   let sprintToggled = false;
   animation.play();
 
@@ -32,11 +36,19 @@ export function createController(camera, { player, animations, obstacles, camera
     const horizontal = Math.cos(pitch);
     cameraDirection.set(Math.sin(yaw) * horizontal, Math.sin(pitch), Math.cos(yaw) * horizontal);
     ray.set(focus, cameraDirection);
-    ray.far = 5.1;
+    ray.far = followDistance + wallPadding;
     hits.length = 0;
     ray.intersectObjects(cameraMeshes, false, hits);
-    const clearance = hits.length ? Math.max(.22, hits[0].distance - .26) : 4.8;
-    distance = Math.min(clearance, damp(distance, clearance, 6, dt));
+    const clearance = hits.length ? clamp(hits[0].distance - wallPadding, .22, followDistance) : followDistance;
+    if (clearance < followDistance && clearance <= distance) {
+      distance = clearance;
+      recoveryRemaining = recoveryPause;
+    } else {
+      // A brief gap at a rock edge should not start pulling the camera back out.
+      const recoveryTime = Math.max(0, dt - recoveryRemaining);
+      recoveryRemaining = Math.max(0, recoveryRemaining - dt);
+      distance = damp(distance, clearance, 5.5, recoveryTime);
+    }
     camera.position.copy(focus).addScaledVector(cameraDirection, distance);
     camera.lookAt(focus);
   }

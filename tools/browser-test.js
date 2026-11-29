@@ -237,23 +237,21 @@ async function mouseTurn(page, movementX) {
   return Math.abs(angle - offset);
 }
 
+async function checkLandmarkOrbit(page, name, movementX) {
+  await page.locator('#look').click();
+  await page.waitForFunction(() => document.pointerLockElement === document.querySelector('canvas'));
+  await mouseTurn(page, movementX);
+  await page.waitForTimeout(240);
+  await screenshot(page, name);
+  await mouseTurn(page, -movementX);
+  await page.evaluate(() => document.exitPointerLock());
+  await page.locator('#look').waitFor();
+}
+
 async function sampleTravelSpeed(page, key) {
   await page.keyboard.down(key);
   try {
-    await page.waitForTimeout(400);
-    return await page.evaluate(async () => {
-      const nextFrame = () => new Promise(resolve => requestAnimationFrame(resolve));
-      let previous = await nextFrame();
-      const start = window.readGameTestState().player;
-      let seconds = 0;
-      for (let i = 0; i < 8; i++) {
-        const now = await nextFrame();
-        seconds += Math.min((now - previous) / 1000, .05);
-        previous = now;
-      }
-      const end = window.readGameTestState().player;
-      return Math.hypot(end[0] - start[0], end[2] - start[2]) / seconds;
-    });
+    return await page.evaluate(() => window.measureTravelSpeed());
   } finally {
     await page.keyboard.up(key);
     await page.waitForTimeout(220);
@@ -289,7 +287,8 @@ async function verifyControlEffects(page) {
   await page.keyboard.down('ShiftRight');
   await page.keyboard.up('ShiftRight');
   await page.keyboard.up('ShiftLeft');
-  assert.ok(await sampleTravelSpeed(page, 'KeyW') > 5, 'a repeated press and the other Shift key count once');
+  const toggledSpeed = await sampleTravelSpeed(page, 'KeyW');
+  assert.ok(toggledSpeed > 5, `a repeated press and the other Shift key count once (speed: ${toggledSpeed})`);
   await page.keyboard.press('ShiftRight');
   assert.ok(await sampleTravelSpeed(page, 'KeyS') < 4.8, 'a second fresh Shift press turns sprint off');
 
@@ -375,6 +374,51 @@ async function liveMission(browser) {
             calls: engine.renderer.info.render.calls,
             triangles: engine.renderer.info.render.triangles
           });
+          window.measureTravelSpeed = () => new Promise((resolve, reject) => {
+            const { controller } = engine;
+            const step = controller.step;
+            let elapsed = 0;
+            const timeout = setTimeout(() => {
+              controller.step = step;
+              reject(new Error('The controller did not advance for the speed sample.'));
+            }, 8000);
+            controller.step = dt => {
+              const speed = step(dt);
+              elapsed += dt;
+              if (elapsed >= .6) {
+                clearTimeout(timeout);
+                controller.step = step;
+                resolve(speed);
+              }
+              return speed;
+            };
+          });
+          window.sampleCameraRecovery = () => {
+            const camera = new THREE.PerspectiveCamera();
+            const player = new THREE.Group();
+            const focus = new THREE.Vector3(0, 1.42, 0);
+            const obstacle = new THREE.Mesh(new THREE.BoxGeometry(2, 4, 1), new THREE.MeshBasicMaterial());
+            const controller = createController(camera, {
+              player, animations: [new THREE.AnimationClip('Idle', 1, [])],
+              obstacles: [], cameraMeshes: [obstacle]
+            }, controlDefaults);
+            const measure = (x, z, dt) => {
+              obstacle.position.set(x, 1.42, z);
+              obstacle.updateMatrixWorld(true);
+              controller.positionCamera(dt);
+              return camera.position.distanceTo(focus);
+            };
+            const blocked = measure(0, 2.4, .016);
+            const briefGap = measure(5, 2.4, .065);
+            measure(0, 2.4, .016);
+            const reopenedGap = measure(5, 2.4, .085);
+            const recovering = measure(5, 2.4, .07);
+            const recovered = measure(5, 2.4, 2);
+            const retracted = measure(0, 1.55, .016);
+            obstacle.geometry.dispose();
+            obstacle.material.dispose();
+            return { blocked, briefGap, reopenedGap, recovering, recovered, retracted };
+          };
         `;
       }
     }]
@@ -387,6 +431,16 @@ async function liveMission(browser) {
     await page.locator('canvas').waitFor();
     await page.locator('#play').click();
     await page.locator('#game').waitFor();
+
+    const cameraRecovery = await page.evaluate(() => window.sampleCameraRecovery());
+    assert.ok(cameraRecovery.blocked < 3, 'the camera moves in as soon as the obstacle blocks it');
+    assert.equal(cameraRecovery.briefGap, cameraRecovery.blocked, 'a brief gap does not start recovery');
+    assert.equal(cameraRecovery.reopenedGap, cameraRecovery.blocked, 'contact restarts the short recovery pause');
+    assert.ok(cameraRecovery.recovering > cameraRecovery.blocked && cameraRecovery.recovering < 4,
+      'after the pause, the camera starts moving out smoothly');
+    assert.ok(Math.abs(cameraRecovery.recovered - 4.8) < .001, 'the camera returns to its usual distance');
+    assert.ok(cameraRecovery.retracted < cameraRecovery.blocked - .5, 'a closer obstacle retracts the camera immediately');
+    console.log('Camera recovery ignores brief gaps, eases back, and retracts immediately for a closer obstacle.');
 
     const progressIs = async count => {
       const progress = (await page.locator('#progress').textContent()).replace(/[\u2066\u2069]/g, '');
@@ -429,12 +483,14 @@ async function liveMission(browser) {
     assert.ok(wall.player[2] < -4.8, 'player stays outside the pillar');
     assert.ok(Math.hypot(wall.camera[0] - wall.player[0], wall.camera[2] - wall.player[2]) < 4,
       'camera retracts when a pillar blocks the sight line');
+    await checkLandmarkOrbit(page, 'pillar-orbit', 315);
     console.log('The pillar blocked movement and the camera pulled in.');
     await walk(page, -2.2, -7);
     await traverse(page, [[8, -10], [19, -23]]);
     await progressIs(2);
     assert.equal(await page.locator('#message').textContent(), mission.clues[1].success);
     await screenshot(page, 'arch');
+    await checkLandmarkOrbit(page, 'arch-orbit', 880);
     await traverse(page, [[17, -43], [7, -44], [-5, -48]]);
     await progressIs(3);
     assert.equal(await page.locator('#message').textContent(), mission.clues[2].success);
