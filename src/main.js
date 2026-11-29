@@ -39,7 +39,7 @@ async function setup() {
     renderer.toneMappingExposure = 1.04;
     const lighting = makeLighting(scene);
     addSky(scene);
-    materials = await loadSurfaceMaterials();
+    materials = await loadSurfaceMaterials(renderer);
     const landscape = await loadWorld(scene, materials);
     scatterScrub(scene, landscape.obstacles);
     const controller = createController(camera, landscape);

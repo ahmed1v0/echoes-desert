@@ -1,1 +1,12 @@
-The model geometry, procedural textures, synthesized wind and example code in this package were generated for this project. No third-party media files are bundled. They are supplied for use, modification and integration in your project; no exclusivity or legal copyright guarantee is made. Dependencies are governed by their own licenses (Three.js MIT, Vite MIT); review their notices when distributing a built game. Wadi Rum is a real protected landscape; the game route, characters and lookout are fictional and not a tourist navigation guide.
+The project created the procedural models, textures, synthesized game sounds,
+score, and fictional mission for Echoes of the Desert. No third-party recordings,
+photographs, fonts, or 3D models are bundled. The prototype asset grant permits
+use, modification, and integration in the project. It provides no exclusivity
+or legal copyright guarantee.
+
+Wadi Rum is a real protected landscape in Jordan. The characters, route, and
+lookout are fictional. The game is unsuitable for real-world navigation.
+
+The runtime bundle embeds Three.js, which is available under the MIT License.
+See public/THIRD_PARTY_NOTICES.txt in the source or THIRD_PARTY_NOTICES.txt in the build for its copyright and license. The development and
+test dependencies have their own notices in the npm packages.

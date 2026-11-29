@@ -1,1 +1,20 @@
-{"name":"echoes-of-the-desert","version":"0.1.0","private":true,"type":"module","scripts":{"dev":"vite --host 127.0.0.1","build":"vite build","test":"node --test tools/mission.test.js"},"dependencies":{"three":"0.170.0"},"devDependencies":{"vite":"6.1.0"}}
+{
+  "name": "echoes-of-the-desert",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "vite build",
+    "test": "node --test tools/mission.test.js",
+    "preview": "vite preview --host 127.0.0.1",
+    "test:browser": "node tools/browser-test.js"
+  },
+  "dependencies": {
+    "three": "0.170.0"
+  },
+  "devDependencies": {
+    "playwright-core": "1.65.1",
+    "vite": "6.4.6"
+  }
+}

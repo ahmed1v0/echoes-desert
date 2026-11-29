@@ -12,7 +12,12 @@ const volumes = {
 
 export function createAudio(guidePosition) {
   if (!window.AudioContext) return undefined;
-  const context = new AudioContext();
+  let context;
+  try {
+    context = new AudioContext();
+  } catch {
+    return undefined;
+  }
   const output = context.createGain();
   output.connect(context.destination);
   const guide = context.createPanner();

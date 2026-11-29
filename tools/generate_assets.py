@@ -1,5 +1,6 @@
 import numpy as np, trimesh as t, json, struct, math, wave
 from pathlib import Path
+from io import BytesIO
 from PIL import Image
 from trimesh.visual.material import PBRMaterial
 from trimesh.visual import TextureVisuals
@@ -236,9 +237,34 @@ for guide in [False, True]:
    anim['channels'].append({'sampler':len(anim['samplers'])-1,'target':{'node':nodes[nd],'path':'rotation'}})
   vals=[[0,(.018 if clip=='Idle' else .034)*(.5-.5*np.cos(ts0/dur*4*np.pi)),0] for ts0 in ts];ai=accessor(vals,'VEC3');anim['samplers'].append({'input':ti,'output':ai,'interpolation':'LINEAR'});anim['channels'].append({'sampler':len(anim['samplers'])-1,'target':{'node':nodes['body'],'path':'translation'}});g['animations'].append(anim)
  g['buffers'][0]['byteLength']=len(buf); j=json.dumps(g,separators=(',',':')).encode();j+=b' '*((-len(j))%4);buf+=b'\0'*((-len(buf))%4);path.write_bytes(struct.pack('<III',0x46546c67,2,12+8+len(j)+8+len(buf))+struct.pack('<II',len(j),0x4e4f534a)+j+struct.pack('<II',len(buf),0x004e4942)+buf)
-# tileable procedural texture reference swatches
+# Tileable procedural grain maps. DDS levels are concatenated per the DDS
+# header format because Pillow's DXT1 writer emits one level at a time.
+def compressed_texture(image, path):
+    levels = []
+    header = None
+    while True:
+        output = BytesIO()
+        image.save(output, format='DDS', pixel_format='DXT1')
+        encoded = output.getvalue()
+        if header is None:
+            header = bytearray(encoded[:128])
+        levels.append(encoded[128:])
+        if image.size == (1, 1):
+            break
+        image = image.resize(tuple(max(1, size // 2) for size in image.size), Image.Resampling.BOX)
+    flags = struct.unpack_from('<I', header, 8)[0]
+    caps = struct.unpack_from('<I', header, 108)[0]
+    struct.pack_into('<I', header, 8, flags | 0x20000)
+    struct.pack_into('<I', header, 28, len(levels))
+    struct.pack_into('<I', header, 108, caps | 0x400008)
+    path.write_bytes(header + b''.join(levels))
+
+
 for name,base in [('sand',[191,112,67]),('sandstone',[157,77,45]),('woven_cloth',[220,211,190])]:
- n=256; yy,xx=np.mgrid[0:n,0:n]; noise=rng.normal(0,4,(n,n)); wave1=5*np.sin(2*np.pi*(yy/n*8+ .15*np.sin(xx/n*2*np.pi))) if name=='sandstone' else 3*np.sin(xx*2*np.pi/8)*np.sin(yy*2*np.pi/8); a=np.clip(np.array(base)[None,None,:]+(noise+wave1)[:,:,None],0,255).astype('uint8');Image.fromarray(a).save(ROOT/'assets/textures'/f'{name}.png')
+ n=256; yy,xx=np.mgrid[0:n,0:n]; noise=rng.normal(0,4,(n,n)); wave1=5*np.sin(2*np.pi*(yy/n*8+ .15*np.sin(xx/n*2*np.pi))) if name=='sandstone' else 3*np.sin(xx*2*np.pi/8)*np.sin(yy*2*np.pi/8); a=np.clip(np.array(base)[None,None,:]+(noise+wave1)[:,:,None],0,255).astype('uint8')
+ image = Image.fromarray(a)
+ image.save(ROOT/'assets/textures'/f'{name}.png')
+ compressed_texture(image, ROOT/'assets/textures'/f'{name}.dds')
 # quiet seamless-ish wind loop, generated audio, no recordings
 sr=22050; n=sr*8; freqs=np.fft.rfftfreq(n,1/sr); spec=(rng.normal(size=len(freqs))+1j*rng.normal(size=len(freqs)))*np.exp(-freqs/550)*np.minimum(freqs/25,1); a=np.fft.irfft(spec,n);a=a/max(abs(a))*.16
 with wave.open(str(ROOT/'assets/audio/desert_wind.wav'),'wb') as w:w.setparams((1,2,sr,0,'NONE','not compressed'));w.writeframes((a*32767).astype('<i2').tobytes())

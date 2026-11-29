@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { DDSLoader } from 'three/addons/loaders/DDSLoader.js';
 import { asset, groundHeight } from './world.js';
 
 const sunDirection = new THREE.Vector3(-.66, .58, .42).normalize();
@@ -81,12 +82,17 @@ export function addSky(scene) {
   scene.add(sky);
 }
 
-export async function loadSurfaceMaterials() {
-  const loader = new THREE.TextureLoader();
+export async function loadSurfaceMaterials(renderer) {
+  const pngLoader = new THREE.TextureLoader();
+  const compressedLoader = renderer.extensions.has('WEBGL_compressed_texture_s3tc') ? new DDSLoader() : null;
   const results = await Promise.allSettled(['sand', 'sandstone', 'woven_cloth'].map(async name => {
-    const texture = await loader.loadAsync(asset(`textures/${name}.png`));
+    const png = asset(`textures/${name}.png`);
+    const dds = asset(`textures/${name}.dds`);
+    const texture = compressedLoader
+      ? await compressedLoader.loadAsync(dds).catch(() => pngLoader.loadAsync(png))
+      : await pngLoader.loadAsync(png);
     texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-    texture.anisotropy = 4;
+    texture.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
     return texture;
   }));
   const failure = results.find(result => result.status === 'rejected');
@@ -96,7 +102,7 @@ export async function loadSurfaceMaterials() {
   }
   const [sand, stone, fabric] = results.map(result => result.value);
   return {
-    ground: surface('#ba744f', sand, 'ground', `
+    ground: surface('#b77d5d', sand, 'ground', `
       vec2 site = vSurfaceWorld.xz;
       float dune = sin(site.x * .16 + site.y * .21) * .07
                  + sin(site.y * .36 + site.x * .04) * .047;
@@ -106,13 +112,13 @@ export async function loadSurfaceMaterials() {
       float underRock = smoothstep(7.3, 8., vSurfaceWorld.y);
       diffuseColor.rgb *= (.95 + dune + grain * .8 + ripple * .014) * mix(vec3(1.), vec3(.92,.89,.82), underRock);
     `),
-    sandstone: surface('#a65334', stone, 'rock', `
+    sandstone: surface('#a66048', stone, 'rock', `
       vec3 p = vSurfaceWorld;
-      float tilted = p.y + .14*sin(.17*p.x + .25*p.z) + .028*p.z;
-      float bands = sin(tilted*2.7)+.39*sin(tilted*8.4)+.18*sin(tilted*21.);
+      float tilted = p.y + .38*sin(.17*p.x + .25*p.z) + .028*p.z;
+      float bands = sin(tilted*2.7 + .7*sin(p.y*.41))+.39*sin(tilted*8.4)+.18*sin(tilted*21.);
       float mineral = smoothstep(-.24,.84,bands);
       float grain = mix(texture2D(grainMap, p.xy*.31).r, texture2D(grainMap, p.zy*.37).r, .5) - .61;
-      diffuseColor.rgb *= mix(vec3(.76,.62,.57), vec3(1.24,1.15,1.02), mineral) + grain*.58;
+      diffuseColor.rgb *= mix(vec3(.78,.69,.65), vec3(1.18,1.13,1.04), mineral) + grain*.58;
     `),
     scarf: surface('#f1e0ce', fabric, 'scarf', `
       vec3 p = vSurfaceLocal;

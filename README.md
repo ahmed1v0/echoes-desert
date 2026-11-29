@@ -1,39 +1,65 @@
 # Echoes of the Desert | أصداء الصحراء
-A small original, stylized Wadi Rum-inspired desktop browser prototype and reusable asset kit. All coordinates are fictional, not real hiking directions. No external model, texture, sound recording or photograph is included.
 
-## Quick start
-Install Node.js 20+ (22 recommended), extract this folder, and run:
+A single-player, Arabic-first 3D adventure through a fictional valley inspired by Wadi Rum, Jordan. Speak to the guide, read the terrain, and find the lookout. You can keep exploring after the mission ends.
+
+## Play the release
+
+Extract the release ZIP. Its `dist/` directory contains the production game and all runtime assets. From the extracted folder, you can serve that directory over HTTP with Python.
 
 ```sh
-npm install
+python -m http.server 8080 --bind 127.0.0.1 --directory dist
+```
+
+Open **http://127.0.0.1:8080** in a desktop browser with WebGL 2. Select **العب منفردًا** to enter the valley. The built game loads its models, textures, and audio locally from the same server.
+
+## Develop and build
+
+Use Node.js 22 LTS or later.
+
+```sh
+npm ci
 npm run dev
 ```
-Open the localhost URL printed by Vite. Click **العب منفردًا**. If mouse capture is unavailable after asynchronous loading, click the scene or **استئناف النظر بالفأرة**. Arrow keys also turn the camera. Walk toward the nearby guide, press E, then read the clues. Q toggles the clues; you can walk with WASD and turn using arrows while clues are visible. Shift runs. Escape releases the mouse. Refresh resets the mission. No waypoint arrows, map or pins are rendered in game.
 
-`npm test` checks the pure mission state machine without dependencies. `npm run build` creates `dist/`; serve that folder via HTTP, not file://. Three.js and Vite must be installed from npm; they are not included. The source package is not a standalone executable.
+Vite prints the local URL. To run the tests and preview the production build, use a separate terminal.
 
-## Asset catalog
-All GLB models are original procedural low-poly meshes, Y-up, meters, base origin at ground level. Character front is +Z. Characters have articulated transform hierarchies, not skinned meshes. Both include Idle, Walk and Run animation clips; only the guide's Idle is used. Terrain includes a smooth ramp to an 8 m plateau. Model materials are embedded flat PBR colors. PNG swatches are optional references for further material development, not applied in the prototype and not supplied with UV mappings or normal maps. Audio is an original synthesized wind loop, mono 22.05 kHz PCM, 8 seconds, no voice acting.
+```sh
+npm test
+npm run build
+npm run preview
+```
 
-| File | Use |
-| --- | --- |
-| bedouin_player.glb | Player with light clothing, headscarf and agal |
-| bedouin_guide.glb | Guide with darker clothing and staff |
-| terrain.glb | 180 x 147 m terrain mesh |
-| twin_pillars.glb | Landmark 1, uneven standing stones |
-| sandstone_arch.glb | Landmark 2, walk-through arch |
-| split_boulder.glb | Landmark 3, pair of fractured rocks |
-| lookout_cairn.glb | Fictional lookout marker |
-| cliff_1/2/3.glb | Reusable cliff variations |
-| boulder.glb | Scatter prop |
-| trail_tent.glb | Trailhead shelter |
-| sand.png / sandstone.png / woven_cloth.png | 256 px procedural color swatches |
-| desert_wind.wav | Ambient loop |
+The production output is in `dist/` and can be hosted by any static HTTP server. Vite's preview is for local verification. Run `python tools/package_release.py` from a clean, committed checkout after building to create the release ZIP and checksum.
 
-The GLBs can be imported into Blender and Three.js GLTFLoader. Use `data/world.json` for scene placement and simple circle collider proxies; use `data/mission.json` for Arabic strings. The terrain formula is duplicated in the generator and game, so change both when editing the terrain. Procedural regeneration: `pip install numpy trimesh pillow` then `python tools/generate_assets.py`. The generator overwrites the model, swatch and audio files. `tools/mission.test.js` includes the mission regression test.
+## Controls
 
-## Status and limitations
-- Verified GLB header/length, decoded meshes with trimesh, checked animated target nodes, and ran mission state-machine tests and JavaScript syntax checks.
-- npm dependencies were unavailable in the local cache; no browser render, performance benchmark, end-to-end walk-through, or native-speaker/cultural review has been performed. Run the manual checks in PLAN.md before describing this as a finished playable release.
-- Geometry is deliberately basic and stylized; there is no motion capture, skinning, photogrammetry, true terrain physics, baked texture set or precise geological survey. Collision is approximate (height function and circles). Camera obstruction avoidance is conservative and not a full 3D physics solution. Initial mouse capture may need a second click. Audio autoplay may be restricted by the browser.
-- The story, route and characters are fictional. Wadi Rum context: https://whc.unesco.org/en/list/1377/ . Three.js implementation reference: https://threejs.org/manual/pages/game.html . UNESCO images and text are not redistributed.
+- **W A S D** to move and **Shift** to run.
+- Move the **mouse** or use the **arrow keys** to look around. If mouse capture is unavailable, click the scene or select **استئناف النظر بالفأرة**.
+- **E** to speak to the guide when prompted.
+- **Q** to reopen or close the Arabic clues after speaking to the guide.
+- **Escape** to release the mouse or close the clue panel.
+- Reload the page to start the mission again.
+
+## Source and assets
+
+- `src/main.js` owns launch, frame updates, and the Arabic HUD. `controller.js` handles movement, collision, animation, and camera.
+- `src/world.js` loads the GLB models and sets up placement and collision proxies. `environment.js` supplies materials, desert sky, shadows, haze, and instanced scrub. `audio.js` handles the Web Audio soundscape.
+- `data/world.json` defines the terrain route, placement, and landmark trigger zones. `data/mission.json` contains the Arabic mission strings and landmark order.
+- `assets/models/` contains the terrain, articulated player and guide, landmarks, tents, rocks, and three cliff LOD meshes. The character GLBs contain idle, walk, and run clips. The character rigs use animated node hierarchies.
+- `assets/textures/` contains procedural grain maps for sand, sandstone, and fabric. The game uses mipmapped BC1 textures on compatible graphics hardware and PNG textures elsewhere.
+- `assets/audio/` contains original wind, a sparse score, a positional guide cue, sand and stone footsteps, and the discovery chime.
+- `ASSET_RIGHTS.txt` and `public/THIRD_PARTY_NOTICES.txt` document asset provenance and the Three.js license.
+
+Install NumPy, SciPy, trimesh, and Pillow to regenerate the source assets. The generator overwrites its outputs. Keep the terrain height formula in `tools/generate_assets.py` and `src/world.js` in sync when editing the ground.
+
+```sh
+python -m pip install numpy scipy trimesh pillow
+python tools/generate_assets.py
+python tools/generate_audio.py
+```
+
+## Verification
+
+`npm test` checks that the Arabic mission data matches the level and that the guide, landmark order, lookout, and reset rules hold. `npm run test:browser` uses an installed Edge by default. Set `ECHOES_BROWSER` to the executable path of another Chromium browser. Run the production build first. Set `ECHOES_SCREENSHOTS` to an existing directory to retain screenshots from the checks.
+
+The frame-rate target is 60 FPS on mid-range gaming hardware. Hardware benchmarking and independent Jordanian cultural and player review remain open. The game uses stylized, procedural assets and fictional geography inspired by Wadi Rum.
