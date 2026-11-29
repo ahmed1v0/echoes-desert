@@ -3,3 +3,7 @@
 #launch h1 span{display:block;font-size:clamp(13px,1.9vw,24px);letter-spacing:.25em;margin-bottom:.6em}
 #game{pointer-events:none}
 #game button,#dialog{pointer-events:auto}
+#dialog ol{list-style:none;padding:0}
+#dialog li strong,#dialog li span{display:block}
+#dialog li strong{color:#f2bd93;font-size:.87em}
+#dialog li.done strong{color:inherit}

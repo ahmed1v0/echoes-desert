@@ -7,6 +7,7 @@ import { createController } from './controller.js';
 
 const $ = id => document.getElementById(id);
 const state = newMission();
+const clueOrder = mission.clues.map(clue => clue.id);
 const inside = new Set();
 const wind = new Audio(asset('audio/desert_wind.wav'));
 wind.loop = true;
@@ -84,22 +85,26 @@ function lockMouse() {
   }
 }
 
-function notify(message) {
+function notify(message, duration = 3300) {
   $('message').textContent = message;
-  noticeUntil = performance.now() + 3300;
+  noticeUntil = performance.now() + duration;
 }
 
 function updateHud() {
   $('objective').textContent = state.complete ? 'اكتملت المهمة — استكشف الوادي' :
-    !state.started ? 'تحدّث إلى الدليل' : state.index === 3 ? 'اعثر على المطلّ' : 'اتبع وصف الدليل بالترتيب';
-  $('progress').textContent = state.started ? `المعالم: ${state.index} / 3` : '';
+    !state.started ? 'تحدّث إلى الدليل' : state.index === clueOrder.length ? 'اعثر على المطلّ' : 'اتبع وصف الدليل بالترتيب';
+  $('progress').textContent = state.started ? `المعالم: ${state.index} / ${clueOrder.length}` : '';
   $('clueBtn').hidden = !state.started;
 }
 
 function renderClues() {
   $('clues').replaceChildren(...mission.clues.map((clue, index) => {
     const item = document.createElement('li');
-    item.textContent = (index < state.index ? '✓ ' : '') + clue.text;
+    const label = document.createElement('strong');
+    label.textContent = (index < state.index ? '✓ ' : '') + clue.label;
+    const description = document.createElement('span');
+    description.textContent = clue.text;
+    item.append(label, description);
     item.classList.toggle('done', index < state.index);
     return item;
   }));
@@ -109,6 +114,7 @@ function showDialog(open) {
   if (!state.started) return;
   dialog = open;
   $('dialog').hidden = !open;
+  $('clueBtn').setAttribute('aria-expanded', String(open));
   $('look').hidden = open || document.pointerLockElement === engine.renderer.domElement;
   if (open) {
     document.exitPointerLock?.();
@@ -128,11 +134,11 @@ function updateMission() {
     }
     if (inside.has(landmark.id)) continue;
     inside.add(landmark.id);
-    const result = visit(state, landmark.id);
+    const result = visit(state, landmark.id, clueOrder);
     if (result === 'found') notify(mission.clues.find(clue => clue.id === landmark.id).success);
     if (result === 'wrong') notify(mission.wrongOrder);
     if (result === 'before') notify(mission.beforeGuide);
-    if (result === 'complete') notify(mission.complete);
+    if (result === 'complete') notify(mission.complete, 6500);
     updateHud();
     if (dialog) renderClues();
   }
@@ -166,6 +172,7 @@ async function start() {
     $('launch').hidden = true;
     $('game').hidden = false;
     $('look').hidden = false;
+    $('missionTitle').textContent = mission.title;
     $('intro').textContent = mission.intro;
     $('lastClue').textContent = mission.lookoutClue;
     updateHud();
@@ -222,6 +229,7 @@ document.addEventListener('keydown', event => {
   if (engine.controller.setKey(event.code, true) || ['KeyQ', 'KeyE'].includes(event.code)) event.preventDefault();
   if (event.repeat) return;
   if (event.code === 'KeyQ') showDialog(!dialog);
+  if (event.code === 'Escape' && dialog) showDialog(false);
   if (event.code === 'KeyE' && distanceTo(world.guide.position) < 3.6) {
     state.started = true;
     updateHud();
@@ -233,3 +241,4 @@ document.addEventListener('keyup', event => engine?.controller.setKey(event.code
 prepare().catch(() => {
   $('load').textContent = 'اضغط للبدء أو إعادة التحميل.';
 });
+
