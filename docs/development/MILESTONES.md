@@ -1,0 +1,54 @@
+# Milestones and Acceptance Criteria
+
+## M0 — Stabilization
+**Deliverables:** regression fixes, verified production build, loading/error handling and updated tests.
+
+Acceptance:
+- Start screen loads from production output.
+- Guide interaction and all three landmark discoveries work.
+- Early landmark visits do not bypass mission order.
+- Lookout completion works.
+- Dialogue and focus loss do not leave movement stuck.
+- No uncaught runtime errors in the critical path.
+- Release packaging produces a usable artifact.
+
+## M1 — Gameplay polish
+**Deliverables:** onboarding, pause/settings, audio controls, local persistence, localization and ending.
+
+Acceptance:
+- New player can find control instructions.
+- Pause reliably stops gameplay updates/input.
+- Audio sliders and mute work and persist.
+- Reload restores intended saved state safely.
+- Arabic and English screens fit supported desktop viewports.
+- Completion state is unambiguous.
+
+## M2 — World enhancement
+**Deliverables:** optional discovery prototype and environmental storytelling.
+
+Acceptance:
+- Optional content never blocks the main mission.
+- Each discovery gives clear feedback.
+- Echoes can be replayed or reviewed if the design promises this.
+- Added assets pass rights and performance review.
+
+## M3 — QA
+**Deliverables:** automated and manual test evidence.
+
+Acceptance:
+- Critical mission flow passes on target browsers.
+- Minimum and recommended hardware profiles documented.
+- Arabic copy reviewed.
+- External playtest findings triaged.
+- No open P0 defects.
+
+## M4/M5 — Release
+**Deliverables:** hosted demo, release package, landing page, trailer, privacy/rights review and announcement.
+
+Acceptance:
+- Public URL serves the correct version.
+- Refresh and deep-link behavior work.
+- All assets load from production hosting.
+- No secrets are exposed.
+- License/attribution documents are present.
+- Feedback channel is functional.
