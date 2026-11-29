@@ -9,8 +9,11 @@ export function asset(path) {
 }
 
 export function groundHeight(x, z) {
-  const rise = THREE.MathUtils.clamp((-z - 55) / 24, 0, 1);
-  return 8 * rise * rise * (3 - 2 * rise) + .17 * Math.sin(x * .16) * Math.sin(z * .13);
+  const rise = THREE.MathUtils.clamp((-z - 55) / 27, 0, 1);
+  const dunes = .46 * Math.sin(x * .115 + z * .038) + .23 * Math.sin(z * .23 - x * .11);
+  const shoulder = 1.3 * Math.exp(-(((x + 24) / 23) ** 2) - (((z + 50) / 23) ** 2));
+  const bowl = -.9 * Math.exp(-(((x - 15) / 26) ** 2) - (((z + 31) / 17) ** 2));
+  return 10 * rise * rise * (3 - 2 * rise) + dunes + shoulder + bowl;
 }
 
 const playerRadius = .32;
@@ -24,10 +27,26 @@ export function canStand(x, z, obstacles) {
     (x - cx) ** 2 + (z - cz) ** 2 < (radius + playerRadius) ** 2);
 }
 
-export async function loadWorld(scene) {
+function decorateCharacter(character, scarf) {
+  character.traverse(node => {
+    if (!node.isMesh) return;
+    node.castShadow = node.receiveShadow = true;
+    if (/^(headwrap|scarf)/.test(node.name)) node.material = scarf;
+  });
+}
+
+function propColliders(spec, scale) {
+  if (spec.colliders) return spec.colliders;
+  const radius = { cliff_1: 4.9, cliff_2: 5.7, cliff_3: 6.6 }[spec.model];
+  if (radius) return [[0, 0, radius * scale], [4 * scale, scale, 2.9 * scale], [-3 * scale, -.9 * scale, 2.35 * scale]];
+  return [[0, 0, spec.model === 'boulder' ? scale : .36]];
+}
+
+export async function loadWorld(scene, materials) {
   const loader = new GLTFLoader();
   const placements = [...world.props, ...world.landmarks, world.guide];
-  const names = [...new Set(['terrain', 'bedouin_player', ...placements.map(spec => spec.model)])];
+  const names = [...new Set(['terrain', 'bedouin_player', ...placements.flatMap(({ model }) =>
+    model.startsWith('cliff_') ? [model, `${model}_lod`] : [model])])];
   const models = new Map();
   try {
     const results = await Promise.allSettled(names.map(async name => {
@@ -47,29 +66,49 @@ export async function loadWorld(scene) {
   terrain.traverse(node => {
     if (!node.isMesh) return;
     node.receiveShadow = true;
+    node.material = materials.ground;
     cameraMeshes.push(node);
   });
 
   let guide;
   for (const spec of placements) {
     const { scene: template, animations } = models.get(spec.model);
-    const object = template.clone(true);
+    const detail = template.clone(true);
     const [x, z] = spec.position;
     const scale = spec.scale ?? 1;
+    const rotation = spec.rotation ?? 0;
+    const lowerDetail = models.get(`${spec.model}_lod`)?.scene.clone(true);
+    const isSandstone = spec !== world.guide && spec.model !== 'trail_tent';
+    for (const level of [detail, lowerDetail]) {
+      level?.traverse(node => {
+        if (!node.isMesh) return;
+        node.castShadow = !spec.backdrop;
+        node.receiveShadow = true;
+        if (isSandstone) node.material = materials.sandstone;
+        if (level === detail && spec !== world.guide && !spec.backdrop) cameraMeshes.push(node);
+      });
+    }
+    let object = detail;
+    if (lowerDetail) {
+      object = new THREE.LOD();
+      object.addLevel(detail, 0);
+      object.addLevel(lowerDetail, spec.backdrop ? 0 : 62, .12);
+      lowerDetail.visible = false;
+    }
     object.position.set(x, groundHeight(x, z), z);
     object.scale.setScalar(scale);
+    object.rotation.y = rotation;
     scene.add(object);
-    object.traverse(node => {
-      if (!node.isMesh) return;
-      node.castShadow = node.receiveShadow = true;
-      if (spec !== world.guide) cameraMeshes.push(node);
-    });
-    const colliders = spec.colliders ?? (
-      spec.model.startsWith('cliff') ? [[0, 0, 6 * scale], [4 * scale, scale, 3 * scale]] :
-      spec.model === 'boulder' ? [[0, 0, scale]] : [[0, 0, .36]]
-    );
-    for (const [dx, dz, radius] of colliders) obstacles.push({ x: x + dx, z: z + dz, radius });
+    if (spec.backdrop) continue;
+    for (const [dx, dz, radius] of propColliders(spec, scale)) {
+      obstacles.push({
+        x: x + dx * Math.cos(rotation) + dz * Math.sin(rotation),
+        z: z - dx * Math.sin(rotation) + dz * Math.cos(rotation),
+        radius
+      });
+    }
     if (spec === world.guide) {
+      decorateCharacter(object, materials.scarf);
       object.rotation.y = -Math.PI / 4;
       guide = new THREE.AnimationMixer(object);
       guide.clipAction(THREE.AnimationClip.findByName(animations, 'Idle')).play();
@@ -80,9 +119,7 @@ export async function loadWorld(scene) {
   const [x, z] = world.spawn;
   player.position.set(x, groundHeight(x, z), z);
   player.rotation.y = Math.PI;
-  player.traverse(node => {
-    if (node.isMesh) node.castShadow = node.receiveShadow = true;
-  });
+  decorateCharacter(player, materials.scarf);
   scene.add(player);
   scene.updateMatrixWorld(true);
   return { player, animations, guide, obstacles, cameraMeshes, terrain };

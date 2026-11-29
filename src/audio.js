@@ -1,0 +1,87 @@
+import { Vector3 } from 'three';
+import { asset } from './world.js';
+
+const volumes = {
+  desert_wind: .38,
+  valley_score: .23,
+  step_sand: .26,
+  step_stone: .22,
+  discovery: .28,
+  guide_cloth: .33
+};
+
+export function createAudio(guidePosition) {
+  if (!window.AudioContext) return undefined;
+  const context = new AudioContext();
+  const output = context.createGain();
+  output.connect(context.destination);
+  const guide = context.createPanner();
+  guide.panningModel = 'equalpower';
+  guide.distanceModel = 'linear';
+  guide.refDistance = 1;
+  guide.maxDistance = 13;
+  guide.rolloffFactor = 1;
+  [guide.positionX.value, guide.positionY.value, guide.positionZ.value] = guidePosition;
+  guide.connect(output);
+
+  const buffers = new Map();
+  const forward = new Vector3();
+  let stride = 0;
+
+  function play(name, { loop = false, rate = 1, destination = output } = {}) {
+    const buffer = buffers.get(name);
+    if (!buffer || context.state !== 'running') return;
+    const voice = context.createBufferSource();
+    voice.buffer = buffer;
+    voice.loop = loop;
+    voice.playbackRate.value = rate;
+    const gain = context.createGain();
+    gain.gain.value = volumes[name];
+    voice.connect(gain);
+    gain.connect(destination);
+    voice.onended = () => { voice.disconnect(); gain.disconnect(); };
+    voice.start();
+  }
+
+  context.resume().then(async () => {
+    await Promise.all(Object.keys(volumes).map(async name => {
+      try {
+        const response = await fetch(asset(`audio/${name}.wav`));
+        if (response.ok) buffers.set(name, await context.decodeAudioData(await response.arrayBuffer()));
+      } catch (error) {
+        console.warn('تعذّر تحميل أحد أصوات اللعبة.', error);
+      }
+    }));
+    if (context.state === 'closed') return;
+    play('desert_wind', { loop: true });
+    play('valley_score', { loop: true });
+  }).catch(() => {});
+
+  return {
+    update(dt, speed, player, camera) {
+      if (context.state !== 'running') return;
+      const listener = context.listener;
+      const time = context.currentTime;
+      camera.getWorldDirection(forward);
+      listener.positionX.setValueAtTime(camera.position.x, time);
+      listener.positionY.setValueAtTime(camera.position.y, time);
+      listener.positionZ.setValueAtTime(camera.position.z, time);
+      listener.forwardX.setValueAtTime(forward.x, time);
+      listener.forwardY.setValueAtTime(forward.y, time);
+      listener.forwardZ.setValueAtTime(forward.z, time);
+      if (speed < .14) {
+        stride = .17;
+        return;
+      }
+      stride += speed * dt;
+      const spacing = speed > 4.5 ? 1.12 : .87;
+      if (stride < spacing) return;
+      stride %= spacing;
+      play(player.y > 7.5 ? 'step_stone' : 'step_sand', { rate: .89 + Math.random() * .22 });
+    },
+    discovery() { play('discovery'); },
+    guide() { play('guide_cloth', { destination: guide }); },
+    mute(muted) { output.gain.setTargetAtTime(muted ? 0 : 1, context.currentTime, .10); },
+    dispose() { context.close().catch(() => {}); }
+  };
+}

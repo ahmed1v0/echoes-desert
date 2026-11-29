@@ -2,16 +2,16 @@ import * as THREE from 'three';
 import mission from '../data/mission.json';
 import world from '../data/world.json';
 import { newMission, visit } from './mission.js';
-import { asset, disposeScene, loadWorld } from './world.js';
+import { disposeScene, groundHeight, loadWorld } from './world.js';
 import { createController } from './controller.js';
+import { addSky, loadSurfaceMaterials, makeLighting, scatterScrub } from './environment.js';
+import { createAudio } from './audio.js';
 
 const $ = id => document.getElementById(id);
 const state = newMission();
 const clueOrder = mission.clues.map(clue => clue.id);
 const inside = new Set();
-const wind = new Audio(asset('audio/desert_wind.wav'));
-wind.loop = true;
-wind.volume = .28;
+let audio;
 let engine;
 let loading;
 let active = false;
@@ -30,31 +30,27 @@ async function setup() {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(61, innerWidth / innerHeight, .08, 280);
   const renderer = new THREE.WebGLRenderer({ antialias: true });
+  let materials;
   try {
-    scene.background = new THREE.Color('#e9b996');
-    scene.fog = new THREE.FogExp2('#e7b393', .009);
     renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.15;
-    scene.add(new THREE.HemisphereLight('#fff0dc', '#926044', 2));
-    const sun = new THREE.DirectionalLight('#ffe0b1', 3.1);
-    sun.position.set(-28, 55, 25);
-    sun.castShadow = true;
-    sun.shadow.mapSize.set(1024, 1024);
-    Object.assign(sun.shadow.camera, { left: -50, right: 50, top: 60, bottom: -60, near: 1, far: 150 });
-    sun.target.position.set(0, 0, -26);
-    scene.add(sun, sun.target);
-    const landscape = await loadWorld(scene);
+    renderer.toneMappingExposure = 1.04;
+    const lighting = makeLighting(scene);
+    addSky(scene);
+    materials = await loadSurfaceMaterials();
+    const landscape = await loadWorld(scene, materials);
+    scatterScrub(scene, landscape.obstacles);
     const controller = createController(camera, landscape);
-    engine = { scene, camera, renderer, controller, ...landscape };
+    engine = { scene, camera, renderer, controller, lighting, ...landscape };
     $('viewport').append(renderer.domElement);
     resize();
     renderOpening();
   } catch (error) {
     engine = undefined;
     disposeScene(scene);
+    materials?.dispose();
     renderer.domElement.remove();
     renderer.dispose();
     throw error;
@@ -62,9 +58,10 @@ async function setup() {
 }
 
 function renderOpening() {
-  const { camera, renderer, scene } = engine;
-  camera.position.set(-13, 8, 35);
-  camera.lookAt(3, 7, -38);
+  const { camera, renderer, scene, lighting } = engine;
+  camera.position.set(-5, 13, 39);
+  camera.lookAt(8, 8, -39);
+  lighting.follow(new THREE.Vector3(0, 0, 5));
   renderer.render(scene, camera);
 }
 
@@ -93,7 +90,7 @@ function notify(message, duration = 3300) {
 function updateHud() {
   $('objective').textContent = state.complete ? 'اكتملت المهمة — استكشف الوادي' :
     !state.started ? 'تحدّث إلى الدليل' : state.index === clueOrder.length ? 'اعثر على المطلّ' : 'اتبع وصف الدليل بالترتيب';
-  $('progress').textContent = state.started ? `المعالم: ${state.index} / ${clueOrder.length}` : '';
+  $('progress').textContent = state.started ? `المعالم: ⁦${state.index} / ${clueOrder.length}⁩` : '';
   $('clueBtn').hidden = !state.started;
 }
 
@@ -135,23 +132,49 @@ function updateMission() {
     if (inside.has(landmark.id)) continue;
     inside.add(landmark.id);
     const result = visit(state, landmark.id, clueOrder);
-    if (result === 'found') notify(mission.clues.find(clue => clue.id === landmark.id).success);
+    if (result === 'found') {
+      notify(mission.clues.find(clue => clue.id === landmark.id).success);
+      audio?.discovery();
+    }
     if (result === 'wrong') notify(mission.wrongOrder);
     if (result === 'before') notify(mission.beforeGuide);
-    if (result === 'complete') notify(mission.complete, 6500);
+    if (result === 'complete') {
+      notify(mission.complete, 6500);
+      audio?.discovery();
+    }
     updateHud();
     if (dialog) renderClues();
   }
 }
 
 let lastFrame;
+let sampleTime = 0;
+let sampleFrames = 0;
+let quality = 1;
+
+function updateResolution(renderer, elapsed) {
+  if (elapsed > .25 || document.hidden) return;
+  sampleTime += elapsed;
+  sampleFrames++;
+  if (sampleTime < 2.5) return;
+  const fps = sampleFrames / sampleTime;
+  const next = THREE.MathUtils.clamp(quality + (fps < 48 ? -.14 : fps >= 59 ? .06 : 0), .62, 1);
+  sampleFrames = sampleTime = 0;
+  if (next === quality) return;
+  quality = next;
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5) * quality);
+}
+
 function frame(time) {
-  const dt = lastFrame === undefined ? 1 / 60 : Math.min((time - lastFrame) / 1000, .05);
+  const elapsed = lastFrame === undefined ? 1 / 60 : (time - lastFrame) / 1000;
+  const dt = Math.min(elapsed, .05);
   lastFrame = time;
   if (dt <= 0) return;
-  const { controller, guide, renderer, scene, camera } = engine;
-  controller.step(dt);
+  const { controller, guide, renderer, scene, camera, lighting, player } = engine;
+  const speed = controller.step(dt);
   guide.update(dt);
+  lighting.follow(player.position);
+  audio?.update(dt, speed, player.position, camera);
   const prompt = distanceTo(world.guide.position) < 3.6 ? 'اضغط E للتحدّث إلى الدليل' : '';
   if ($('prompt').textContent !== prompt) $('prompt').textContent = prompt;
   if (noticeUntil && time > noticeUntil) {
@@ -159,14 +182,16 @@ function frame(time) {
     noticeUntil = 0;
   }
   updateMission();
+  updateResolution(renderer, elapsed);
   renderer.render(scene, camera);
 }
 
 async function start() {
   $('play').disabled = true;
   $('load').textContent = 'جارٍ تحميل الوادي…';
-  wind.play().catch(() => {});
+  const [guideX, guideZ] = world.guide.position;
   try {
+    audio = createAudio([guideX, groundHeight(guideX, guideZ) + 1.2, guideZ]);
     if (!engine) await prepare();
     active = true;
     $('launch').hidden = true;
@@ -177,12 +202,14 @@ async function start() {
     $('lastClue').textContent = mission.lookoutClue;
     updateHud();
     engine.controller.positionCamera(1);
+    engine.lighting.follow(engine.player.position);
     engine.renderer.render(engine.scene, engine.camera);
     engine.renderer.setAnimationLoop(frame);
     if (navigator.userActivation?.isActive) lockMouse();
   } catch (error) {
     console.error(error);
-    wind.pause();
+    audio?.dispose();
+    audio = undefined;
     $('load').textContent = 'تعذّر تحميل اللعبة. حاول مجددًا.';
     $('play').disabled = false;
   }
@@ -191,11 +218,11 @@ async function start() {
 function suspend() {
   if (!active) return;
   engine.controller.stop();
-  wind.pause();
+  audio?.mute(true);
 }
 
 function resume() {
-  if (active && !document.hidden) wind.play().catch(() => {});
+  if (active && !document.hidden) audio?.mute(false);
 }
 
 $('play').addEventListener('click', start);
@@ -212,6 +239,18 @@ addEventListener('resize', () => {
 });
 addEventListener('blur', suspend);
 addEventListener('focus', resume);
+addEventListener('pagehide', event => {
+  if (event.persisted) {
+    suspend();
+    return;
+  }
+  audio?.dispose();
+  if (!engine) return;
+  engine.renderer.setAnimationLoop(null);
+  disposeScene(engine.scene);
+  engine.renderer.dispose();
+});
+addEventListener('pageshow', event => { if (event.persisted) resume(); });
 document.addEventListener('visibilitychange', () => document.hidden ? suspend() : resume());
 document.addEventListener('pointerlockchange', () => {
   if (!active) return;
@@ -232,6 +271,7 @@ document.addEventListener('keydown', event => {
   if (event.code === 'Escape' && dialog) showDialog(false);
   if (event.code === 'KeyE' && distanceTo(world.guide.position) < 3.6) {
     state.started = true;
+    audio?.guide();
     updateHud();
     showDialog(true);
   }
