@@ -1,0 +1,5 @@
+node_modules/
+dist/
+release/
+.asset-tools/
+__pycache__/
