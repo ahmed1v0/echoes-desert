@@ -23,6 +23,7 @@ let engine;
 let loading;
 let active = false;
 let panel = null;
+let panelRequestedUnlock = false;
 let noticeUntil = 0;
 
 function resize() {
@@ -94,6 +95,12 @@ function updateMouseLookButton() {
   $('look').hidden = Boolean(panel) || document.pointerLockElement === engine.renderer.domElement;
 }
 
+function releaseMouseForPanel() {
+  if (!document.pointerLockElement) return;
+  panelRequestedUnlock = true;
+  document.exitPointerLock?.();
+}
+
 function notify(message, duration = 3300) {
   $('message').textContent = message;
   noticeUntil = performance.now() + duration;
@@ -131,7 +138,7 @@ function setPanel(next) {
   updateMouseLookButton();
   if (panel) {
     engine.controller.stop();
-    if (document.pointerLockElement) document.exitPointerLock?.();
+    releaseMouseForPanel();
     $(panel).hidden = false;
     $(panels[panel].trigger).setAttribute('aria-expanded', 'true');
     $(panels[panel].focus).focus();
@@ -320,9 +327,12 @@ document.addEventListener('visibilitychange', () => document.hidden ? suspend() 
 document.addEventListener('pointerlockchange', () => {
   if (!active) return;
   const locked = document.pointerLockElement === engine.renderer.domElement;
+  const unlockedByPanel = panelRequestedUnlock;
+  panelRequestedUnlock = false;
   updateMouseLookButton();
-  if (locked && panel) document.exitPointerLock?.();
-  if (!locked) engine.controller.stop();
+  if (locked && panel) releaseMouseForPanel();
+  // The panel already stopped input. Its unlock event can arrive after play resumes.
+  if (!locked && !unlockedByPanel) engine.controller.stop();
 });
 document.addEventListener('mousemove', event => {
   if (active && !panel && document.pointerLockElement === engine.renderer.domElement) {

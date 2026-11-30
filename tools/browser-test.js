@@ -279,7 +279,14 @@ async function verifyControlEffects(page) {
   await page.keyboard.up('ShiftLeft');
   assert.ok(await sampleTravelSpeed(page, 'KeyS') < 4.8, 'releasing Shift returns to walking');
 
+  await page.evaluate(() => {
+    document.addEventListener('pointerlockchange', event => {
+      event.stopImmediatePropagation();
+      window.panelUnlockDeferred = true;
+    }, { capture: true, once: true });
+  });
   await openSettings(page);
+  await page.waitForFunction(() => window.panelUnlockDeferred === true);
   await page.locator('#sprintMode').selectOption('toggle');
   await page.keyboard.press('Escape');
   await page.keyboard.down('ShiftLeft');
@@ -287,8 +294,16 @@ async function verifyControlEffects(page) {
   await page.keyboard.down('ShiftRight');
   await page.keyboard.up('ShiftRight');
   await page.keyboard.up('ShiftLeft');
+  await page.evaluate(() => {
+    document.addEventListener('keydown', function replayUnlock(event) {
+      if (event.code !== 'KeyW') return;
+      document.removeEventListener('keydown', replayUnlock);
+      document.dispatchEvent(new Event('pointerlockchange'));
+      delete window.panelUnlockDeferred;
+    });
+  });
   const toggledSpeed = await sampleTravelSpeed(page, 'KeyW');
-  assert.ok(toggledSpeed > 5, `a repeated press and the other Shift key count once (speed: ${toggledSpeed})`);
+  assert.ok(toggledSpeed > 5, `the delayed panel unlock preserves a fresh sprint (speed: ${toggledSpeed})`);
   await page.keyboard.press('ShiftRight');
   assert.ok(await sampleTravelSpeed(page, 'KeyS') < 4.8, 'a second fresh Shift press turns sprint off');
 

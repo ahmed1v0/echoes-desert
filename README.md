@@ -2,6 +2,8 @@
 
 A single-player, Arabic-first 3D adventure through a fictional valley inspired by Wadi Rum, Jordan. Speak to the guide, read the terrain, and find the lookout. You can keep exploring after the mission ends.
 
+The v0.4.0 controls update adds saved mouse sensitivity and sprint settings. Opening clues or settings stops player input, and the camera returns more smoothly to its usual distance after clearing rocks.
+
 The v0.3.0 route update gives the twin pillars, sandstone arch, and split rock distinct silhouettes and adds Arabic feedback after each discovery. The final climb turns toward the valley, and the view opens as you reach the lookout with the normal camera controls.
 
 ## Play the release
@@ -35,16 +37,17 @@ The production output is in `dist/` and can be hosted by any static HTTP server.
 
 ## Controls
 
-- **W A S D** to move and **Shift** to run.
-- Move the **mouse** or use the **arrow keys** to look around. If mouse capture is unavailable, click the scene or select **استئناف النظر بالفأرة**.
+- **W A S D** to move. Hold **Shift** to sprint by default, or tap **Shift** to toggle sprint in the optional mode.
+- Move the **mouse** or use the **arrow keys** to look around. Click the scene or select **استئناف النظر بالفأرة** to capture the mouse.
+- Choose **الإعدادات** during play to adjust mouse sensitivity from 50% to 200%, choose a sprint mode, or restore defaults. The current browser saves these choices.
 - **E** to speak to the guide when prompted.
 - **Q** to reopen or close the Arabic clues after speaking to the guide.
-- **Escape** to release the mouse or close the clue panel.
-- Reload the page to start the mission again.
+- **Escape** releases the mouse or closes the active panel. Closing settings or clues leaves the cursor free. Press a fresh movement or look key to resume keyboard play, or click to restore mouse look.
+- Reload the page to start a new mission with the saved control preferences.
 
 ## Source and assets
 
-- `src/main.js` owns launch, frame updates, and the Arabic HUD. `controller.js` handles movement, collision, animation, and camera.
+- `src/main.js` owns launch, frame updates, the Arabic HUD, and panels. `controller.js` handles movement, collision, animation, and camera. `control-preferences.js` validates and saves the control settings.
 - `src/world.js` loads the GLB models and sets up placement and collision proxies. `environment.js` supplies materials, desert sky, shadows, haze, and instanced scrub. `audio.js` handles the Web Audio soundscape.
 - `data/world.json` defines the terrain route, placement, and landmark trigger zones. `data/mission.json` contains the Arabic mission strings and landmark order.
 - `assets/models/` contains the terrain, articulated player and guide, landmarks, tents, rocks, and three cliff LOD meshes. The character GLBs contain idle, walk, and run clips. The character rigs use animated node hierarchies.
@@ -64,4 +67,4 @@ python tools/generate_audio.py
 
 `npm test` checks that the Arabic mission data matches the level and that the guide, landmark order, lookout, and reset rules hold. `npm run test:browser` uses an installed Edge by default. Set `ECHOES_BROWSER` to the executable path of another Chromium browser. Run the production build first. Set `ECHOES_SCREENSHOTS` to an existing directory to retain screenshots from the checks.
 
-The frame-rate target is 60 FPS at 1080p. In Edge on an NVIDIA GeForce RTX 4050 Laptop GPU, a test build using the production configuration rendered at full 1920×1080. Three 5.5-second walking and turning samples near the pillars, split rock, and lookout averaged 143.8–144.0 FPS. The slowest 1% of frames averaged 123.1–132.2 FPS across those samples. Independent Jordanian cultural review and first-time Arabic playtesting remain open.
+The frame-rate target is 60 FPS at 1080p. The v0.3.0 production configuration averaged 143.8–144.0 FPS in three 5.5-second Edge samples at 1920×1080 on an NVIDIA GeForce RTX 4050 Laptop GPU. The slowest 1% of frames averaged 123.1–132.2 FPS. Independent Jordanian cultural review and first-time Arabic playtesting remain open.

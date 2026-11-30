@@ -3,6 +3,8 @@
 ## Current documented mechanics
 - Third-person character movement.
 - Mouse/keyboard camera control.
+- Saved mouse sensitivity and hold-or-toggle sprint settings.
+- Clues and settings stop player movement and camera input. Closing either panel leaves the cursor free.
 - Guide interaction and dialogue.
 - Three landmark discoveries.
 - Mission progression with an ordered objective.
@@ -14,7 +16,6 @@ Verify these against the current source and test suite before each release.
 ## Proposed mechanics, in priority order
 
 ### P0 — Core usability
-- Input is disabled or safely gated while dialogue and menus are open.
 - Pause/resume behavior.
 - Clear control instructions.
 - Mission objective and discovery feedback.
@@ -46,7 +47,7 @@ Verify these against the current source and test suite before each release.
 - Do not let hidden mission state soft-lock progression.
 
 ## Save behavior
-Initial proposal: local browser storage for settings and chapter completion. No account or server save is required for the first release. Version the save payload and handle malformed or outdated data safely.
+Control preferences use versioned browser storage and fall back to the defaults when saved values are invalid or unavailable. Reloading starts a fresh mission with the saved controls. Saving chapter completion remains a proposal for a later update.
 
 ## Out of scope
 Multiplayer, combat, crafting, survival meters and large-scale procedural quest generation.
