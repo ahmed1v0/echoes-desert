@@ -10,10 +10,12 @@ import { createAudio } from './audio.js';
 import { addEchoMarkers, nearbyEcho } from './echoes.js';
 import { languages } from './language.js';
 import { loadProfile, profileDefaults, saveProfile } from './profile.js';
+import { relativeBearing } from './bearing.js';
 
 const $ = id => document.getElementById(id);
 const state = newMission();
 const clueOrder = languages.ar.mission.clues.map(clue => clue.id);
+const landmarkPositions = new Map(world.landmarks.map(landmark => [landmark.id, landmark.position]));
 const inside = new Set();
 const lifetime = new AbortController();
 const listenerOptions = { signal: lifetime.signal };
@@ -50,6 +52,7 @@ let panelRequestedUnlock = false;
 let loadStatus = '';
 let noticeText;
 let noticeUntil = 0;
+let bearingUntil = 0;
 
 function resize({ camera, renderer }) {
   camera.aspect = innerWidth / innerHeight;
@@ -172,6 +175,7 @@ function updateHud() {
   const next = state.started && mission.clues[state.index];
   $('nextLandmark').textContent = next ? copy.nextLandmark(next.landmark) : '';
   $('clueBtn').hidden = !state.started;
+  $('bearingBtn').hidden = state.complete;
   $('resetProgress').hidden = !state.started && !profile.echoes.length;
   $('play').textContent = state.complete ? copy.freePlay : copy.play;
 }
@@ -209,6 +213,8 @@ function setPanel(next) {
     engine?.controller.stop();
     releaseMouseForPanel();
     $('prompt').textContent = '';
+    bearingUntil = 0;
+    $('bearing').hidden = true;
     $(panel).hidden = false;
     panelTrigger(panel)?.setAttribute('aria-expanded', 'true');
     $(panels[panel].focus).focus();
@@ -350,6 +356,27 @@ function distanceTo([x, z]) {
   return Math.hypot(engine.player.position.x - x, engine.player.position.z - z);
 }
 
+function requestBearing() {
+  if (!active || panel || state.complete) return;
+  const now = performance.now();
+  bearingUntil = now + 6500;
+  updateBearing(now);
+}
+
+function updateBearing(time) {
+  const output = $('bearing');
+  const hidden = time >= bearingUntil || state.complete;
+  if (output.hidden !== hidden) output.hidden = hidden;
+  if (hidden) return;
+  const { copy, mission } = language;
+  const clue = mission.clues[state.index];
+  const position = state.started ? landmarkPositions.get(clue?.id ?? 'lookout') : world.guide.position;
+  const target = state.started ? (clue?.landmark ?? copy.lookoutLocation) : copy.guideLocation;
+  const direction = relativeBearing(engine.player.position, position, engine.controller.viewYaw());
+  const text = copy.bearingHint(target, copy.bearings[direction]);
+  if (output.textContent !== text) output.textContent = text;
+}
+
 function interact() {
   if (distanceTo(world.guide.position) < 3.6) {
     state.started = true;
@@ -442,6 +469,10 @@ function frame(time) {
     noticeUntil = 0;
   }
   updateMission();
+  if (!panel && bearingUntil) {
+    updateBearing(time);
+    if (time >= bearingUntil || state.complete) bearingUntil = 0;
+  }
   updateResolution(renderer, elapsed);
   renderer.render(scene, camera);
 }
@@ -490,6 +521,7 @@ $('play').addEventListener('click', start, listenerOptions);
 $('look').addEventListener('click', lockMouse, listenerOptions);
 $('viewport').addEventListener('click', lockMouse, listenerOptions);
 $('clueBtn').addEventListener('click', openClues, listenerOptions);
+$('bearingBtn').addEventListener('click', requestBearing, listenerOptions);
 $('close').addEventListener('click', closePanel, listenerOptions);
 $('journalBtn').addEventListener('click', openJournal, listenerOptions);
 $('closeJournal').addEventListener('click', closePanel, listenerOptions);
@@ -570,11 +602,12 @@ document.addEventListener('keydown', event => {
     return;
   }
   if (!active || event.repeat) return;
-  if (engine.controller.setKey(event.code, true) || ['KeyQ', 'KeyE', 'KeyJ', 'KeyP'].includes(event.code)) event.preventDefault();
+  if (engine.controller.setKey(event.code, true) || ['KeyQ', 'KeyE', 'KeyJ', 'KeyP', 'KeyF'].includes(event.code)) event.preventDefault();
   if (event.code === 'KeyQ') openClues();
   if (event.code === 'KeyP') setPanel('pause');
   if (event.code === 'KeyJ') openJournal();
   if (event.code === 'KeyE') interact();
+  if (event.code === 'KeyF') requestBearing();
 }, listenerOptions);
 document.addEventListener('keyup', event => engine?.controller.setKey(event.code, false), listenerOptions);
 

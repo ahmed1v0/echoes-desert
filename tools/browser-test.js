@@ -156,9 +156,12 @@ async function verifyEnglishSettings(browser, address) {
     await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'Play solo' }).click();
     await page.getByText('Speak to the guide', { exact: true }).waitFor();
+    await page.keyboard.press('KeyF');
+    await page.getByText('Guide · to your right', { exact: true }).waitFor();
     await page.keyboard.press('KeyP');
     await page.getByRole('heading', { name: 'Pause' }).waitFor();
     await assertPanelFits(page, '#pause');
+    assert.ok(await page.locator('#bearing').isHidden());
     await page.setViewportSize({ width: 1024, height: 576 });
     await page.waitForFunction(() => {
       const canvas = document.querySelector('canvas');
@@ -712,6 +715,8 @@ async function liveMission(browser) {
     assert.equal(await page.locator('#clues li').count(), 3);
     await page.keyboard.press('KeyQ');
     await progressIs(0);
+    await page.keyboard.press('KeyF');
+    assert.match(await page.locator('#bearing').textContent(), /الصخرتان المتجاورتان/);
 
     await walk(page, 0, 6.3);
     await verifyCluePause(page);
@@ -773,6 +778,8 @@ async function liveMission(browser) {
     await progressIs(3);
     await screenshot(page, 'chapter-ending');
     await page.locator('#continueExploring').click();
+    await page.keyboard.press('KeyF');
+    assert.ok(await page.locator('#bearing').isHidden());
 
     const before = await page.evaluate(() => window.readGameTestState());
     assert.ok(before.player[1] > 9, 'player is on the upper terrain');

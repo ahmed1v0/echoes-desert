@@ -118,13 +118,13 @@ kbd {
 #game { pointer-events: none; }
 #game button, .game-panel { pointer-events: auto; }
 
-#hud, .game-panel, #controls, #prompt, #message, #look {
+#hud, .game-panel, #controls, #prompt, #message, #bearing, #look {
   position: absolute;
   border: 1px solid var(--edge);
   border-radius: 5px;
 }
 
-#hud, .game-panel, #message, #prompt { background: var(--panel); }
+#hud, .game-panel, #message, #bearing, #prompt { background: var(--panel); }
 
 #hud {
   inset-block-start: 20px;
@@ -141,7 +141,7 @@ kbd {
 #nextLandmark:empty { display: none; }
 #hud button { margin-top: 10px; padding: 6px 8px; font-size: .77rem; }
 
-#controls, #prompt, #message {
+#controls, #prompt, #message, #bearing {
   left: 50%;
   transform: translateX(-50%);
   text-align: center;
@@ -158,7 +158,8 @@ kbd {
 
 #controls span { color: #c49c7c; padding-inline: .26ch; }
 #controls #sprintHint { color: inherit; padding: 0; }
-#prompt, #message { padding: 9px 13px; }
+#prompt, #message, #bearing { padding: 9px 13px; }
+#bearing { bottom: 104px; color: var(--sand); }
 #prompt { bottom: 62px; }
 #message { top: 20px; }
 #prompt:empty, #message:empty { display: none; }

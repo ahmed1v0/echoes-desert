@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { newMission, visit } from '../src/mission.js';
+import { relativeBearing } from '../src/bearing.js';
 
 function readData(name) {
   return JSON.parse(readFileSync(new URL(`../data/${name}.json`, import.meta.url), 'utf8').replace(/^\uFEFF/, ''));
@@ -12,6 +13,15 @@ const englishMission = readData('mission.en');
 const world = readData('world');
 const echoes = readData('echoes');
 const order = mission.clues.map(clue => clue.id);
+
+test('optional bearings follow the camera heading across a full turn', () => {
+  const position = { x: 0, z: 0 };
+  assert.equal(relativeBearing(position, [0, -10], 0), 'ahead');
+  assert.equal(relativeBearing(position, [10, 0], 0), 'right');
+  assert.equal(relativeBearing(position, [-10, 0], 0), 'left');
+  assert.equal(relativeBearing(position, [0, 10], 0), 'behind');
+  assert.equal(relativeBearing(position, [10, 0], -Math.PI / 2), 'ahead');
+});
 
 test('both translations present the same mission in the same order', () => {
   assert.deepEqual(englishMission.clues.map(clue => clue.id), order);

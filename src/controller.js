@@ -63,15 +63,18 @@ export function createController(camera, { player, animations, obstacles, camera
     direction.normalize();
     const sprint = preferences.sprintMode === 'toggle' ? sprintToggled : shiftHeld();
     const targetSpeed = sprint ? 6.3 : 3.8;
-    const response = forward || right ? 9 : 14;
+    const response = forward || right ? (velocity.dot(direction) < 0 ? 17 : 11) : 17;
     velocity.x = damp(velocity.x, direction.x * targetSpeed, response, dt);
     velocity.y = damp(velocity.y, direction.y * targetSpeed, response, dt);
 
     const { x, z } = player.position;
     const nextX = x + velocity.x * dt;
     const nextZ = z + velocity.y * dt;
-    if (canStand(nextX, z, obstacles)) player.position.x = nextX;
-    if (canStand(player.position.x, nextZ, obstacles)) player.position.z = nextZ;
+    const zFirst = Math.abs(velocity.y) > Math.abs(velocity.x);
+    // Slide along the free axis with the largest intended travel taking priority.
+    if (zFirst && canStand(x, nextZ, obstacles)) player.position.z = nextZ;
+    if (canStand(nextX, player.position.z, obstacles)) player.position.x = nextX;
+    if (!zFirst && canStand(player.position.x, nextZ, obstacles)) player.position.z = nextZ;
     player.position.y = groundHeight(player.position.x, player.position.z);
     const speed = Math.hypot(player.position.x - x, player.position.z - z) / dt;
     if (speed > .12) {
@@ -93,6 +96,7 @@ export function createController(camera, { player, animations, obstacles, camera
   return {
     step,
     positionCamera,
+    viewYaw() { return yaw; },
     setKey(code, down) {
       if (!moveKeys.includes(code)) return false;
       if (down) {

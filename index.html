@@ -28,6 +28,7 @@
         <div><dt data-copy="look">النظر بالفأرة أو الأسهم</dt><dd><kbd>↑ ← ↓ →</kbd></dd></div>
         <div><dt data-copy="talk">الحديث</dt><dd><kbd>E</kbd></dd></div>
         <div><dt data-copy="clues">الوصف</dt><dd><kbd>Q</kbd></dd></div>
+        <div><dt data-copy="bearing">الاتجاه</dt><dd><kbd>F</kbd></dd></div>
         <div><dt data-copy="journal">سجلّ الأصداء</dt><dd><kbd>J</kbd></dd></div>
       </dl>
     </aside>
@@ -40,11 +41,13 @@
       <button id="clueBtn" type="button" aria-controls="dialog" aria-expanded="false" hidden>
         <span data-copy="clueButton">عرض وصف الطريق</span> <kbd>Q</kbd>
       </button>
+      <button id="bearingBtn" type="button"><span data-copy="bearing">الاتجاه</span> <kbd>F</kbd></button>
       <button id="settingsBtn" type="button" aria-controls="settings" aria-expanded="false" data-copy="settings">الإعدادات</button>
       <button id="journalBtn" type="button" aria-controls="journal" aria-expanded="false"><span data-copy="journal">سجلّ الأصداء</span> <kbd>J</kbd></button>
       <button id="pauseBtn" type="button" aria-controls="pause" aria-expanded="false"><span data-copy="pause">إيقاف مؤقت</span> <kbd>P</kbd></button>
     </aside>
     <div id="message" role="status"></div>
+    <div id="bearing" role="status" hidden></div>
     <div id="prompt"></div>
     <div id="controls">
       <span data-copy="move">الحركة</span> <kbd>W A S D</kbd> <span>·</span>

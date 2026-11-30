@@ -32,6 +32,8 @@ Use amber light on exposed sandstone, cooler lavender-blue shade, soft dusty dis
 
 ### Phase 3 · Gameplay
 
+**Implemented.** Tap `F` for a six-and-a-half second bearing relative to the camera. The target updates with mission progress and the reading follows camera turns. Movement brakes sooner and prioritizes the dominant axis when sliding near obstacles. Six unit tests, the production build, and the complete Edge route passed.
+
 - **Objective and changes.** Add a voluntary bearing toward the current task. Keep observation and ordered discoveries intact. Make acceleration and collision sliding respond to the intended movement without adjusting the key layout.
 - **Files and systems.** `src/controller.js`, `src/mission.js`, `src/main.js`, `src/language.js`, `index.html` and gameplay tests.
 - **Exit check.** The bearing helps at the camp, on the route, and at the crest. It does not move the camera or advance the mission. Test slide behavior, camera recovery, both sprint modes and the existing checkpoint ordering.

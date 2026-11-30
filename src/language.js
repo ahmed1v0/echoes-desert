@@ -23,6 +23,9 @@ const ar = {
   resetProgress: 'إعادة بدء الفصل', confirmReset: 'هل تريد مسح تقدّم الفصل والبدء من جديد؟',
   resetTemporary: 'أُعيد بدء الفصل لهذه الجلسة. تعذّر تحديث التقدّم المحفوظ.',
   nextLandmark: name => `المعلم التالي · ${name}`,
+  bearing: 'الاتجاه', guideLocation: 'الدليل', lookoutLocation: 'المطلّ',
+  bearingHint: (target, direction) => `${target} · ${direction}`,
+  bearings: { ahead: 'أمامك', behind: 'خلفك', left: 'إلى يسارك', right: 'إلى يمينك' },
   journal: 'سجلّ الأصداء', echoPrompt: 'اضغط E لاكتشاف صدى', echoFound: 'وجدت صدى جديدًا',
   echoProgress: (count, total) => `الأصداء ⁦${count} / ${total}⁩`,
   noEchoes: 'ابحث عن قطع القماش الحمراء المثبّتة قرب الحجارة لقراءة ذكرياتٍ من الوادي.'
@@ -50,6 +53,9 @@ const en = {
   resetProgress: 'Restart the chapter', confirmReset: 'Clear your chapter progress and start again?',
   resetTemporary: 'The chapter restarted for this session. Saved progress could not be updated.',
   nextLandmark: name => `Next landmark · ${name}`,
+  bearing: 'Check bearing', guideLocation: 'Guide', lookoutLocation: 'Lookout',
+  bearingHint: (target, direction) => `${target} · ${direction}`,
+  bearings: { ahead: 'ahead', behind: 'behind you', left: 'to your left', right: 'to your right' },
   journal: 'Echoes journal', echoPrompt: 'Press E to read an Echo', echoFound: 'You discovered a new Echo',
   echoProgress: (count, total) => `Echoes ${count} / ${total}`,
   noEchoes: 'Look for red cloth next to stone markers to find memories from the valley.'

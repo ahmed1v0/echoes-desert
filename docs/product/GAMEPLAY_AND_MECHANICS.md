@@ -8,6 +8,7 @@
 - Guide interaction and dialogue.
 - Three landmark discoveries.
 - Mission progression with an ordered objective.
+- An optional bearing toward the current objective. Press `F` or choose Check bearing to see the direction relative to the camera for a few seconds.
 - Terrain and obstacle collision.
 - Free exploration after mission completion.
 
