@@ -12,6 +12,9 @@ const $ = id => document.getElementById(id);
 const state = newMission();
 const clueOrder = mission.clues.map(clue => clue.id);
 const inside = new Set();
+const lifetime = new AbortController();
+const listenerOptions = { signal: lifetime.signal };
+const retryMessage = 'تعذّر تحميل الوادي. اضغط «العب منفردًا» للمحاولة مجددًا.';
 const panels = {
   dialog: { trigger: 'clueBtn', focus: 'close' },
   settings: { trigger: 'settingsBtn', focus: 'mouseSensitivity' }
@@ -26,12 +29,30 @@ let panel = null;
 let panelRequestedUnlock = false;
 let noticeUntil = 0;
 
-function resize() {
-  if (!engine) return;
-  const { camera, renderer } = engine;
+function resize({ camera, renderer }) {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
+}
+
+function disposeRendering({ renderer, scene, materials }) {
+  renderer.setAnimationLoop(null);
+  disposeScene(scene, materials ? Object.values(materials) : []);
+  renderer.domElement.remove();
+  renderer.dispose();
+}
+
+function disposeEngine() {
+  if (!engine) return;
+  const previous = engine;
+  engine = undefined;
+  loading = undefined;
+  disposeRendering(previous);
+}
+
+function disposeAudio() {
+  audio?.dispose();
+  audio = undefined;
 }
 
 async function setup() {
@@ -48,26 +69,23 @@ async function setup() {
     const lighting = makeLighting(scene);
     addSky(scene);
     materials = await loadSurfaceMaterials(renderer);
+    if (lifetime.signal.aborted) return;
     const landscape = await loadWorld(scene, materials);
+    if (lifetime.signal.aborted) return;
     scatterScrub(scene, landscape.obstacles);
     scatterScree(scene, world.landmarks, landscape.obstacles);
     const controller = createController(camera, landscape, controlPreferences);
-    engine = { scene, camera, renderer, controller, lighting, ...landscape };
+    const prepared = { scene, camera, renderer, controller, lighting, materials, ...landscape };
+    resize(prepared);
+    renderOpening(prepared);
     $('viewport').append(renderer.domElement);
-    resize();
-    renderOpening();
-  } catch (error) {
-    engine = undefined;
-    disposeScene(scene);
-    materials?.dispose();
-    renderer.domElement.remove();
-    renderer.dispose();
-    throw error;
+    engine = prepared;
+  } finally {
+    if (engine?.renderer !== renderer) disposeRendering({ renderer, scene, materials });
   }
 }
 
-function renderOpening() {
-  const { camera, renderer, scene, lighting } = engine;
+function renderOpening({ camera, renderer, scene, lighting }) {
   camera.position.set(-5, 13, 39);
   camera.lookAt(8, 8, -39);
   lighting.follow(new THREE.Vector3(0, 0, 5));
@@ -80,6 +98,12 @@ function prepare() {
     throw error;
   });
   return loading;
+}
+
+function reportStartupError(error) {
+  if (lifetime.signal.aborted) return;
+  console.error(error);
+  $('load').textContent = retryMessage;
 }
 
 function lockMouse() {
@@ -248,16 +272,15 @@ function frame(time) {
 }
 
 async function start() {
-  $('play').disabled = true;
+  const play = $('play');
+  if (play.disabled) return;
+  play.disabled = true;
   $('load').textContent = 'جارٍ تحميل الوادي…';
   const [guideX, guideZ] = world.guide.position;
   try {
     audio = createAudio([guideX, groundHeight(guideX, guideZ) + 1.2, guideZ]);
     if (!engine) await prepare();
-    active = true;
-    $('launch').hidden = true;
-    $('game').hidden = false;
-    $('look').hidden = false;
+    if (lifetime.signal.aborted) return;
     $('missionTitle').textContent = mission.title;
     $('intro').textContent = mission.intro;
     $('lastClue').textContent = mission.lookoutClue;
@@ -266,64 +289,67 @@ async function start() {
     engine.lighting.follow(engine.player.position);
     engine.renderer.render(engine.scene, engine.camera);
     engine.renderer.setAnimationLoop(frame);
+    active = true;
+    $('launch').hidden = true;
+    $('game').hidden = false;
+    $('look').hidden = false;
     if (navigator.userActivation?.isActive) lockMouse();
   } catch (error) {
-    console.error(error);
-    audio?.dispose();
-    audio = undefined;
-    $('load').textContent = 'تعذّر تحميل اللعبة. حاول مجددًا.';
-    $('play').disabled = false;
+    disposeAudio();
+    disposeEngine();
+    if (lifetime.signal.aborted) return;
+    reportStartupError(error);
+    play.disabled = false;
   }
 }
 
 function suspend() {
-  if (!active) return;
-  engine.controller.stop();
+  if (active) engine.controller.stop();
   audio?.mute(true);
 }
 
 function resume() {
-  if (active && !document.hidden) audio?.mute(false);
+  if (!document.hidden) audio?.mute(false);
 }
 
-$('play').addEventListener('click', start);
-$('look').addEventListener('click', lockMouse);
-$('viewport').addEventListener('click', lockMouse);
-$('clueBtn').addEventListener('click', openClues);
-$('close').addEventListener('click', () => setPanel(null));
-$('settingsBtn').addEventListener('click', () => setPanel('settings'));
-$('closeSettings').addEventListener('click', () => setPanel(null));
-$('resetControls').addEventListener('click', () => applyControlPreferences(controlDefaults));
+$('play').addEventListener('click', start, listenerOptions);
+$('look').addEventListener('click', lockMouse, listenerOptions);
+$('viewport').addEventListener('click', lockMouse, listenerOptions);
+$('clueBtn').addEventListener('click', openClues, listenerOptions);
+$('close').addEventListener('click', () => setPanel(null), listenerOptions);
+$('settingsBtn').addEventListener('click', () => setPanel('settings'), listenerOptions);
+$('closeSettings').addEventListener('click', () => setPanel(null), listenerOptions);
+$('resetControls').addEventListener('click', () => applyControlPreferences(controlDefaults), listenerOptions);
 const sensitivityInput = $('mouseSensitivity');
 sensitivityInput.min = sensitivityRange.min;
 sensitivityInput.max = sensitivityRange.max;
 sensitivityInput.step = sensitivityRange.step;
 sensitivityInput.addEventListener('input', () => {
   applyControlPreferences({ ...controlPreferences, mouseSensitivity: sensitivityInput.valueAsNumber });
-});
+}, listenerOptions);
 $('sprintMode').addEventListener('change', event => {
   applyControlPreferences({ ...controlPreferences, sprintMode: event.target.value });
-});
+}, listenerOptions);
 renderControlPreferences();
 addEventListener('resize', () => {
-  resize();
-  if (engine && !active) renderOpening();
-});
-addEventListener('blur', suspend);
-addEventListener('focus', resume);
+  if (!engine) return;
+  resize(engine);
+  if (!active) renderOpening(engine);
+}, listenerOptions);
+addEventListener('blur', suspend, listenerOptions);
+addEventListener('focus', resume, listenerOptions);
 addEventListener('pagehide', event => {
   if (event.persisted) {
     suspend();
     return;
   }
-  audio?.dispose();
-  if (!engine) return;
-  engine.renderer.setAnimationLoop(null);
-  disposeScene(engine.scene);
-  engine.renderer.dispose();
-});
-addEventListener('pageshow', event => { if (event.persisted) resume(); });
-document.addEventListener('visibilitychange', () => document.hidden ? suspend() : resume());
+  lifetime.abort();
+  active = false;
+  disposeAudio();
+  disposeEngine();
+}, listenerOptions);
+addEventListener('pageshow', event => { if (event.persisted) resume(); }, listenerOptions);
+document.addEventListener('visibilitychange', () => document.hidden ? suspend() : resume(), listenerOptions);
 document.addEventListener('pointerlockchange', () => {
   if (!active) return;
   const locked = document.pointerLockElement === engine.renderer.domElement;
@@ -333,12 +359,12 @@ document.addEventListener('pointerlockchange', () => {
   if (locked && panel) releaseMouseForPanel();
   // The panel already stopped input. Its unlock event can arrive after play resumes.
   if (!locked && !unlockedByPanel) engine.controller.stop();
-});
+}, listenerOptions);
 document.addEventListener('mousemove', event => {
   if (active && !panel && document.pointerLockElement === engine.renderer.domElement) {
     engine.controller.look(event.movementX, event.movementY);
   }
-});
+}, listenerOptions);
 document.addEventListener('keydown', event => {
   if (!active) return;
   if (panel) {
@@ -358,10 +384,10 @@ document.addEventListener('keydown', event => {
     updateHud();
     openClues();
   }
-});
-document.addEventListener('keyup', event => engine?.controller.setKey(event.code, false));
+}, listenerOptions);
+document.addEventListener('keyup', event => engine?.controller.setKey(event.code, false), listenerOptions);
 
-prepare().catch(() => {
-  $('load').textContent = 'اضغط للبدء أو إعادة التحميل.';
+prepare().catch(error => {
+  if (!$('play').disabled) reportStartupError(error);
 });
 

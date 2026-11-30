@@ -5,6 +5,7 @@ This is a conceptual map based on the documented repository layout. Check the ac
 ## Main areas
 - `src/main.js`: application entry point and runtime orchestration.
 - `src/controller.js`: player input, movement, camera and animation control.
+- `src/control-preferences.js`: versioned mouse sensitivity and sprint preferences.
 - `src/world.js`: world asset loading, terrain, placements and collision setup.
 - `src/environment.js`: environment, lighting and materials.
 - `src/audio.js`: music, effects and positional audio.

@@ -3,12 +3,16 @@
 ## M0 — Stabilization
 **Deliverables:** regression fixes, verified production build, loading/error handling and updated tests.
 
+**Status:** Implemented and verified in desktop Edge with software WebGL. The mission, camera, collision and control checks ran alongside startup failure recovery, navigation cleanup and an extracted release ZIP smoke test. Hardware profiling and additional browsers are part of M3.
+
 Acceptance:
 - Start screen loads from production output.
 - Guide interaction and all three landmark discoveries work.
 - Early landmark visits do not bypass mission order.
 - Lookout completion works.
 - Dialogue and focus loss do not leave movement stuck.
+- Required asset or initial gameplay render failure leaves Play available for retry.
+- Page exit releases rendering resources, including when an attempt is still loading assets.
 - No uncaught runtime errors in the critical path.
 - Release packaging produces a usable artifact.
 

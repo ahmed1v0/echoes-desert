@@ -11,11 +11,7 @@
 The route update improved the lookout approach, landmark silhouettes, and Arabic discovery feedback. [v0.3.0 release](https://github.com/ahmed1v0/echoes-desert/releases/tag/v0.3.0)
 
 ## Next release
-Do not assign a version until scope and release criteria are agreed. Record:
-- Added features.
-- Gameplay changes.
-- Bug fixes.
-- Performance changes.
-- Known issues.
-- Supported platforms and languages.
-- Build identifier/commit.
+- If the valley fails to load or the game fails to start, the Arabic launch screen keeps Play available so players can retry.
+- Leaving the game during loading releases the unfinished session. Returning through the browser's back/forward cache preserves the session and clears held movement.
+
+The M0 build was verified in desktop Edge with software WebGL. The release version is pending.

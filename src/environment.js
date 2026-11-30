@@ -86,14 +86,17 @@ export async function loadSurfaceMaterials(renderer) {
   const pngLoader = new THREE.TextureLoader();
   const compressedLoader = renderer.extensions.has('WEBGL_compressed_texture_s3tc') ? new DDSLoader() : null;
   const results = await Promise.allSettled(['sand', 'sandstone', 'woven_cloth'].map(async name => {
-    const png = asset(`textures/${name}.png`);
-    const dds = asset(`textures/${name}.dds`);
-    const texture = compressedLoader
-      ? await compressedLoader.loadAsync(dds).catch(() => pngLoader.loadAsync(png))
-      : await pngLoader.loadAsync(png);
-    texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-    texture.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
-    return texture;
+    try {
+      const loadPng = () => pngLoader.loadAsync(asset(`textures/${name}.png`));
+      const texture = compressedLoader
+        ? await compressedLoader.loadAsync(asset(`textures/${name}.dds`)).catch(loadPng)
+        : await loadPng();
+      texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+      texture.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+      return texture;
+    } catch (error) {
+      throw new Error(`Unable to load surface texture ${name}.`, { cause: error });
+    }
   }));
   const failure = results.find(result => result.status === 'rejected');
   if (failure) {
@@ -132,12 +135,7 @@ export async function loadSurfaceMaterials(renderer) {
       float herringbone = step(.43, fract(pattern.x)) * step(.40, fract(pattern.y));
       float stitches = .91 + .16 * texture2D(grainMap, weave * 5.2).r;
       diffuseColor.rgb *= mix(vec3(1.), vec3(.49,.047,.042), herringbone) * stitches;
-    `, true),
-    dispose() {
-      sand.dispose();
-      stone.dispose();
-      fabric.dispose();
-    }
+    `, true)
   };
 }
 

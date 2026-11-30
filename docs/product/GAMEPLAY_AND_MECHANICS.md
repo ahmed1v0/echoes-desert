@@ -16,10 +16,9 @@ Verify these against the current source and test suite before each release.
 ## Proposed mechanics, in priority order
 
 ### P0 — Core usability
-- Pause/resume behavior.
-- Clear control instructions.
-- Mission objective and discovery feedback.
-- Reliable restart/reload behavior.
+- Full-game pause and resume.
+- Clearer first-time control instructions.
+- Further polish for mission objectives and discovery feedback.
 
 ### P1 — Exploration rewards
 - Optional artifacts and points of interest.

@@ -29,6 +29,7 @@ export function createAudio(guidePosition) {
   [guide.positionX.value, guide.positionY.value, guide.positionZ.value] = guidePosition;
   guide.connect(output);
 
+  const loading = new AbortController();
   const buffers = new Map();
   const forward = new Vector3();
   let stride = 0;
@@ -49,12 +50,13 @@ export function createAudio(guidePosition) {
   }
 
   context.resume().then(async () => {
+    if (loading.signal.aborted) return;
     await Promise.all(Object.keys(volumes).map(async name => {
       try {
-        const response = await fetch(asset(`audio/${name}.wav`));
+        const response = await fetch(asset(`audio/${name}.wav`), { signal: loading.signal });
         if (response.ok) buffers.set(name, await context.decodeAudioData(await response.arrayBuffer()));
       } catch (error) {
-        console.warn('تعذّر تحميل أحد أصوات اللعبة.', error);
+        if (!loading.signal.aborted) console.warn('تعذّر تحميل أحد أصوات اللعبة.', error);
       }
     }));
     if (context.state === 'closed') return;
@@ -87,6 +89,9 @@ export function createAudio(guidePosition) {
     discovery() { play('discovery'); },
     guide() { play('guide_cloth', { destination: guide }); },
     mute(muted) { output.gain.setTargetAtTime(muted ? 0 : 1, context.currentTime, .10); },
-    dispose() { context.close().catch(() => {}); }
+    dispose() {
+      loading.abort();
+      context.close().catch(() => {});
+    }
   };
 }

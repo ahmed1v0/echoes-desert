@@ -118,6 +118,41 @@ async function verifyStorageFallback(browser, address) {
   }
 }
 
+async function verifyAssetRetry(browser, address) {
+  const page = await browser.newPage({ viewport: { width: 800, height: 500 } });
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  const failedResponse = Promise.withResolvers();
+  let terrainRequests = 0;
+  try {
+    await page.route('**/terrain-*.glb', async route => {
+      if (++terrainRequests === 1) {
+        await failedResponse.promise;
+        await route.fulfill({ status: 503 });
+      } else {
+        await route.continue();
+      }
+    });
+    await page.goto(address);
+    await page.locator('#play').click();
+    assert.ok(await page.locator('#play').isDisabled());
+    failedResponse.resolve();
+    await page.waitForFunction(() => !document.querySelector('#play').disabled &&
+      document.querySelector('#load').textContent.includes('للمحاولة مجددًا'));
+    assert.ok(await page.locator('#launch').isVisible());
+    assert.equal(await page.locator('canvas').count(), 0);
+    await page.locator('#play').click();
+    await page.locator('#game').waitFor();
+    assert.equal(terrainRequests, 2, 'opening and play share the first load attempt');
+    assert.equal(await page.locator('canvas').count(), 1);
+    assert.deepEqual(errors, []);
+    console.log('Production terrain failure left Play available and recovered on retry with one canvas.');
+  } finally {
+    failedResponse.resolve();
+    await page.close();
+  }
+}
+
 async function productionSmoke(browser) {
   const server = await preview({ preview: serverOptions, logLevel: 'silent' });
   try {
@@ -168,6 +203,7 @@ async function productionSmoke(browser) {
     }
     await verifyStorageFallback(browser, url(server.httpServer));
     console.log('Control preferences persist on reload, reset to defaults, and work for the session with storage blocked.');
+    await verifyAssetRetry(browser, url(server.httpServer));
   } finally {
     await server.close();
   }
@@ -372,6 +408,78 @@ async function verifyCluePause(page) {
   console.log('Clues paused held input and camera movement. Keyboard movement and click-to-resume mouse look recovered.');
 }
 
+async function verifyLifecycle(browser, address) {
+  const page = await browser.newPage({ viewport: { width: 800, height: 500 } });
+  const finishTerrain = Promise.withResolvers();
+  try {
+    await page.addInitScript(() => {
+      window.testRenderers = [];
+      window.trackTestRenderer = renderer => {
+        const calls = { starts: 0, stops: 0, disposals: 0 };
+        window.testRenderers.push(calls);
+        const { setAnimationLoop, dispose } = renderer;
+        renderer.setAnimationLoop = loop => {
+          if (loop) calls.starts++;
+          else calls.stops++;
+          setAnimationLoop.call(renderer, loop);
+        };
+        renderer.dispose = () => {
+          calls.disposals++;
+          dispose.call(renderer);
+        };
+      };
+    });
+    const errors = collectErrors(page);
+    const renderers = () => page.evaluate(() => window.testRenderers);
+    await page.goto(address);
+    await page.locator('canvas').waitFor();
+    await page.evaluate(() => window.failStartRender());
+    await page.locator('#play').click();
+    await page.waitForFunction(() => !document.querySelector('#play').disabled &&
+      document.querySelector('#load').textContent.includes('للمحاولة مجددًا'));
+    assert.ok(await page.locator('#launch').isVisible());
+    assert.ok(await page.locator('#game').isHidden());
+    assert.equal(await page.locator('canvas').count(), 0);
+    assert.deepEqual(await renderers(), [{ starts: 0, stops: 1, disposals: 1 }]);
+    await page.locator('#play').click();
+    await page.locator('#game').waitFor();
+    await page.evaluate(() => {
+      dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }));
+      dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+    });
+    assert.equal(await page.locator('canvas').count(), 1);
+    assert.deepEqual((await renderers()).at(-1), { starts: 1, stops: 0, disposals: 0 });
+    await page.evaluate(() => {
+      dispatchEvent(new PageTransitionEvent('pagehide'));
+      dispatchEvent(new PageTransitionEvent('pagehide'));
+    });
+    assert.equal(await page.locator('canvas').count(), 0);
+    assert.deepEqual(await renderers(), [
+      { starts: 0, stops: 1, disposals: 1 },
+      { starts: 1, stops: 1, disposals: 1 }
+    ]);
+
+    await page.route('**/terrain.glb', async route => {
+      await finishTerrain.promise;
+      await route.continue();
+    });
+    await Promise.all([page.waitForRequest('**/terrain.glb'), page.reload()]);
+    await page.locator('#play').click();
+    await page.evaluate(() => dispatchEvent(new PageTransitionEvent('pagehide')));
+    finishTerrain.resolve();
+    await page.waitForFunction(() => window.testRenderers[0]?.disposals === 1);
+    assert.equal(await page.locator('canvas').count(), 0);
+    assert.ok(await page.locator('#game').isHidden());
+    assert.deepEqual(await renderers(), [{ starts: 0, stops: 1, disposals: 1 }]);
+    assert.equal(errors.length, 1);
+    assert.match(errors[0], /Test gameplay render failure/);
+    console.log('Render failure recovered, cache restore kept one loop, and departure released active or pending renderers once.');
+  } finally {
+    finishTerrain.resolve();
+    await page.close();
+  }
+}
+
 async function liveMission(browser) {
   const server = await createServer({
     logLevel: 'silent',
@@ -382,7 +490,35 @@ async function liveMission(browser) {
       enforce: 'pre',
       transform(source, id) {
         if (!id.replaceAll('\\', '/').endsWith('/src/main.js')) return;
-        return source + `
+        return source.replace('const renderer = new THREE.WebGLRenderer({ antialias: true });',
+          '$&\n    window.trackTestRenderer?.(renderer);') + `
+          window.failStartRender = () => {
+            engine.renderer.render = () => { throw new Error('Test gameplay render failure'); };
+          };
+          window.sampleWorldBounds = () => {
+            const player = new THREE.Group();
+            const controller = createController(new THREE.PerspectiveCamera(), {
+              player, animations: engine.animations, obstacles: [], cameraMeshes: []
+            }, controlDefaults);
+            const [left, right, back, front] = world.bounds;
+            const midX = (left + right) / 2;
+            const midZ = (back + front) / 2;
+            return [
+              [left + 1.5, midZ, 'KeyA', left, 'x', 1],
+              [right - 1.5, midZ, 'KeyD', right, 'x', -1],
+              [midX, back + 1.5, 'KeyW', back, 'z', 1],
+              [midX, front - 1.5, 'KeyS', front, 'z', -1]
+            ].map(([x, z, key, edge, axis, inward]) => {
+              controller.stop();
+              player.position.set(x, groundHeight(x, z), z);
+              controller.setKey(key, true);
+              for (let tick = 0; tick < 15; tick++) controller.step(.05);
+              return {
+                margin: (player.position[axis] - edge) * inward,
+                grounded: player.position.y === groundHeight(player.position.x, player.position.z)
+              };
+            });
+          };
           window.readGameTestState = () => engine && ({
             player: engine.player.position.toArray(),
             camera: engine.camera.position.toArray(),
@@ -440,12 +576,20 @@ async function liveMission(browser) {
   });
   try {
     await server.listen();
+    await verifyLifecycle(browser, url(server.httpServer));
     const page = await browser.newPage({ viewport: { width: 960, height: 600 } });
     const errors = collectErrors(page);
     await page.goto(url(server.httpServer));
     await page.locator('canvas').waitFor();
     await page.locator('#play').click();
     await page.locator('#game').waitFor();
+
+    const bounds = await page.evaluate(() => window.sampleWorldBounds());
+    for (const { margin, grounded } of bounds) {
+      assert.ok(margin > 0 && margin < .6, `controller stops near the world edge (margin=${margin})`);
+      assert.ok(grounded, 'player remains on terrain at the world edge');
+    }
+    console.log('The controller remained on terrain and stopped at all four world edges.');
 
     const cameraRecovery = await page.evaluate(() => window.sampleCameraRecovery());
     assert.ok(cameraRecovery.blocked < 3, 'the camera moves in as soon as the obstacle blocks it');

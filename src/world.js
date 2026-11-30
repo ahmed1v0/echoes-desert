@@ -53,7 +53,11 @@ export async function loadWorld(scene, materials) {
   const models = new Map();
   try {
     const results = await Promise.allSettled(names.map(async name => {
-      models.set(name, await loader.loadAsync(asset(`models/${name}.glb`)));
+      try {
+        models.set(name, await loader.loadAsync(asset(`models/${name}.glb`)));
+      } catch (error) {
+        throw new Error(`Unable to load model ${name}.glb.`, { cause: error });
+      }
     }));
     const failure = results.find(result => result.status === 'rejected');
     if (failure) throw failure.reason;
@@ -128,18 +132,22 @@ export async function loadWorld(scene, materials) {
   return { player, animations, guide, obstacles, cameraMeshes, terrain };
 }
 
-export function disposeScene(scene) {
+export function disposeScene(scene, extraMaterials = []) {
   const resources = new Set();
+  const materials = new Set(extraMaterials);
   scene.traverse(node => {
+    if (node.isLight && node.shadow) resources.add(node.shadow);
     if (!node.isMesh) return;
+    if (node.isInstancedMesh) resources.add(node);
     resources.add(node.geometry);
-    for (const material of [node.material].flat()) {
-      resources.add(material);
-      for (const value of Object.values(material)) {
-        if (value?.isTexture) resources.add(value);
-      }
-    }
+    for (const material of [node.material].flat()) materials.add(material);
   });
+  for (const material of materials) {
+    resources.add(material);
+    for (const value of Object.values(material)) {
+      if (value?.isTexture) resources.add(value);
+    }
+  }
   for (const resource of resources) resource.dispose();
 }
 

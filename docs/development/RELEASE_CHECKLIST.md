@@ -14,6 +14,8 @@
 - [ ] Tested on minimum and recommended hardware.
 - [ ] No critical console errors.
 - [ ] Loading, refresh, pause and focus-loss behavior verified.
+- [ ] Asset failure shows an Arabic retry action and a successful retry starts one game.
+- [ ] Extracted release ZIP starts from `dist/` and the published SHA-256 matches.
 - [ ] Arabic and English UI reviewed.
 
 ## Assets and legal

@@ -30,6 +30,15 @@
 - Camera passes near large geometry.
 - Save data is missing, malformed or from an older version.
 
+## Running the M0 checks
+
+1. Run `npm test` for mission configuration and progression.
+2. Run `npm run build` and `npm run test:browser` for the desktop Edge suite. Set `ECHOES_BROWSER` to use another Chromium executable. The production checks run at 1366×768 and 1920×1080 and exercise DDS and PNG textures, persisted preferences, and retry after a failed terrain request.
+3. The browser suite also uses a development-only fixture to fail the first gameplay draw, hold a model request across page exit, simulate a back/forward cache transition and test all four world boundaries. It drives the full mission with keyboard and mouse and checks for unexpected browser errors.
+4. From a clean committed checkout with a fresh `dist/`, run `python tools/package_release.py`. Use an isolated checkout if an archive already exists for the same version. Verify the SHA-256, extract the archive and start `dist/` from a local static server.
+
+The automated suite uses software WebGL. Record physical GPU and supported-browser results during M3.
+
 ## Test quality
 - Prefer observable user behavior over implementation-only assertions.
 - Keep test runs deterministic.
