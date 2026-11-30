@@ -133,12 +133,23 @@ async function verifyEnglishSettings(browser, address) {
   const page = await browser.newPage({ viewport: { width: 1024, height: 640 } });
   const errors = collectErrors(page);
   try {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto(address);
     await page.locator('#launchSettings').click();
     await page.locator('#language').selectOption('en');
     assert.equal(await page.locator('html').getAttribute('dir'), 'ltr');
     assert.equal(await page.locator('#settingsTitle').textContent(), 'Settings');
+    assert.equal(await page.locator('#settings').evaluate(panel => getComputedStyle(panel).animationName), 'none');
     await assertPanelFits(page, '#settings');
+    await page.setViewportSize({ width: 850, height: 500 });
+    const settingsActionsReachable = await page.locator('#settings').evaluate(panel => {
+      const bounds = panel.getBoundingClientRect();
+      const actions = panel.querySelector('.settings-actions').getBoundingClientRect();
+      const fields = panel.querySelector('.settings-fields');
+      return actions.bottom <= bounds.bottom && actions.top >= fields.getBoundingClientRect().bottom;
+    });
+    assert.ok(settingsActionsReachable, 'settings actions stay visible below the scrollable fields');
+    await page.setViewportSize({ width: 1024, height: 640 });
     for (const [id, value] of [['master', '0'], ['music', '0'], ['effects', '100']]) {
       await page.locator(`#${id}`).press(value === '0' ? 'Home' : 'End');
       assert.equal(await page.locator(`#${id}`).inputValue(), value);
@@ -178,6 +189,13 @@ async function verifyEnglishSettings(browser, address) {
     await page.keyboard.press('KeyE');
     await page.getByRole('heading', { name: 'The Road to the Lookout' }).waitFor();
     await assertPanelFits(page, '#dialog');
+    assert.equal(await page.locator('#dialog .clue-content').evaluate(content => content.scrollTop), 0);
+    await page.keyboard.press('Shift+Tab');
+    assert.equal(await page.evaluate(() => document.activeElement.className), 'clue-content');
+    await page.keyboard.press('Tab');
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'close');
+    assert.equal(await page.locator('#routeProgress [data-step="next"]').count(), 1);
+    assert.ok(await page.locator('#controls').isHidden());
     await screenshot(page, 'english-clues');
     await page.keyboard.press('KeyQ');
     await page.keyboard.press('KeyJ');
@@ -774,6 +792,7 @@ async function liveMission(browser) {
     await walk(page, -5.5, -82.5, true);
     await page.locator('#ending').waitFor();
     await assertPanelFits(page, '#ending');
+    assert.equal(await page.locator('#routeProgress [data-step="done"]').count(), 4);
     assert.equal(await page.locator('#message').textContent(), 'أحسنت! لقد وجدت الطريق إلى المطل.');
     await progressIs(3);
     await screenshot(page, 'chapter-ending');

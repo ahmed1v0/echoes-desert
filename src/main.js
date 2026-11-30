@@ -15,6 +15,8 @@ import { relativeBearing } from './bearing.js';
 const $ = id => document.getElementById(id);
 const state = newMission();
 const clueOrder = languages.ar.mission.clues.map(clue => clue.id);
+const routeSegments = Array.from({ length: clueOrder.length + 1 }, () => document.createElement('span'));
+$('routeProgress').append(...routeSegments);
 const landmarkPositions = new Map(world.landmarks.map(landmark => [landmark.id, landmark.position]));
 const inside = new Set();
 const lifetime = new AbortController();
@@ -172,6 +174,12 @@ function updateHud() {
   $('objective').textContent = state.complete ? copy.freeObjective :
     !state.started ? copy.guideObjective : state.index === clueOrder.length ? copy.lookoutObjective : copy.orderedObjective;
   $('progress').textContent = state.started ? copy.progress(state.index, clueOrder.length) : '';
+  $('routeProgress').hidden = !state.started;
+  routeSegments.forEach((segment, index) => {
+    segment.dataset.step = state.complete || index < state.index ? 'done' : index === state.index ? 'next' : 'pending';
+  });
+  $('controls').hidden = state.started;
+  $('game').classList.toggle('route-started', state.started);
   const next = state.started && mission.clues[state.index];
   $('nextLandmark').textContent = next ? copy.nextLandmark(next.landmark) : '';
   $('clueBtn').hidden = !state.started;
@@ -201,6 +209,7 @@ function setPanel(next) {
   if (next === panel) return;
   const previous = panel;
   panel = next;
+  document.body.dataset.panel = panel ?? '';
   if (previous) {
     $(previous).hidden = true;
     panelTrigger(previous)?.setAttribute('aria-expanded', 'false');
@@ -243,6 +252,7 @@ function openClues() {
   if (!state.started) return;
   renderClues();
   setPanel('dialog');
+  $('dialog').querySelector('.clue-content').scrollTop = 0;
 }
 
 function renderJournal() {
@@ -269,7 +279,7 @@ function openJournal() {
 }
 
 function keepFocusInPanel(event) {
-  const elements = $(panel).querySelectorAll('input, select, button:not([hidden])');
+  const elements = $(panel).querySelectorAll('input, select, button:not([hidden]), [tabindex="0"]');
   const first = elements[0];
   const last = elements[elements.length - 1];
   if (document.activeElement !== (event.shiftKey ? first : last) &&
@@ -611,7 +621,10 @@ document.addEventListener('keydown', event => {
 }, listenerOptions);
 document.addEventListener('keyup', event => engine?.controller.setKey(event.code, false), listenerOptions);
 
-prepare().catch(error => {
+showLoadStatus('preparing');
+prepare().then(() => {
+  if (!lifetime.signal.aborted && !$('play').disabled) showLoadStatus('');
+}).catch(error => {
   if (!$('play').disabled) reportStartupError(error);
 });
 

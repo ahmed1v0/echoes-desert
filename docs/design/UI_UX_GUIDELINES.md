@@ -4,6 +4,7 @@
 - Keep the world visually dominant.
 - Present one clear primary objective.
 - Use concise mission and dialogue text.
+- Keep the route objective and navigation actions together. Keep pause, journal and settings below the objective as separate supporting controls.
 - Make controls discoverable on first launch.
 - Ensure menus can be navigated without relying only on a mouse.
 - Provide visible focus and hover states.
@@ -24,6 +25,7 @@
 - Escape should behave consistently and must not accidentally skip important dialogue.
 - Buttons should have clear labels and adequate hit targets.
 - Avoid blocking the view with persistent panels.
+- Preserve the view at the lookout by placing the completion prompt low on the screen. Settings can scroll independently of its action buttons.
 - Keep progress feedback brief and non-intrusive.
 
 ## Responsive behavior

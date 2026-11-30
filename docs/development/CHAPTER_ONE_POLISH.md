@@ -40,6 +40,8 @@ Use amber light on exposed sandstone, cooler lavender-blue shade, soft dusty dis
 
 ### Phase 4 · UI and UX
 
+**Implemented.** Live-world launch with an actual preparation status, a route card with progress segments, distinct secondary commands and less persistent help once the guide has been reached. The guide and settings have scrollable content and persistent actions. Reviewed Arabic and English captures, including the compact guide view, and verified keyboard access, reduced motion and the complete route.
+
 - **Objective and changes.** Give Play and the objective distinct hierarchy, make progress legible at a glance, and keep panel actions available while the content scrolls. Use the existing focus, modal pause and settings contracts.
 - **Files and systems.** `index.html`, `src/style.css`, `src/language.js`, `src/main.js` and the browser layout checks.
 - **Exit check.** Open every existing panel by keyboard, navigate settings without losing actions, verify large and smaller desktop layouts in Arabic and English, and confirm focus restoration and reduced-motion rendering.

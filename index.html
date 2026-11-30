@@ -35,16 +35,23 @@
   </main>
   <div id="game" hidden>
     <aside id="hud">
-      <strong id="objective">تحدّث إلى الدليل</strong>
-      <div id="nextLandmark"></div>
-      <div id="progress" aria-label="تقدّم المهمة"></div>
-      <button id="clueBtn" type="button" aria-controls="dialog" aria-expanded="false" hidden>
-        <span data-copy="clueButton">عرض وصف الطريق</span> <kbd>Q</kbd>
-      </button>
-      <button id="bearingBtn" type="button"><span data-copy="bearing">الاتجاه</span> <kbd>F</kbd></button>
-      <button id="settingsBtn" type="button" aria-controls="settings" aria-expanded="false" data-copy="settings">الإعدادات</button>
-      <button id="journalBtn" type="button" aria-controls="journal" aria-expanded="false"><span data-copy="journal">سجلّ الأصداء</span> <kbd>J</kbd></button>
-      <button id="pauseBtn" type="button" aria-controls="pause" aria-expanded="false"><span data-copy="pause">إيقاف مؤقت</span> <kbd>P</kbd></button>
+      <div class="objective-card">
+        <strong id="objective">تحدّث إلى الدليل</strong>
+        <div id="nextLandmark"></div>
+        <div id="routeProgress" aria-hidden="true" hidden></div>
+        <div id="progress" aria-label="تقدّم المهمة"></div>
+        <div class="objective-tools">
+          <button id="clueBtn" type="button" aria-controls="dialog" aria-expanded="false" hidden>
+            <span data-copy="clueButton">عرض وصف الطريق</span> <kbd>Q</kbd>
+          </button>
+          <button id="bearingBtn" type="button"><span data-copy="bearing">الاتجاه</span> <kbd>F</kbd></button>
+        </div>
+      </div>
+      <div class="hud-tools">
+        <button id="journalBtn" type="button" aria-controls="journal" aria-expanded="false"><span data-copy="journal">سجلّ الأصداء</span> <kbd>J</kbd></button>
+        <button id="settingsBtn" type="button" aria-controls="settings" aria-expanded="false" data-copy="settings">الإعدادات</button>
+        <button id="pauseBtn" type="button" aria-controls="pause" aria-expanded="false"><span data-copy="pause">إيقاف مؤقت</span> <kbd>P</kbd></button>
+      </div>
     </aside>
     <div id="message" role="status"></div>
     <div id="bearing" role="status" hidden></div>
@@ -58,12 +65,16 @@
     </div>
     <button id="look" type="button" data-copy="mouseLook" hidden>استئناف النظر بالفأرة</button>
     <section id="dialog" class="game-panel" hidden role="dialog" aria-modal="true" aria-labelledby="missionTitle">
-      <p class="location" data-copy="guideDialogue">حديث الدليل</p>
-      <h2 id="missionTitle"></h2>
-      <p id="intro"></p>
-      <ol id="clues"></ol>
-      <p id="lastClue"></p>
-      <button id="close" type="button"><span data-copy="resume">متابعة الاستكشاف</span> <kbd>Q</kbd></button>
+      <div class="clue-content" tabindex="0" role="region" aria-labelledby="missionTitle">
+        <p class="location" data-copy="guideDialogue">حديث الدليل</p>
+        <h2 id="missionTitle"></h2>
+        <p id="intro"></p>
+        <ol id="clues"></ol>
+        <p id="lastClue"></p>
+      </div>
+      <div class="clue-actions">
+        <button id="close" type="button"><span data-copy="resume">متابعة الاستكشاف</span> <kbd>Q</kbd></button>
+      </div>
     </section>
     <section id="pause" class="game-panel" hidden role="dialog" aria-modal="true" aria-labelledby="pauseTitle">
       <h2 id="pauseTitle" data-copy="pause">إيقاف مؤقت</h2>
@@ -90,7 +101,7 @@
   <section id="settings" class="game-panel" hidden role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
     <h2 id="settingsTitle" data-copy="settings">الإعدادات</h2>
     <div class="settings-fields">
-      <div>
+      <div class="locale-field">
         <label for="language" data-copy="language">اللغة</label>
         <select id="language"><option value="ar" lang="ar">العربية</option><option value="en" lang="en">English</option></select>
       </div>
