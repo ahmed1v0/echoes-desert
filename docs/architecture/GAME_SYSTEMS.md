@@ -20,6 +20,8 @@ Music, ambient sound and effects are started from the Play gesture. Separate mus
 ## Persistence
 Mouse sensitivity and sprint mode keep the existing controls storage key. The versioned player profile stores language, audio and chapter completion. A completed chapter opens in free exploration after reload. An unfinished run starts from the guide again because position and transient quest state are session-local. Restart clears chapter progress and preserves preferences.
 
+The profile also stores discovered Echo IDs. The game validates them against the current world, and clears them when the chapter is restarted.
+
 ## Localization
 `src/language.js` holds UI copy and selects the Arabic or English mission text. Stable mission IDs drive progression in either language. Changing language updates live menus, text, document language and direction without rebuilding the world.
 
@@ -28,3 +30,7 @@ Main menu, gameplay HUD, dialogue, pause/settings and completion screens should 
 
 ## Error handling
 Unavailable or invalid required models and textures keep the Arabic launch screen usable and identify the asset in the developer console. Textures fall back to PNG when DDS is unsupported or fails to load. Scene cleanup deduplicates shared geometries, materials and textures and releases instanced meshes and shadow targets.
+
+## Echoes
+
+Echoes are optional interactions near red cloth and stone markers. Each site has independent position and bilingual text in `data/echoes.json`. `E` discovers or rereads nearby fragments. `J` opens the journal. Echoes never enter the mission progression state. The world reuses its sandstone and fabric materials and draws the markers in three instanced meshes.

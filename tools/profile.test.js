@@ -14,6 +14,8 @@ test('player profiles round trip while defaults and malformed data stay safe', (
   assert.deepEqual(loadProfile(), profile);
   storage.set(profileKey, JSON.stringify({ version: 1, locale: 'fr', master: -1, music: '20', effects: 31, complete: 'true' }));
   assert.deepEqual(loadProfile(), { ...profileDefaults, effects: 31 });
+  storage.set(profileKey, JSON.stringify({ version: 1, echoes: ['camp-thread', 'invalid', 'camp-thread'] }));
+  assert.deepEqual(loadProfile(), { ...profileDefaults, echoes: ['camp-thread'] });
   for (const invalid of ['{', '{"version":2,"complete":true}']) {
     storage.set(profileKey, invalid);
     assert.deepEqual(loadProfile(), profileDefaults);

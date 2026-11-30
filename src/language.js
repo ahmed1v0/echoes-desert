@@ -6,7 +6,7 @@ const ar = {
   tagline: 'اتبع وصف الدليل واقرأ معالم الوادي حتى تصل إلى المطلّ.',
   play: 'العب منفردًا', freePlay: 'استكشف الوادي', settings: 'الإعدادات', pause: 'إيقاف مؤقت',
   keyboardHelp: 'لوحة مفاتيح وفأرة', move: 'الحركة', look: 'النظر بالفأرة أو الأسهم',
-  talk: 'الحديث', clues: 'الوصف', holdSprint: 'اضغط مطولًا للركض', toggleSprint: 'اضغط لتبديل الركض',
+  talk: 'التفاعل', clues: 'الوصف', holdSprint: 'اضغط مطولًا للركض', toggleSprint: 'اضغط لتبديل الركض',
   loading: 'جارٍ تحميل الوادي…', retry: 'تعذّر تحميل الوادي. اضغط زر اللعب للمحاولة مجددًا.',
   guideObjective: 'تحدّث إلى الدليل', orderedObjective: 'اتبع وصف الدليل بالترتيب', lookoutObjective: 'اصعد إلى المطلّ',
   freeObjective: 'اكتملت المهمة — استكشف الوادي', progressLabel: 'تقدّم المهمة',
@@ -20,14 +20,18 @@ const ar = {
   completed: 'اكتمل الفصل الأول', endingTitle: 'الوادي من المطلّ',
   endingBody: 'من هنا ترى الطريق الذي سلكته بين الصخور. يمكنك البقاء عند المطلّ أو النزول واستكشاف الوادي بحرية.',
   resetProgress: 'إعادة بدء الفصل', confirmReset: 'هل تريد مسح تقدّم الفصل والبدء من جديد؟',
-  resetTemporary: 'أُعيد بدء الفصل لهذه الجلسة. تعذّر تحديث التقدّم المحفوظ.'
+  resetTemporary: 'أُعيد بدء الفصل لهذه الجلسة. تعذّر تحديث التقدّم المحفوظ.',
+  nextLandmark: name => `المعلم التالي · ${name}`,
+  journal: 'سجلّ الأصداء', echoPrompt: 'اضغط E لاكتشاف صدى', echoFound: 'وجدت صدى جديدًا',
+  echoProgress: (count, total) => `الأصداء ⁦${count} / ${total}⁩`,
+  noEchoes: 'ابحث عن قطع القماش الحمراء المثبّتة قرب الحجارة لقراءة ذكرياتٍ من الوادي.'
 };
 
 const en = {
   title: 'Echoes of the Desert', subtitle: 'أصداء الصحراء', location: 'A valley inspired by Wadi Rum, Jordan',
   tagline: 'Follow the guide’s clues and read the valley’s landmarks on your way to the lookout.',
   play: 'Play solo', freePlay: 'Explore the valley', settings: 'Settings', pause: 'Pause',
-  keyboardHelp: 'Keyboard and mouse', move: 'Move', look: 'Look with mouse or arrows', talk: 'Talk', clues: 'Clues',
+  keyboardHelp: 'Keyboard and mouse', move: 'Move', look: 'Look with mouse or arrows', talk: 'Interact', clues: 'Clues',
   holdSprint: 'Hold to sprint', toggleSprint: 'Press to toggle sprint', loading: 'Loading the valley…',
   retry: 'The valley could not load. Press Play to try again.', guideObjective: 'Speak to the guide',
   orderedObjective: 'Follow the guide’s clues in order', lookoutObjective: 'Climb to the lookout',
@@ -42,7 +46,11 @@ const en = {
   completed: 'Chapter one complete', endingTitle: 'The valley from the lookout',
   endingBody: 'From here you can see the path you took between the rocks. Stay at the lookout or head back down to explore the valley.',
   resetProgress: 'Restart the chapter', confirmReset: 'Clear your chapter progress and start again?',
-  resetTemporary: 'The chapter restarted for this session. Saved progress could not be updated.'
+  resetTemporary: 'The chapter restarted for this session. Saved progress could not be updated.',
+  nextLandmark: name => `Next landmark · ${name}`,
+  journal: 'Echoes journal', echoPrompt: 'Press E to read an Echo', echoFound: 'You discovered a new Echo',
+  echoProgress: (count, total) => `Echoes ${count} / ${total}`,
+  noEchoes: 'Look for red cloth next to stone markers to find memories from the valley.'
 };
 
 export const languages = {

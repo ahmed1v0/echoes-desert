@@ -10,12 +10,14 @@ This is a conceptual map based on the documented repository layout. Check the ac
 - `src/language.js`: Arabic and English UI text and mission selection.
 - `src/world.js`: world asset loading, terrain, placements and collision setup.
 - `src/environment.js`: environment, lighting and materials.
+- `src/echoes.js`: scene markers and nearby Echo selection.
 - `src/audio.js`: music, effects and positional audio.
 - `src/mission.js`: mission state and progression.
 - `src/style.css`: menus, HUD and visual styling.
 - `data/world.json`: world layout/configuration.
 - `data/mission.json`: mission content and objectives.
 - `data/mission.en.json`: English mission text keyed to the same landmark IDs.
+- `data/echoes.json`: optional locations and bilingual narrative fragments.
 - `assets/`: models, textures and audio.
 - `tools/`: asset generation, tests and release tooling.
 

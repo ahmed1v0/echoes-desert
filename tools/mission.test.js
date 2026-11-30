@@ -10,6 +10,7 @@ function readData(name) {
 const mission = readData('mission');
 const englishMission = readData('mission.en');
 const world = readData('world');
+const echoes = readData('echoes');
 const order = mission.clues.map(clue => clue.id);
 
 test('both translations present the same mission in the same order', () => {
@@ -22,6 +23,17 @@ test('both translations present the same mission in the same order', () => {
 test('every mission clue has exactly one world landmark', () => {
   assert.equal(new Set(order).size, order.length);
   assert.deepEqual(world.landmarks.map(landmark => landmark.id).sort(), [...order, 'lookout'].sort());
+});
+
+test('optional Echoes are bilingual, inside the valley and independent of landmark progression', () => {
+  const [left, right, back, front] = world.bounds;
+  assert.equal(new Set(echoes.map(site => site.id)).size, echoes.length);
+  for (const site of echoes) {
+    const [x, z] = site.position;
+    assert.ok(x > left && x < right && z > back && z < front);
+    assert.ok(world.landmarks.every(landmark => landmark.id !== site.id));
+    assert.ok(site.ar.title && site.ar.fragment && site.en.title && site.en.fragment);
+  }
 });
 
 test('guide, ordered landmarks and lookout are required, and a new run resets progress', () => {

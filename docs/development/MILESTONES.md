@@ -32,6 +32,8 @@ Acceptance:
 ## M2 — World enhancement
 **Deliverables:** optional discovery prototype and environmental storytelling.
 
+**Status:** Implemented in the Chapter One release branch. The camp, arch and ridge each have an optional Echo. The guide faces nearby players, named landmark objectives clarify the route, and stone and cloth markers reuse existing materials.
+
 Acceptance:
 - Optional content never blocks the main mission.
 - Each discovery gives clear feedback.

@@ -666,6 +666,15 @@ async function liveMission(browser) {
     await page.locator('#pause').waitFor();
     await page.keyboard.press('Escape');
     await page.locator('#pause').waitFor({ state: 'hidden' });
+    await walk(page, 2, 27.4);
+    await page.getByText('اضغط E لاكتشاف صدى').waitFor();
+    await page.keyboard.press('KeyE');
+    await page.locator('#journal').waitFor();
+    await page.getByRole('heading', { name: 'خيط عند المخيّم' }).waitFor();
+    assert.equal(await page.locator('#echoEntries article').count(), 1);
+    await page.keyboard.press('KeyJ');
+    await page.locator('#journal').waitFor({ state: 'hidden' });
+    await progressIs(null);
     await walk(page, 0, 2);
     await progressIs(null);
     await walk(page, 1.6, 20);
@@ -769,15 +778,22 @@ async function liveMission(browser) {
     await page.locator('#game').waitFor();
     await progressIs(3);
     assert.equal(await page.locator('#objective').textContent(), 'اكتملت المهمة — استكشف الوادي');
+    await page.keyboard.press('KeyJ');
+    await page.locator('#journal').waitFor();
+    await page.getByRole('heading', { name: 'خيط عند المخيّم' }).waitFor();
+    await page.keyboard.press('KeyJ');
     await openSettings(page);
     page.once('dialog', dialog => dialog.accept());
     await Promise.all([page.waitForEvent('load'), page.locator('#resetProgress').click()]);
     await page.locator('#play').click();
     await page.locator('#game').waitFor();
     await progressIs(null);
+    await page.keyboard.press('KeyJ');
+    await page.locator('#journal').waitFor();
+    assert.equal(await page.locator('#echoEntries article').count(), 0);
     assert.deepEqual(errors, []);
     await page.close();
-    console.log('Live keyboard traverse passed pause, ordered landmarks, collision, lookout, focus loss, free exploration, saved completion and restart.');
+    console.log('Live keyboard traverse passed optional Echoes, pause, ordered landmarks, collision, lookout, free exploration, saved progress and restart.');
   } finally {
     await server.close();
   }

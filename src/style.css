@@ -137,6 +137,8 @@ kbd {
 #hud strong { display: block; font-size: .9rem; }
 #progress { margin-top: 8px; color: var(--sand); font-size: .82rem; }
 #progress:empty { display: none; }
+#nextLandmark { color: var(--sand); font-size: .85rem; margin-top: .4rem; }
+#nextLandmark:empty { display: none; }
 #hud button { margin-top: 10px; padding: 6px 8px; font-size: .77rem; }
 
 #controls, #prompt, #message {
@@ -187,6 +189,10 @@ kbd {
 #ending { border-color: #f1bd8da1; }
 #ending .location { margin-bottom: 8px; }
 #ending p { max-width: 34ch; }
+#journal .location { margin-bottom: 8px; }
+.echo-entry { border-block-start: 1px solid var(--edge); margin-block: 10px; padding-block: 10px; }
+.echo-entry h3 { margin: 0; color: var(--sand); font-size: 1rem; }
+.echo-entry p { margin: .4rem 0 0; }
 
 .settings-fields {
   display: grid;

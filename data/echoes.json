@@ -1,0 +1,20 @@
+[
+  {
+    "id": "camp-thread",
+    "position": [2, 28.7],
+    "ar": { "title": "خيط عند المخيّم", "fragment": "تركتُ خيطًا أحمر عند موضع الخيمة. من يعود مع الفجر سيعرف أين انتظرناه." },
+    "en": { "title": "A Thread by the Camp", "fragment": "I left a red thread where the tent stood. Whoever returns at dawn will know where we waited." }
+  },
+  {
+    "id": "arch-shadow",
+    "position": [24, -33.5],
+    "ar": { "title": "ظلّ القوس", "fragment": "انتظرنا هنا حتى امتدّ الظلّ عبر الرمل. ثم دلّنا الطريق البارد على منعطفٍ لم نره من قبل." },
+    "en": { "title": "The Arch’s Shadow", "fragment": "We waited here until the shadow crossed the sand. The cool path led us to a bend we had never seen." }
+  },
+  {
+    "id": "ridge-stones",
+    "position": [-13, -79.2],
+    "ar": { "title": "حجارة على الحافّة", "fragment": "وضعتُ حجرًا فوق حجر كي يهتدي من يصعد بعدي. من هنا بدا الوادي أوسع ممّا تذكّرتُ." },
+    "en": { "title": "Stones on the Ridge", "fragment": "I set one stone on another for whoever climbed after me. From here, the valley seemed wider than I remembered." }
+  }
+]

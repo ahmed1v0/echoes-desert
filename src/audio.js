@@ -100,6 +100,7 @@ export function createAudio(guidePosition, preferences) {
       play(player.y > 7.5 ? 'step_stone' : 'step_sand', { rate: .89 + Math.random() * .22 });
     },
     discovery() { play('discovery'); },
+    echo() { play('discovery', { rate: .78 }); },
     guide() { play('guide_cloth', { destination: guide }); },
     setMix,
     setPaused(paused) { output.gain.setTargetAtTime(paused ? 0 : 1, context.currentTime, .10); },

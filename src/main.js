@@ -1,11 +1,13 @@
 import * as THREE from 'three';
 import world from '../data/world.json';
+import echoSites from '../data/echoes.json';
 import { newMission, visit } from './mission.js';
 import { disposeScene, groundHeight, loadWorld } from './world.js';
 import { createController } from './controller.js';
 import { controlDefaults, loadControlPreferences, saveControlPreferences, sensitivityRange } from './control-preferences.js';
 import { addSky, loadSurfaceMaterials, makeLighting, scatterScree, scatterScrub } from './environment.js';
 import { createAudio } from './audio.js';
+import { addEchoMarkers, nearbyEcho } from './echoes.js';
 import { languages } from './language.js';
 import { loadProfile, profileDefaults, saveProfile } from './profile.js';
 
@@ -19,7 +21,8 @@ const panels = {
   dialog: { trigger: 'clueBtn', focus: 'close' },
   settings: { focus: 'mouseSensitivity' },
   pause: { trigger: 'pauseBtn', focus: 'resume' },
-  ending: { focus: 'continueExploring' }
+  ending: { focus: 'continueExploring' },
+  journal: { trigger: 'journalBtn', focus: 'closeJournal' }
 };
 const volumeChannels = ['master', 'music', 'effects'];
 let controlPreferences = loadControlPreferences();
@@ -83,6 +86,7 @@ async function setup() {
     if (lifetime.signal.aborted) return;
     scatterScrub(scene, landscape.obstacles);
     scatterScree(scene, world.landmarks, landscape.obstacles);
+    addEchoMarkers(scene, materials);
     const controller = createController(camera, landscape, controlPreferences);
     const prepared = { scene, camera, renderer, controller, lighting, materials, ...landscape };
     resize(prepared);
@@ -146,12 +150,14 @@ function notify(text, duration = 3300) {
 }
 
 function updateHud() {
-  const { copy } = language;
+  const { copy, mission } = language;
   $('objective').textContent = state.complete ? copy.freeObjective :
     !state.started ? copy.guideObjective : state.index === clueOrder.length ? copy.lookoutObjective : copy.orderedObjective;
   $('progress').textContent = state.started ? copy.progress(state.index, clueOrder.length) : '';
+  const next = state.started && mission.clues[state.index];
+  $('nextLandmark').textContent = next ? copy.nextLandmark(next.landmark) : '';
   $('clueBtn').hidden = !state.started;
-  $('resetProgress').hidden = !state.started;
+  $('resetProgress').hidden = !state.started && !profile.echoes.length;
   $('play').textContent = state.complete ? copy.freePlay : copy.play;
 }
 
@@ -218,6 +224,29 @@ function openClues() {
   setPanel('dialog');
 }
 
+function renderJournal() {
+  const { copy } = language;
+  const found = echoSites.filter(site => profile.echoes.includes(site.id));
+  $('echoProgress').textContent = copy.echoProgress(found.length, echoSites.length);
+  $('noEchoes').hidden = found.length > 0;
+  $('echoEntries').replaceChildren(...found.map(site => {
+    const text = site[profile.locale];
+    const entry = document.createElement('article');
+    const title = document.createElement('h3');
+    const fragment = document.createElement('p');
+    entry.className = 'echo-entry';
+    title.textContent = text.title;
+    fragment.textContent = text.fragment;
+    entry.append(title, fragment);
+    return entry;
+  }));
+}
+
+function openJournal() {
+  renderJournal();
+  setPanel('journal');
+}
+
 function keepFocusInPanel(event) {
   const elements = $(panel).querySelectorAll('input, select, button:not([hidden])');
   const first = elements[0];
@@ -268,6 +297,7 @@ function renderLanguage() {
   showLoadStatus(loadStatus);
   updateHud();
   renderClues();
+  renderJournal();
   renderControlPreferences();
   renderAudioSettings();
   if (noticeText) $('message').textContent = noticeText(language);
@@ -290,7 +320,7 @@ function applyProfile(changes) {
 
 function restartChapter() {
   if (!confirm(language.copy.confirmReset)) return;
-  if (applyProfile({ complete: false })) {
+  if (applyProfile({ complete: false, echoes: [] })) {
     location.reload();
     return;
   }
@@ -303,6 +333,35 @@ function restartChapter() {
 
 function distanceTo([x, z]) {
   return Math.hypot(engine.player.position.x - x, engine.player.position.z - z);
+}
+
+function interact() {
+  if (distanceTo(world.guide.position) < 3.6) {
+    state.started = true;
+    audio?.guide();
+    updateHud();
+    openClues();
+    return;
+  }
+  const echo = nearbyEcho(engine.player.position);
+  if (!echo) return;
+  if (!profile.echoes.includes(echo.id)) {
+    applyProfile({ echoes: [...profile.echoes, echo.id] });
+    notify(({ copy }) => copy.echoFound);
+    audio?.echo();
+    updateHud();
+  }
+  openJournal();
+}
+
+function updateGuide(guide, player, dt) {
+  const character = guide.getRoot();
+  const dx = player.position.x - character.position.x;
+  const dz = player.position.z - character.position.z;
+  const goal = dx * dx + dz * dz < 7 ** 2 ? Math.atan2(dx, dz) : -Math.PI / 4;
+  const offset = goal - character.rotation.y;
+  character.rotation.y += Math.atan2(Math.sin(offset), Math.cos(offset)) * (1 - Math.exp(-3.5 * dt));
+  guide.update(dt);
 }
 
 function updateMission() {
@@ -356,10 +415,11 @@ function frame(time) {
   if (dt <= 0) return;
   const { controller, guide, renderer, scene, camera, lighting, player } = engine;
   const speed = controller.step(dt);
-  guide.update(dt);
+  updateGuide(guide, player, dt);
   lighting.follow(player.position);
   audio?.update(dt, speed, player.position, camera);
-  const prompt = distanceTo(world.guide.position) < 3.6 ? language.copy.guidePrompt : '';
+  const prompt = distanceTo(world.guide.position) < 3.6 ? language.copy.guidePrompt :
+    nearbyEcho(player.position) ? language.copy.echoPrompt : '';
   if ($('prompt').textContent !== prompt) $('prompt').textContent = prompt;
   if (noticeUntil && time > noticeUntil) {
     $('message').textContent = '';
@@ -416,6 +476,8 @@ $('look').addEventListener('click', lockMouse, listenerOptions);
 $('viewport').addEventListener('click', lockMouse, listenerOptions);
 $('clueBtn').addEventListener('click', openClues, listenerOptions);
 $('close').addEventListener('click', closePanel, listenerOptions);
+$('journalBtn').addEventListener('click', openJournal, listenerOptions);
+$('closeJournal').addEventListener('click', closePanel, listenerOptions);
 $('pauseBtn').addEventListener('click', () => setPanel('pause'), listenerOptions);
 $('resume').addEventListener('click', closePanel, listenerOptions);
 $('continueExploring').addEventListener('click', closePanel, listenerOptions);
@@ -485,22 +547,19 @@ document.addEventListener('mousemove', event => {
 document.addEventListener('keydown', event => {
   if (panel) {
     if (event.code === 'Tab') keepFocusInPanel(event);
-    if (!event.repeat && (event.code === 'Escape' || (panel === 'dialog' && event.code === 'KeyQ'))) {
+    if (!event.repeat && (event.code === 'Escape' || (panel === 'dialog' && event.code === 'KeyQ') ||
+        (panel === 'journal' && event.code === 'KeyJ'))) {
       event.preventDefault();
       closePanel();
     }
     return;
   }
   if (!active || event.repeat) return;
-  if (engine.controller.setKey(event.code, true) || ['KeyQ', 'KeyE'].includes(event.code)) event.preventDefault();
+  if (engine.controller.setKey(event.code, true) || ['KeyQ', 'KeyE', 'KeyJ', 'KeyP'].includes(event.code)) event.preventDefault();
   if (event.code === 'KeyQ') openClues();
   if (event.code === 'KeyP') setPanel('pause');
-  if (event.code === 'KeyE' && distanceTo(world.guide.position) < 3.6) {
-    state.started = true;
-    audio?.guide();
-    updateHud();
-    openClues();
-  }
+  if (event.code === 'KeyJ') openJournal();
+  if (event.code === 'KeyE') interact();
 }, listenerOptions);
 document.addEventListener('keyup', event => engine?.controller.setKey(event.code, false), listenerOptions);
 

@@ -14,6 +14,7 @@ The route update improved the lookout approach, landmark silhouettes, and Arabic
 - The launch screen shows the controls, and the game can be played in Arabic or English.
 - Pause with `P` or the HUD button. Master volume, music, sound effects and mute are saved with the language preference.
 - Reaching the lookout shows the Chapter One ending. Continue in free exploration or restart the chapter in settings. Completion stays saved in the same browser.
+- Red cloth and stone markers lead to three optional memories. Read them with `E` and revisit them in the bilingual journal with `J`. The next landmark is named in the HUD, and the guide turns toward nearby players.
 - If the valley fails to load or the game fails to start, the Arabic launch screen keeps Play available so players can retry.
 - Leaving the game during loading releases the unfinished session. Returning through the browser's back/forward cache preserves the session and clears held movement.
 
