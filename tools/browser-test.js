@@ -829,13 +829,15 @@ async function liveMission(browser) {
   }
 }
 
+const suite = process.argv[2] ?? 'all';
+assert.ok(['all', 'production', 'route'].includes(suite), 'Choose all, production, or route');
 const browser = process.env.ECHOES_BROWSER_ENGINE === 'firefox'
   ? await firefox.launch({ firefoxUserPrefs: { 'webgl.force-enabled': true } })
   : await chromium.launch(browserOptions);
 try {
   console.log(`Testing ${browser.browserType().name()} ${browser.version()}.`);
-  await productionSmoke(browser);
-  await liveMission(browser);
+  if (suite !== 'route') await productionSmoke(browser);
+  if (suite !== 'production') await liveMission(browser);
 } finally {
   await browser.close();
 }

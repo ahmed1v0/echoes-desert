@@ -3,6 +3,8 @@
 ## Desired identity
 A stylized but grounded desert adventure: warm sandstone, readable silhouettes, natural forms and cinematic scale. The environment should feel authored, not like a generic procedural landscape.
 
+Chapter One separates warm close sandstone and cooler shadow from lavender dust and muted distant cliffs. Wind patterns vary the sand at ground level. Weathering bends the strata across the scene, and the woven cloth pattern softens at distance. The player and guide retain their original rigs, with revised drapery and seam details.
+
 ## Art principles
 - Use a coherent palette derived from desert stone, sand, sky and sparse vegetation.
 - Distinguish foreground gameplay landmarks from distant background scenery.

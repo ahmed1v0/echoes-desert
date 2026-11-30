@@ -91,7 +91,7 @@ export async function loadWorld(scene, materials) {
         if (!node.isMesh) return;
         node.castShadow = !spec.backdrop;
         node.receiveShadow = true;
-        if (isSandstone) node.material = materials.sandstone;
+        if (isSandstone) node.material = spec.backdrop ? materials.distantRock : materials.sandstone;
         if (level === detail && spec !== world.guide && !spec.backdrop) cameraMeshes.push(node);
       });
     }

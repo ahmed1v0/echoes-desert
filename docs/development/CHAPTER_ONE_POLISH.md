@@ -24,6 +24,8 @@ Use amber light on exposed sandstone, cooler lavender-blue shade, soft dusty dis
 
 ### Phase 2 · Art direction
 
+**Implemented.** Revised sun and sky, distinct distant rock, textured sandstone and sand, stable instanced material coordinates, and two regenerated character models. The updated character files add about 15 kB combined. Reviewed the launch, arch, split rock, bend and crest and ran both production texture paths.
+
 - **Objective and changes.** Give the foreground and background different lighting, reduce repetitive rock bands, introduce more even atmospheric depth, and improve materials and character details. Correct instanced coordinates in world-space materials.
 - **Files and systems.** `src/environment.js`, `src/world.js`, `src/main.js`, `tools/generate_assets.py` and generated character GLBs.
 - **Exit check.** Compare camp, arch, ridge and lookout at the same poses. Both texture paths start in production, silhouettes remain readable, and the original character animation channels play.

@@ -114,8 +114,8 @@ async function setup() {
 }
 
 function renderOpening({ camera, renderer, scene, lighting }) {
-  camera.position.set(-5, 13, 39);
-  camera.lookAt(8, 8, -39);
+  camera.position.set(-7.7, 14.1, 39.5);
+  camera.lookAt(9, 8, -37);
   lighting.follow(new THREE.Vector3(0, 0, 5));
   renderer.render(scene, camera);
 }

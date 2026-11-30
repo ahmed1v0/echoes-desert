@@ -43,6 +43,8 @@ The same commands cover M1 profile validation, Arabic and English menus, live pa
 
 For the desktop matrix, use Edge by default, set `ECHOES_BROWSER` to the installed Chrome executable, or install Playwright Firefox with `npx playwright-core install firefox` and set `ECHOES_BROWSER_ENGINE=firefox`. The suite also checks localized panel bounds and a framebuffer resize while paused. Run `node tools/profile-game.js` for GPU-backed performance and resource measurements.
 
+Run `npm run test:browser -- production` for the production screens and asset checks, or `npm run test:browser -- route` for lifecycle, input, collision and complete mission checks. Run the default suite for both sets.
+
 ## Test quality
 - Prefer observable user behavior over implementation-only assertions.
 - Keep test runs deterministic.
