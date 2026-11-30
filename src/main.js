@@ -29,6 +29,7 @@ const panels = {
   journal: { trigger: 'journalBtn', focus: 'closeJournal' }
 };
 const volumeChannels = ['master', 'music', 'effects'];
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 class GraphicsStartupError extends Error {}
 
 let controlPreferences = loadControlPreferences();
@@ -106,9 +107,9 @@ async function setup() {
     if (lifetime.signal.aborted) return;
     scatterScrub(scene, landscape.obstacles);
     scatterScree(scene, world.landmarks, landscape.obstacles);
-    addEchoMarkers(scene, materials);
+    const updateWind = addEchoMarkers(scene, materials);
     const controller = createController(camera, landscape, controlPreferences);
-    const prepared = { scene, camera, renderer, controller, lighting, materials, ...landscape };
+    const prepared = { scene, camera, renderer, controller, lighting, materials, updateWind, guideNearby: false, ...landscape };
     resize(prepared);
     renderOpening(prepared);
     $('viewport').append(renderer.domElement);
@@ -406,11 +407,19 @@ function interact() {
   openJournal();
 }
 
-function updateGuide(guide, player, dt) {
+function updateGuide(player, dt) {
+  const { guide, guideGreeting } = engine;
   const character = guide.getRoot();
   const dx = player.position.x - character.position.x;
   const dz = player.position.z - character.position.z;
-  const goal = dx * dx + dz * dz < 7 ** 2 ? Math.atan2(dx, dz) : -Math.PI / 4;
+  const distanceSq = dx * dx + dz * dz;
+  if (distanceSq < 5.5 ** 2 && !engine.guideNearby) {
+    engine.guideNearby = true;
+    if (!reducedMotion.matches) guideGreeting.reset().play();
+  } else if (distanceSq > 7 ** 2) {
+    engine.guideNearby = false;
+  }
+  const goal = distanceSq < 7 ** 2 ? Math.atan2(dx, dz) : -Math.PI / 4;
   const offset = goal - character.rotation.y;
   character.rotation.y += Math.atan2(Math.sin(offset), Math.cos(offset)) * (1 - Math.exp(-3.5 * dt));
   guide.update(dt);
@@ -465,9 +474,10 @@ function frame(time) {
   const dt = Math.min(elapsed, .05);
   lastFrame = time;
   if (dt <= 0) return;
-  const { controller, guide, renderer, scene, camera, lighting, player } = engine;
+  const { controller, renderer, scene, camera, lighting, player, updateWind } = engine;
   const speed = controller.step(dt);
-  updateGuide(guide, player, dt);
+  updateGuide(player, dt);
+  if (!reducedMotion.matches) updateWind(dt);
   lighting.follow(player.position);
   audio?.update(dt, speed, player.position, camera);
   const prompt = distanceTo(world.guide.position) < 3.6 ? language.copy.guidePrompt :

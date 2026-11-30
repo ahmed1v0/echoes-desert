@@ -19,6 +19,7 @@ export function createController(camera, { player, animations, obstacles, camera
   const ray = new THREE.Raycaster();
   const hits = [];
   let animation = actions.get('Idle');
+  let animationName = 'Idle';
   let yaw = 0;
   let pitch = .28;
   let distance = followDistance;
@@ -82,11 +83,22 @@ export function createController(camera, { player, animations, obstacles, camera
       const angle = target - player.rotation.y;
       player.rotation.y += Math.atan2(Math.sin(angle), Math.cos(angle)) * (1 - Math.exp(-dt * 12));
     }
-    const next = actions.get(speed < .12 ? 'Idle' : speed > 4.55 ? 'Run' : 'Walk');
-    if (next !== animation) {
-      next.reset().fadeIn(.16).play();
-      animation.fadeOut(.16);
+    const moving = animationName !== 'Idle';
+    const nextName = speed < (moving ? .12 : .19) ? 'Idle' :
+      speed > (animationName === 'Run' ? 4.28 : 4.72) ? 'Run' : 'Walk';
+    if (nextName !== animationName) {
+      const next = actions.get(nextName);
+      const stridePhase = moving && nextName !== 'Idle' ? animation.time / animation.getClip().duration : 0;
+      next.reset();
+      next.time = stridePhase * next.getClip().duration;
+      next.fadeIn(.18).play();
+      animation.fadeOut(.18);
       animation = next;
+      animationName = nextName;
+    }
+    if (animationName !== 'Idle') {
+      const cruiseSpeed = animationName === 'Run' ? 6.3 : 3.8;
+      animation.setEffectiveTimeScale(clamp(speed / cruiseSpeed, .28, 1.22));
     }
     mixer.update(dt);
     positionCamera(dt);

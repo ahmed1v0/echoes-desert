@@ -48,6 +48,8 @@ Use amber light on exposed sandstone, cooler lavender-blue shade, soft dusty dis
 
 ### Phase 5 · Animation and game feel
 
+**Implemented.** Walk and run playback track measured movement and share stride phase when changing gait. The guide acknowledges a nearby player with an authored arm gesture, and the Echo flags move in the wind. Verified the animated joint and flags in Edge, their reduced-motion behavior, and the full route through pauses and focus changes.
+
 - **Objective and changes.** Tie walk and run cadence to distance, preserve the movement phase across transitions, add a readable guide gesture, and give the valley restrained wind motion. Use no input-dependent camera shake.
 - **Files and systems.** `src/controller.js`, `src/world.js`, `src/environment.js` or `src/echoes.js`, and the character exporter where clips change.
 - **Exit check.** Observe start, stop, walk, run, sliding, guide interaction and panel freeze. Keep the view usable and honor reduced motion for decorative movement.

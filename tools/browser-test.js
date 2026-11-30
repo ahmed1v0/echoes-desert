@@ -505,6 +505,7 @@ async function verifyLifecycle(browser, address) {
   const page = await browser.newPage({ viewport: { width: 800, height: 500 } });
   const finishTerrain = Promise.withResolvers();
   try {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.addInitScript(() => {
       window.testRenderers = [];
       window.trackTestRenderer = renderer => {
@@ -536,6 +537,11 @@ async function verifyLifecycle(browser, address) {
     assert.deepEqual(await renderers(), [{ starts: 0, stops: 1, disposals: 1 }]);
     await page.locator('#play').click();
     await page.locator('#game').waitFor();
+    const reduced = await page.evaluate(() => window.readGameTestState());
+    await page.waitForTimeout(220);
+    const afterReduced = await page.evaluate(() => window.readGameTestState());
+    assert.equal(afterReduced.greetingTime, 0);
+    assert.equal(afterReduced.flagRevision, reduced.flagRevision, 'reduced motion leaves the flags still');
     await page.evaluate(() => {
       dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }));
       dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
@@ -616,6 +622,9 @@ async function liveMission(browser) {
             player: engine.player.position.toArray(),
             camera: engine.camera.position.toArray(),
             guideTime: engine.guide.time,
+            greetingTime: engine.guideGreeting.time,
+            armLift: engine.guide.getRoot().getObjectByName('arm_L').quaternion.x,
+            flagRevision: engine.scene.getObjectByName('Echo flags').instanceMatrix.version,
             calls: engine.renderer.info.render.calls,
             triangles: engine.renderer.info.render.triangles
           });
@@ -677,6 +686,10 @@ async function liveMission(browser) {
     await page.locator('canvas').waitFor();
     await page.locator('#play').click();
     await page.locator('#game').waitFor();
+    await page.waitForFunction(() => {
+      const { greetingTime, flagRevision, armLift } = window.readGameTestState();
+      return greetingTime > .12 && flagRevision > 2 && armLift < -.07;
+    });
 
     const bounds = await page.evaluate(() => window.sampleWorldBounds());
     for (const { margin, grounded } of bounds) {

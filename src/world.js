@@ -38,6 +38,19 @@ function decorateCharacter(character, scarf) {
   });
 }
 
+function createGreeting(mixer) {
+  const times = [0, .27, .55, .91, 1.23];
+  const armAngles = [-.015, -.85, -1.16, -.60, -.015];
+  const elbowAngles = [.13, .27, .49, .24, .13];
+  const rotation = angles => angles.flatMap(angle => [Math.sin(angle / 2), 0, 0, Math.cos(angle / 2)]);
+  const tracks = [
+    new THREE.QuaternionKeyframeTrack('arm_L.quaternion', times, rotation(armAngles)),
+    new THREE.QuaternionKeyframeTrack('elbow_L.quaternion', times, rotation(elbowAngles))
+  ];
+  const clip = new THREE.AnimationClip('Welcome', 1.23, tracks);
+  return mixer.clipAction(clip).setLoop(THREE.LoopOnce, 1);
+}
+
 function propColliders(spec, scale) {
   if (spec.colliders) return spec.colliders;
   const radius = { cliff_1: 4.9, cliff_2: 5.7, cliff_3: 6.6 }[spec.model];
@@ -78,6 +91,7 @@ export async function loadWorld(scene, materials) {
   });
 
   let guide;
+  let guideGreeting;
   for (const spec of placements) {
     const { scene: template, animations } = models.get(spec.model);
     const detail = template.clone(true);
@@ -119,6 +133,7 @@ export async function loadWorld(scene, materials) {
       object.rotation.y = -Math.PI / 4;
       guide = new THREE.AnimationMixer(object);
       guide.clipAction(THREE.AnimationClip.findByName(animations, 'Idle')).play();
+      guideGreeting = createGreeting(guide);
     }
   }
 
@@ -129,7 +144,7 @@ export async function loadWorld(scene, materials) {
   decorateCharacter(player, materials.scarf);
   scene.add(player);
   scene.updateMatrixWorld(true);
-  return { player, animations, guide, obstacles, cameraMeshes, terrain };
+  return { player, animations, guide, guideGreeting, obstacles, cameraMeshes, terrain };
 }
 
 export function disposeScene(scene, extraMaterials = []) {

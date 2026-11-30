@@ -13,6 +13,9 @@ export function addEchoMarkers(scene, { sandstone, scarf }) {
     sites.length * 3 + trailMarkers.length * 2);
   const stakes = new THREE.InstancedMesh(new THREE.CylinderGeometry(.035, .05, .94, 5), sandstone, sites.length);
   const ribbons = new THREE.InstancedMesh(new THREE.PlaneGeometry(.62, .36), scarf, sites.length);
+  ribbons.name = 'Echo flags';
+  ribbons.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  const ribbonPoses = [];
   const marker = new THREE.Object3D();
   let stoneIndex = 0;
 
@@ -39,6 +42,7 @@ export function addEchoMarkers(scene, { sandstone, scarf }) {
     marker.rotation.z = -.20;
     marker.updateMatrix();
     ribbons.setMatrixAt(index, marker.matrix);
+    ribbonPoses.push({ position: marker.position.clone(), turn });
   });
 
   trailMarkers.forEach(([x, z], index) => {
@@ -46,5 +50,22 @@ export function addEchoMarkers(scene, { sandstone, scarf }) {
     stone(x - .03, z + .04, .31, [.21, .13, .16], index + .9);
   });
   stones.receiveShadow = true;
+  ribbons.computeBoundingSphere();
+  ribbons.boundingSphere.radius += .12;
   scene.add(stones, stakes, ribbons);
+
+  let windTime = 0;
+  return dt => {
+    windTime += dt;
+    marker.scale.setScalar(1);
+    for (let index = 0; index < ribbonPoses.length; index++) {
+      const { position, turn } = ribbonPoses[index];
+      const breeze = windTime * 2.25 + index * 1.83;
+      marker.position.copy(position);
+      marker.rotation.set(.06 * Math.sin(breeze * 1.4), turn, -.20 + .08 * Math.sin(breeze));
+      marker.updateMatrix();
+      ribbons.setMatrixAt(index, marker.matrix);
+    }
+    ribbons.instanceMatrix.needsUpdate = true;
+  };
 }
