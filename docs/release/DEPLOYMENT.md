@@ -36,7 +36,7 @@ The [live preview](https://echoes-desert-chapter-one.glazedpuppy9.chatgpt.site/)
 
 For a rollback, redeploy the last verified saved Site version. Check `version.json`, open `/play/` directly, reload it and confirm the game reaches the guide. Keep the private ZIP and checksum for the matching Git revision.
 
-The v0.5.0 source and build ZIP contains 132 checked entries. The extracted `dist/` ran under a nested HTTP path in Edge and passed Arabic startup and guide interaction. SHA-256 `007a776564576bbbf71d0f29aefdffe47cef9d3d878573bc3254849ca86b3bac`.
+The v0.5.0 source and build ZIP contains 132 checked entries. The extracted `dist/` ran under a nested HTTP path in Edge and passed Arabic startup and guide interaction. GitHub verified the uploaded archive and its checksum sidecar against the local files. ZIP SHA-256 `007a776564576bbbf71d0f29aefdffe47cef9d3d878573bc3254849ca86b3bac`. [Private prerelease](https://github.com/ahmed1v0/echoes-desert/releases/tag/v0.5.0)
 
 ## Persistence
 Browser local storage is sufficient for settings and simple progress in the initial release. Explain that browser data may be cleared and is not synced across devices.

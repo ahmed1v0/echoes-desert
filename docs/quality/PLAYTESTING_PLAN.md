@@ -43,3 +43,5 @@ Give participants the public demo link and ask them to play in whichever languag
 - Did input, clipping, loading or audio interfere with play?
 
 For Arabic playtests, also ask which instructions sounded unclear or out of place. Log reproducible problems with the build version, steps, expected behavior and actual behavior. Use the existing P0/P1/P2 severity to triage the results. Independent playtester findings and local cultural review will be recorded once participants are available.
+
+Use the shareable Arabic and English invitation, moderator record and separate review brief when arranging sessions. [Chapter One review packet](CHAPTER_ONE_REVIEW_PACKET.md)

@@ -8,7 +8,7 @@ Chapter One is playable in Arabic and English. Red cloth and stone markers lead 
 
 [Play Chapter One](https://echoes-desert-chapter-one.glazedpuppy9.chatgpt.site/) in your desktop browser. The landing page includes both languages and the gameplay trailer.
 
-Extract the release ZIP. Its `dist/` directory contains the production game and all runtime assets. From the extracted folder, you can serve that directory over HTTP with Python.
+The private GitHub prerelease contains the source and build ZIP with its SHA-256 checksum. After extracting it, serve `dist/` over HTTP with Python. [v0.5.0 prerelease](https://github.com/ahmed1v0/echoes-desert/releases/tag/v0.5.0)
 
 ```sh
 python -m http.server 8080 --bind 127.0.0.1 --directory dist

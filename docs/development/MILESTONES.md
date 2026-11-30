@@ -55,7 +55,7 @@ Acceptance:
 ## M4 — Public distribution
 **Deliverables:** hosted demo, release package, landing page, trailer and privacy/rights review.
 
-**Status:** The v0.5.0 preview is live over HTTPS. An anonymous Edge session verified the public version, trailer and captions, direct game loading, refresh, guide interaction and the WebGL 2 fallback. The ZIP was checked against the deployed revision and the extracted game reached the guide. [Public preview](https://echoes-desert-chapter-one.glazedpuppy9.chatgpt.site/)
+**Status:** The v0.5.0 preview is live over HTTPS. An anonymous Edge session verified the public version, trailer and captions, direct game loading, refresh, guide interaction and the WebGL 2 fallback. The private prerelease contains the verified ZIP and checksum from the deployed revision. [Public preview](https://echoes-desert-chapter-one.glazedpuppy9.chatgpt.site/) · [Private prerelease](https://github.com/ahmed1v0/echoes-desert/releases/tag/v0.5.0)
 
 Acceptance:
 - Public URL serves the correct version.
@@ -67,7 +67,7 @@ Acceptance:
 ## M5 — Public launch
 **Deliverables:** announcement, independent playtest results and a feedback process.
 
-**Status:** The bilingual announcement, 33-second gameplay trailer and screenshot gallery are ready. External playtesting, independent cultural review and the approved public feedback channel are open items before the wider announcement.
+**Status:** The bilingual announcement, 32-second gameplay trailer and screenshot gallery are ready. Player invitations and the independent review brief are available. Participant findings, cultural review and a public feedback channel remain open before the wider announcement. [Review packet](../quality/CHAPTER_ONE_REVIEW_PACKET.md)
 
 Acceptance:
 - The public preview runs from the verified HTTPS link.

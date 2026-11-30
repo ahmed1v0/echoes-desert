@@ -19,10 +19,10 @@
 - [x] Arabic and English UI reviewed in the desktop test layouts.
 
 ## Assets and legal
-- [ ] Asset provenance register complete.
-- [ ] Licenses and permissions reviewed for redistribution.
+- [x] v0.5.0 assets and launch media traced to project sources. [Asset register](../architecture/ASSET_REGISTER.md)
+- [ ] Owner decision on broader redistribution permissions recorded.
 - [x] Third-party notices included.
-- [ ] Music/audio rights confirmed.
+- [x] Game music and audio traced to the project synthesis scripts.
 - [ ] Repository license decision documented.
 - [x] Privacy copy describes browser-local progress and the game’s absence of telemetry.
 
@@ -42,5 +42,5 @@ The Chapter One public preview can be used for external playtesting. Complete pa
 - [x] Landing page has accurate feature list and requirements.
 - [x] Demo URL tested on a clean browser.
 - [ ] Feedback channel tested.
-- [ ] Announcement reviewed for accuracy.
-- [ ] Version and release notes published.
+- [x] The announcement draft’s feature and platform claims checked against the live preview.
+- [x] Version, release notes and verified ZIP published on the private prerelease. [v0.5.0 prerelease](https://github.com/ahmed1v0/echoes-desert/releases/tag/v0.5.0)

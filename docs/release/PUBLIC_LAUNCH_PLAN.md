@@ -9,7 +9,8 @@ Release a polished, playable first chapter and establish a feedback loop. The an
 - [Playable game](https://echoes-desert-chapter-one.glazedpuppy9.chatgpt.site/play/)
 - [Gameplay trailer and screenshots](https://echoes-desert-chapter-one.glazedpuppy9.chatgpt.site/#trailer)
 - [Arabic and English announcement drafts](SOCIAL_MEDIA_CONTENT.md)
-- [External playtest packet](../quality/PLAYTESTING_PLAN.md)
+- [Bilingual player invitation, moderator record and cultural review brief](../quality/CHAPTER_ONE_REVIEW_PACKET.md)
+- [Private prerelease ZIP and checksum](https://github.com/ahmed1v0/echoes-desert/releases/tag/v0.5.0)
 
 The preview can be shared with independent testers. Record their findings against v0.5.0 and prioritize repeatable issues. The public feedback channel is pending approval. Add and test it before the wider announcement.
 
@@ -51,7 +52,7 @@ Share player reactions only with permission, publish fixes and summarize what is
 - [x] Instructions and requirements are visible.
 - [ ] Feedback channel works.
 - [ ] Monitor errors and player reports.
-- [ ] Have a rollback/fix process.
+- [x] Document the rollback and fix process. [Deployment](DEPLOYMENT.md)
 - [ ] Publish known issues transparently.
 
 ## After launch
