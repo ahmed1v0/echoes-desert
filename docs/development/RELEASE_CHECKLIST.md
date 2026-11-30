@@ -34,6 +34,8 @@
 - [ ] Unsupported WebGL2 message verified.
 - [ ] Rollback to previous build documented.
 
+The Chapter One public preview can be used for external playtesting. Complete participant feedback, the approved public feedback channel and the wider announcement before closing the public-launch milestone.
+
 ## Public communication
 - [ ] Trailer uses actual gameplay.
 - [ ] Screenshots reflect released build.

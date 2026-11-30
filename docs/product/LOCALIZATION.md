@@ -3,6 +3,8 @@
 ## Language strategy
 Arabic is the primary language. English is the secondary language for the public demo.
 
+Players can select either language in game settings. The public landing page also opens its selected language directly in the game. The browser stores the selection with audio settings and chapter progress.
+
 ## Requirements
 - Arabic UI uses right-to-left layout where appropriate.
 - English UI uses left-to-right layout.

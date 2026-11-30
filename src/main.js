@@ -25,8 +25,18 @@ const panels = {
   journal: { trigger: 'journalBtn', focus: 'closeJournal' }
 };
 const volumeChannels = ['master', 'music', 'effects'];
+class GraphicsStartupError extends Error {}
+
 let controlPreferences = loadControlPreferences();
 let profile = loadProfile();
+const launchUrl = new URL(location.href);
+const launchLanguage = launchUrl.searchParams.get('lang');
+if (launchLanguage === 'ar' || launchLanguage === 'en') {
+  profile.locale = launchLanguage;
+  saveProfile(profile);
+  launchUrl.searchParams.delete('lang');
+  history.replaceState(history.state, '', launchUrl);
+}
 let language = languages[profile.locale];
 let percent = new Intl.NumberFormat(profile.locale, { style: 'percent' });
 if (profile.complete) Object.assign(state, { started: true, index: clueOrder.length, complete: true });
@@ -70,7 +80,12 @@ function disposeAudio() {
 async function setup() {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(61, innerWidth / innerHeight, .08, 280);
-  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  let renderer;
+  try {
+    renderer = new THREE.WebGLRenderer({ antialias: true });
+  } catch (error) {
+    throw new GraphicsStartupError('WebGL 2 initialization failed.', { cause: error });
+  }
   let materials;
   try {
     renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
@@ -116,7 +131,7 @@ function prepare() {
 function reportStartupError(error) {
   if (lifetime.signal.aborted) return;
   console.error(error instanceof Error ? error.message : String(error), error);
-  showLoadStatus('retry');
+  showLoadStatus(error instanceof GraphicsStartupError ? 'graphicsUnavailable' : 'retry');
 }
 
 function showLoadStatus(status) {

@@ -562,7 +562,7 @@ async function liveMission(browser) {
       enforce: 'pre',
       transform(source, id) {
         if (!id.replaceAll('\\', '/').endsWith('/src/main.js')) return;
-        return source.replace('const renderer = new THREE.WebGLRenderer({ antialias: true });',
+        return source.replace('renderer = new THREE.WebGLRenderer({ antialias: true });',
           '$&\n    window.trackTestRenderer?.(renderer);') + `
           window.failStartRender = () => {
             engine.renderer.render = () => { throw new Error('Test gameplay render failure'); };

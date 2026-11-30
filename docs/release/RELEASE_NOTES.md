@@ -10,12 +10,13 @@
 ## v0.3.0
 The route update improved the lookout approach, landmark silhouettes, and Arabic discovery feedback. [v0.3.0 release](https://github.com/ahmed1v0/echoes-desert/releases/tag/v0.3.0)
 
-## Next release
+## v0.5.0 — Chapter One demo
 - The launch screen shows the controls, and the game can be played in Arabic or English.
 - Pause with `P` or the HUD button. Master volume, music, sound effects and mute are saved with the language preference.
 - Reaching the lookout shows the Chapter One ending. Continue in free exploration or restart the chapter in settings. Completion stays saved in the same browser.
 - Red cloth and stone markers lead to three optional memories. Read them with `E` and revisit them in the bilingual journal with `J`. The next landmark is named in the HUD, and the guide turns toward nearby players.
+- The demo includes a bilingual landing page, a captioned gameplay trailer, actual screenshots and a clear WebGL 2 message for browsers that cannot start the game.
 - If the valley fails to load or the game fails to start, the Arabic launch screen keeps Play available so players can retry.
 - Leaving the game during loading releases the unfinished session. Returning through the browser's back/forward cache preserves the session and clears held movement.
 
-The M0 build was verified in desktop Edge with software WebGL. The release version is pending.
+The desktop route was verified in Edge, Chrome and the Playwright Firefox build on Windows. Desktop keyboard, mouse and WebGL 2 are required. Preferences and progress are stored in the same browser.
