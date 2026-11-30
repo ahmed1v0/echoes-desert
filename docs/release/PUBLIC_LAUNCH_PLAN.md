@@ -3,6 +3,16 @@
 ## Launch objective
 Release a polished, playable first chapter and establish a feedback loop. The announcement should describe what is actually available, not future concepts.
 
+## Chapter One preview and launch packet
+
+- [Public v0.5.0 preview](https://echoes-desert-chapter-one.glazedpuppy9.chatgpt.site/)
+- [Playable game](https://echoes-desert-chapter-one.glazedpuppy9.chatgpt.site/play/)
+- [Gameplay trailer and screenshots](https://echoes-desert-chapter-one.glazedpuppy9.chatgpt.site/#trailer)
+- [Arabic and English announcement drafts](SOCIAL_MEDIA_CONTENT.md)
+- [External playtest packet](../quality/PLAYTESTING_PLAN.md)
+
+The preview can be shared with independent testers. Record their findings against v0.5.0 and prioritize repeatable issues. The public feedback channel is pending approval. Add and test it before the wider announcement.
+
 ## Before announcement
 - Complete release checklist.
 - Host the production demo on a stable HTTPS URL.
@@ -36,9 +46,9 @@ Share player reactions only with permission, publish fixes and summarize what is
 - Discord: only if there is enough ongoing community activity to moderate it.
 
 ## Launch-day checklist
-- [ ] Demo URL works.
-- [ ] Trailer and screenshots match the build.
-- [ ] Instructions and requirements are visible.
+- [x] Demo URL works.
+- [x] Trailer and screenshots match the build.
+- [x] Instructions and requirements are visible.
 - [ ] Feedback channel works.
 - [ ] Monitor errors and player reports.
 - [ ] Have a rollback/fix process.

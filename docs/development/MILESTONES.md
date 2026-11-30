@@ -43,7 +43,7 @@ Acceptance:
 ## M3 — QA
 **Deliverables:** automated and manual test evidence.
 
-**Status:** The full route and recovery checks passed in Edge, Chrome and Playwright Firefox on Windows. Integrated and discrete WebGL hardware were verified on a single host. Independent playtesting and a separate local cultural review remain pending.
+**Status:** The full route and recovery checks passed in Edge, Chrome and Playwright Firefox on Windows. Integrated and discrete WebGL hardware were profiled on a single host, including a ten-minute resource check. Independent playtesting and a separate local cultural review remain pending.
 
 Acceptance:
 - Critical mission flow passes on target browsers.
@@ -52,8 +52,10 @@ Acceptance:
 - External playtest findings triaged.
 - No open P0 defects.
 
-## M4/M5 — Release
-**Deliverables:** hosted demo, release package, landing page, trailer, privacy/rights review and announcement.
+## M4 — Public distribution
+**Deliverables:** hosted demo, release package, landing page, trailer and privacy/rights review.
+
+**Status:** The v0.5.0 preview is live over HTTPS. An anonymous Edge session verified the public version, trailer and captions, direct game loading, refresh, guide interaction and the WebGL 2 fallback. The ZIP was checked against the deployed revision and the extracted game reached the guide. [Public preview](https://echoes-desert-chapter-one.glazedpuppy9.chatgpt.site/)
 
 Acceptance:
 - Public URL serves the correct version.
@@ -61,4 +63,14 @@ Acceptance:
 - All assets load from production hosting.
 - No secrets are exposed.
 - License/attribution documents are present.
-- Feedback channel is functional.
+
+## M5 — Public launch
+**Deliverables:** announcement, independent playtest results and a feedback process.
+
+**Status:** The bilingual announcement, 33-second gameplay trailer and screenshot gallery are ready. External playtesting, independent cultural review and the approved public feedback channel are open items before the wider announcement.
+
+Acceptance:
+- The public preview runs from the verified HTTPS link.
+- The trailer, screenshots and announcement match the game.
+- Independent players complete the test packet and their findings are triaged.
+- The public feedback channel works and is ready to share.

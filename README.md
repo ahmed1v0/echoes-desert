@@ -6,6 +6,8 @@ Chapter One is playable in Arabic and English. Red cloth and stone markers lead 
 
 ## Play the release
 
+[Play Chapter One](https://echoes-desert-chapter-one.glazedpuppy9.chatgpt.site/) in your desktop browser. The landing page includes both languages and the gameplay trailer.
+
 Extract the release ZIP. Its `dist/` directory contains the production game and all runtime assets. From the extracted folder, you can serve that directory over HTTP with Python.
 
 ```sh
@@ -65,4 +67,4 @@ python tools/generate_audio.py
 
 `npm test` checks mission and Echo data, mission rules and profile validation. Run `npm run build` before `npm run test:browser`. The suite uses installed Edge by default. Set `ECHOES_BROWSER` to another Chromium executable, or set `ECHOES_BROWSER_ENGINE=firefox` for a Playwright Firefox installation. `ECHOES_SCREENSHOTS` retains screenshots from the checks.
 
-The frame-rate target is 60 FPS at 1080p. The v0.3.0 production configuration averaged 143.8–144.0 FPS in three 5.5-second Edge samples at 1920×1080 on an NVIDIA GeForce RTX 4050 Laptop GPU. The slowest 1% of frames averaged 123.1–132.2 FPS. Independent Jordanian cultural review and first-time Arabic playtesting remain open.
+The [v0.5.0 performance measurements](docs/quality/PERFORMANCE_TESTING.md) cover integrated and discrete GPUs and a ten-minute resource check. Independent Jordanian cultural review and first-time external playtesting remain open.

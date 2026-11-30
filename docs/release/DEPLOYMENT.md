@@ -13,6 +13,8 @@ Run `node tools/test-public-demo.js <directory-or-https-url>` before and after d
 ## Hosting options
 The Chapter One preview uses Sites static hosting and a separate checkout containing the compiled demo. Keep the GitHub source private. Cloudflare Pages can serve the same output if the project later moves hosts.
 
+The [live preview](https://echoes-desert-chapter-one.glazedpuppy9.chatgpt.site/) serves v0.5.0 from Git commit `6b0c0e1188fb753b3f206868381f259c48428256`. The homepage and GLB both returned `Cache-Control: public, max-age=0, must-revalidate`. The terrain returned `304 Not Modified` when requested with its ETag. The host returned a normal `200` video response to the test range request. A clean browser loaded the metadata, captions, assets and game successfully over HTTPS.
+
 ## Deployment requirements
 - Configure the correct Vite base path for the chosen domain/path.
 - Ensure GLB, texture, audio and font assets are served with correct MIME types.
@@ -33,6 +35,8 @@ The Chapter One preview uses Sites static hosting and a separate checkout contai
 8. Keep previous build available for rollback.
 
 For a rollback, redeploy the last verified saved Site version. Check `version.json`, open `/play/` directly, reload it and confirm the game reaches the guide. Keep the private ZIP and checksum for the matching Git revision.
+
+The v0.5.0 source and build ZIP contains 132 checked entries. The extracted `dist/` ran under a nested HTTP path in Edge and passed Arabic startup and guide interaction. SHA-256 `007a776564576bbbf71d0f29aefdffe47cef9d3d878573bc3254849ca86b3bac`.
 
 ## Persistence
 Browser local storage is sufficient for settings and simple progress in the initial release. Explain that browser data may be cleared and is not synced across devices.
