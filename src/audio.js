@@ -45,6 +45,9 @@ export function createAudio(guidePosition, preferences) {
   const loading = new AbortController();
   const buffers = new Map();
   const forward = new Vector3();
+  const up = new Vector3();
+  const { listener } = context;
+  const hasListenerParams = Boolean(listener.positionX && listener.forwardX);
   let stride = 0;
 
   function play(name, { loop = false, rate = 1, destination = effects } = {}) {
@@ -80,15 +83,20 @@ export function createAudio(guidePosition, preferences) {
   return {
     update(dt, speed, player, camera) {
       if (context.state !== 'running') return;
-      const listener = context.listener;
       const time = context.currentTime;
       camera.getWorldDirection(forward);
-      listener.positionX.setValueAtTime(camera.position.x, time);
-      listener.positionY.setValueAtTime(camera.position.y, time);
-      listener.positionZ.setValueAtTime(camera.position.z, time);
-      listener.forwardX.setValueAtTime(forward.x, time);
-      listener.forwardY.setValueAtTime(forward.y, time);
-      listener.forwardZ.setValueAtTime(forward.z, time);
+      if (hasListenerParams) {
+        listener.positionX.setValueAtTime(camera.position.x, time);
+        listener.positionY.setValueAtTime(camera.position.y, time);
+        listener.positionZ.setValueAtTime(camera.position.z, time);
+        listener.forwardX.setValueAtTime(forward.x, time);
+        listener.forwardY.setValueAtTime(forward.y, time);
+        listener.forwardZ.setValueAtTime(forward.z, time);
+      } else {
+        up.setFromMatrixColumn(camera.matrixWorld, 1).normalize();
+        listener.setPosition?.(camera.position.x, camera.position.y, camera.position.z);
+        listener.setOrientation?.(forward.x, forward.y, forward.z, up.x, up.y, up.z);
+      }
       if (speed < .14) {
         stride = .17;
         return;

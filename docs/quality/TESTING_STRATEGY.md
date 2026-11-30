@@ -41,6 +41,8 @@ The automated suite uses software WebGL. Record physical GPU and supported-brows
 
 The same commands cover M1 profile validation, Arabic and English menus, live pause, audio settings, saved completion and explicit chapter restart. The browser journey enters both locales through real controls.
 
+For the desktop matrix, use Edge by default, set `ECHOES_BROWSER` to the installed Chrome executable, or install Playwright Firefox with `npx playwright-core install firefox` and set `ECHOES_BROWSER_ENGINE=firefox`. The suite also checks localized panel bounds and a framebuffer resize while paused. Run `node tools/profile-game.js` for GPU-backed performance and resource measurements.
+
 ## Test quality
 - Prefer observable user behavior over implementation-only assertions.
 - Keep test runs deterministic.

@@ -3,8 +3,15 @@
 ## Initial target
 Desktop browsers with WebGL2 support. Mobile and touch devices are not part of the supported public scope until controls and performance are implemented and validated.
 
-## Browser matrix
-Test current stable versions of:
+## Chapter One verification
+
+The full browser suite passed on Windows with Microsoft Edge 158.0.4370.45, Google Chrome 158.0.8127.38, and the Playwright Firefox 159.0 build. The checks covered Arabic RTL and English LTR, resize while paused, both texture paths, audio settings, pointer lock and focus changes, load recovery, and a complete mission with an optional Echo. Edge used software WebGL for repeatability, and Firefox used Playwright's WebGL-enabled test configuration.
+
+The Firefox run exposed an audio-listener compatibility error. The game now uses the available AudioListener interface so a browser without the newer parameters can still play spatial audio and complete the render loop.
+
+## Future compatibility passes
+
+Use current installed desktop browsers for each major release:
 - Chrome on Windows.
 - Edge on Windows.
 - Firefox on Windows.

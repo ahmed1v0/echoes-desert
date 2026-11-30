@@ -27,6 +27,8 @@ Items are **Planned** unless listed under verification status. Reprioritize base
 - **ED-004 verified in M0.** Vite production output passes browser smoke tests. The release ZIP and SHA-256 were checked in an isolated directory, then the extracted static build was started in Edge.
 - **ED-005 through ED-010 implemented in M1.** Launch controls, pause, audio mixing, resettable chapter completion, Arabic and English menus, and the lookout ending are covered by the unit and browser checks.
 - **ED-011 and ED-012 implemented in M2.** Three optional fictional memories have discoverable markers, a bilingual journal and saved discovery. The chapter can be completed with undiscovered Echoes.
+- **ED-013 in progress.** Integrated and discrete hardware have been identified and profiled on the Windows test host. Broader minimum hardware validation remains open.
+- **ED-014 pending external participants.** The Chapter One test packet is ready in the playtesting plan.
 
 ## Priority definitions
 - P0: release blocker or core reliability.

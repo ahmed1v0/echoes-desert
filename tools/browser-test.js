@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
-import { chromium } from 'playwright-core';
+import { chromium, firefox } from 'playwright-core';
 import { createServer, preview } from 'vite';
 import mission from '../data/mission.json' with { type: 'json' };
 
 const browserOptions = {
-  args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
+  args: process.env.ECHOES_HARDWARE === '1' ? ['--enable-gpu', '--use-gl=angle', '--use-angle=d3d11'] :
+    ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
   ...(process.env.ECHOES_BROWSER
     ? { executablePath: process.env.ECHOES_BROWSER }
     : { channel: 'msedge' })
@@ -53,8 +54,18 @@ async function openSettings(page) {
   await page.waitForFunction(() => document.pointerLockElement === null);
 }
 
+async function assertPanelFits(page, selector) {
+  const fits = await page.locator(selector).evaluate(panel => {
+    const box = panel.getBoundingClientRect();
+    return box.left >= 0 && box.right <= innerWidth && box.top >= 0 && box.bottom <= innerHeight &&
+      panel.scrollWidth <= panel.clientWidth + 1;
+  });
+  assert.ok(fits, `${selector} fits the viewport without horizontal clipping`);
+}
+
 async function verifySettingsPersistence(page, width) {
   await openSettings(page);
+  await assertPanelFits(page, '#settings');
   assert.equal(await page.locator('#settings').evaluate(node => getComputedStyle(node).direction), 'rtl');
   assert.equal(await page.evaluate(() => document.activeElement.id), 'mouseSensitivity');
   await page.keyboard.press('End');
@@ -127,6 +138,7 @@ async function verifyEnglishSettings(browser, address) {
     await page.locator('#language').selectOption('en');
     assert.equal(await page.locator('html').getAttribute('dir'), 'ltr');
     assert.equal(await page.locator('#settingsTitle').textContent(), 'Settings');
+    await assertPanelFits(page, '#settings');
     for (const [id, value] of [['master', '0'], ['music', '0'], ['effects', '100']]) {
       await page.locator(`#${id}`).press(value === '0' ? 'Home' : 'End');
       assert.equal(await page.locator(`#${id}`).inputValue(), value);
@@ -144,6 +156,17 @@ async function verifyEnglishSettings(browser, address) {
     await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'Play solo' }).click();
     await page.getByText('Speak to the guide', { exact: true }).waitFor();
+    await page.keyboard.press('KeyP');
+    await page.getByRole('heading', { name: 'Pause' }).waitFor();
+    await assertPanelFits(page, '#pause');
+    await page.setViewportSize({ width: 1024, height: 576 });
+    await page.waitForFunction(() => {
+      const canvas = document.querySelector('canvas');
+      return Math.abs(canvas.height / canvas.width - 576 / 1024) < .002;
+    });
+    await assertPanelFits(page, '#pause');
+    await page.keyboard.press('Escape');
+    await page.locator('#pause').waitFor({ state: 'hidden' });
     await page.keyboard.down('KeyD');
     await page.keyboard.down('KeyW');
     await page.getByText('Press E to speak to the guide').waitFor();
@@ -151,7 +174,12 @@ async function verifyEnglishSettings(browser, address) {
     await page.keyboard.up('KeyW');
     await page.keyboard.press('KeyE');
     await page.getByRole('heading', { name: 'The Road to the Lookout' }).waitFor();
+    await assertPanelFits(page, '#dialog');
     await screenshot(page, 'english-clues');
+    await page.keyboard.press('KeyQ');
+    await page.keyboard.press('KeyJ');
+    await page.getByRole('heading', { name: 'Echoes journal' }).waitFor();
+    await assertPanelFits(page, '#journal');
     assert.deepEqual(errors, []);
     console.log('English launch, settings, saved audio, goals and guide dialogue passed at 1024×640.');
   } finally {
@@ -229,6 +257,7 @@ async function productionSmoke(browser) {
       await page.keyboard.up('KeyW');
       await page.keyboard.press('KeyE');
       await page.getByRole('heading', { name: 'الطريق إلى المطل' }).waitFor();
+      await assertPanelFits(page, '#dialog');
       assert.equal(await page.locator('#dialog').evaluate(node => getComputedStyle(node).direction), 'rtl');
       await page.keyboard.press('KeyQ');
       await page.locator('#dialog').waitFor({ state: 'hidden' });
@@ -526,7 +555,7 @@ async function verifyLifecycle(browser, address) {
 async function liveMission(browser) {
   const server = await createServer({
     logLevel: 'silent',
-    cacheDir: 'node_modules/.vite-echoes-browser-test',
+    cacheDir: `node_modules/.vite-echoes-${browser.browserType().name()}-${process.env.ECHOES_BROWSER ? 'external' : 'default'}`,
     server: { ...serverOptions, hmr: false },
     plugins: [{
       name: 'observe-browser-test-state',
@@ -739,6 +768,7 @@ async function liveMission(browser) {
     await page.keyboard.up('ArrowLeft');
     await walk(page, -5.5, -82.5, true);
     await page.locator('#ending').waitFor();
+    await assertPanelFits(page, '#ending');
     assert.equal(await page.locator('#message').textContent(), 'أحسنت! لقد وجدت الطريق إلى المطل.');
     await progressIs(3);
     await screenshot(page, 'chapter-ending');
@@ -799,8 +829,11 @@ async function liveMission(browser) {
   }
 }
 
-const browser = await chromium.launch(browserOptions);
+const browser = process.env.ECHOES_BROWSER_ENGINE === 'firefox'
+  ? await firefox.launch({ firefoxUserPrefs: { 'webgl.force-enabled': true } })
+  : await chromium.launch(browserOptions);
 try {
+  console.log(`Testing ${browser.browserType().name()} ${browser.version()}.`);
   await productionSmoke(browser);
   await liveMission(browser);
 } finally {

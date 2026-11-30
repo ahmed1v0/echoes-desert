@@ -115,7 +115,7 @@ function prepare() {
 
 function reportStartupError(error) {
   if (lifetime.signal.aborted) return;
-  console.error(error);
+  console.error(error instanceof Error ? error.message : String(error), error);
   showLoadStatus('retry');
 }
 

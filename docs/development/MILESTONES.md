@@ -43,6 +43,8 @@ Acceptance:
 ## M3 — QA
 **Deliverables:** automated and manual test evidence.
 
+**Status:** The full route and recovery checks passed in Edge, Chrome and Playwright Firefox on Windows. Integrated and discrete WebGL hardware were verified on a single host. Independent playtesting and a separate local cultural review remain pending.
+
 Acceptance:
 - Critical mission flow passes on target browsers.
 - Minimum and recommended hardware profiles documented.
