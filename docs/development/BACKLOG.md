@@ -25,7 +25,7 @@ Items are **Planned** unless listed under verification status. Reprioritize base
 - **ED-001 and ED-002 verified in M0.** The browser suite covers panel and focus transitions, held keys, mouse look, camera clipping, world bounds and the complete route.
 - **ED-003 verified in M0.** Edge recovers from a failed required model request and failed first gameplay render. The suite also tests teardown during an in-flight model load and returning from a simulated back/forward cache transition.
 - **ED-004 verified in M0.** Vite production output passes browser smoke tests. The release ZIP and SHA-256 were checked in an isolated directory, then the extracted static build was started in Edge.
-- **ED-005 and ED-007 partially implemented.** Clues and settings suspend player and camera input. Mouse sensitivity and sprint mode persist. Full-game pause, additional preferences and chapter completion persistence are planned.
+- **ED-005 through ED-010 implemented in M1.** Launch controls, pause, audio mixing, resettable chapter completion, Arabic and English menus, and the lookout ending are covered by the unit and browser checks.
 
 ## Priority definitions
 - P0: release blocker or core reliability.

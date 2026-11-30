@@ -3,8 +3,8 @@
 ## Current documented mechanics
 - Third-person character movement.
 - Mouse/keyboard camera control.
-- Saved mouse sensitivity and hold-or-toggle sprint settings.
-- Clues and settings stop player movement and camera input. Closing either panel leaves the cursor free.
+- Saved mouse sensitivity, hold-or-toggle sprint, master/music/effects volume, mute and language.
+- Clues, pause, settings and the ending pause simulation and leave the cursor free when closed.
 - Guide interaction and dialogue.
 - Three landmark discoveries.
 - Mission progression with an ordered objective.
@@ -14,11 +14,6 @@
 Verify these against the current source and test suite before each release.
 
 ## Proposed mechanics, in priority order
-
-### P0 — Core usability
-- Full-game pause and resume.
-- Clearer first-time control instructions.
-- Further polish for mission objectives and discovery feedback.
 
 ### P1 — Exploration rewards
 - Optional artifacts and points of interest.
@@ -46,7 +41,7 @@ Verify these against the current source and test suite before each release.
 - Do not let hidden mission state soft-lock progression.
 
 ## Save behavior
-Control preferences use versioned browser storage and fall back to the defaults when saved values are invalid or unavailable. Reloading starts a fresh mission with the saved controls. Saving chapter completion remains a proposal for a later update.
+Preferences and chapter completion use versioned browser storage and fall back to default values if storage is unavailable. After completing the chapter, Play opens free exploration. An unfinished mission starts at the guide on reload. Restart the chapter from settings to clear progress while keeping preferences.
 
 ## Out of scope
 Multiplayer, combat, crafting, survival meters and large-scale procedural quest generation.

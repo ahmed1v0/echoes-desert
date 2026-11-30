@@ -39,6 +39,8 @@
 
 The automated suite uses software WebGL. Record physical GPU and supported-browser results during M3.
 
+The same commands cover M1 profile validation, Arabic and English menus, live pause, audio settings, saved completion and explicit chapter restart. The browser journey enters both locales through real controls.
+
 ## Test quality
 - Prefer observable user behavior over implementation-only assertions.
 - Keep test runs deterministic.

@@ -10,7 +10,7 @@ const volumes = {
   guide_cloth: .33
 };
 
-export function createAudio(guidePosition) {
+export function createAudio(guidePosition, preferences) {
   if (!window.AudioContext) return undefined;
   let context;
   try {
@@ -20,6 +20,19 @@ export function createAudio(guidePosition) {
   }
   const output = context.createGain();
   output.connect(context.destination);
+  const master = context.createGain();
+  const music = context.createGain();
+  const effects = context.createGain();
+  master.connect(output);
+  music.connect(master);
+  effects.connect(master);
+  const setMix = mix => {
+    const time = context.currentTime;
+    master.gain.setTargetAtTime(mix.muted ? 0 : mix.master / 100, time, .05);
+    music.gain.setTargetAtTime(mix.music / 100, time, .05);
+    effects.gain.setTargetAtTime(mix.effects / 100, time, .05);
+  };
+  setMix(preferences);
   const guide = context.createPanner();
   guide.panningModel = 'equalpower';
   guide.distanceModel = 'linear';
@@ -27,14 +40,14 @@ export function createAudio(guidePosition) {
   guide.maxDistance = 13;
   guide.rolloffFactor = 1;
   [guide.positionX.value, guide.positionY.value, guide.positionZ.value] = guidePosition;
-  guide.connect(output);
+  guide.connect(effects);
 
   const loading = new AbortController();
   const buffers = new Map();
   const forward = new Vector3();
   let stride = 0;
 
-  function play(name, { loop = false, rate = 1, destination = output } = {}) {
+  function play(name, { loop = false, rate = 1, destination = effects } = {}) {
     const buffer = buffers.get(name);
     if (!buffer || context.state !== 'running') return;
     const voice = context.createBufferSource();
@@ -61,7 +74,7 @@ export function createAudio(guidePosition) {
     }));
     if (context.state === 'closed') return;
     play('desert_wind', { loop: true });
-    play('valley_score', { loop: true });
+    play('valley_score', { loop: true, destination: music });
   }).catch(() => {});
 
   return {
@@ -88,7 +101,8 @@ export function createAudio(guidePosition) {
     },
     discovery() { play('discovery'); },
     guide() { play('guide_cloth', { destination: guide }); },
-    mute(muted) { output.gain.setTargetAtTime(muted ? 0 : 1, context.currentTime, .10); },
+    setMix,
+    setPaused(paused) { output.gain.setTargetAtTime(paused ? 0 : 1, context.currentTime, .10); },
     dispose() {
       loading.abort();
       context.close().catch(() => {});

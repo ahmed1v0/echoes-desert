@@ -12,13 +12,16 @@ Movement must respect world bounds, terrain and obstacle collision. Camera behav
 Mission progression is data-driven where possible. The current chapter documents three ordered landmark discoveries and a final lookout objective. Validate objective ordering and prevent early visits from incorrectly advancing the mission.
 
 ## Dialogue and interaction
-Clues and settings clear held movement and sprint and stop player and camera input. When the panel closes, fresh keyboard input works immediately. Mouse look requires a separate click.
+Clues, settings, pause and the lookout ending share one modal state. They clear held input, release pointer lock, pause simulation and fade the game audio. During a modal, resize still redraws the current view. When the panel closes, fresh keyboard input works immediately. Mouse look requires a separate click.
 
 ## Audio
-Music, ambient sound and effects are started from the Play gesture. Missing audio files degrade to silence for those sounds. Teardown cancels pending audio downloads and closes the audio context. Volume controls are planned.
+Music, ambient sound and effects are started from the Play gesture. Separate music and effects gains feed the master gain. Pause and focus changes use a separate output gain, so unpausing preserves mute and volume preferences. Missing audio files degrade to silence for those sounds. Teardown cancels pending audio downloads and closes the audio context.
 
 ## Persistence
-Mouse sensitivity and sprint mode use versioned browser storage with validated defaults. Mission state starts fresh on reload. Saving chapter completion is planned.
+Mouse sensitivity and sprint mode keep the existing controls storage key. The versioned player profile stores language, audio and chapter completion. A completed chapter opens in free exploration after reload. An unfinished run starts from the guide again because position and transient quest state are session-local. Restart clears chapter progress and preserves preferences.
+
+## Localization
+`src/language.js` holds UI copy and selects the Arabic or English mission text. Stable mission IDs drive progression in either language. Changing language updates live menus, text, document language and direction without rebuilding the world.
 
 ## UI state
 Main menu, gameplay HUD, dialogue, pause/settings and completion screens should have explicit mutually compatible states. Prevent overlapping panels and inaccessible focus states.

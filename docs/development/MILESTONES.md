@@ -19,6 +19,8 @@ Acceptance:
 ## M1 — Gameplay polish
 **Deliverables:** onboarding, pause/settings, audio controls, local persistence, localization and ending.
 
+**Status:** Implemented in the Chapter One release branch. The Edge suite covers Arabic and English UI, invalid and unavailable storage, pause and audio preferences, and the complete chapter with resettable saved completion.
+
 Acceptance:
 - New player can find control instructions.
 - Pause reliably stops gameplay updates/input.

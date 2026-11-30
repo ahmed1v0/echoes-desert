@@ -1,0 +1,13 @@
+{
+  "title": "The Road to the Lookout",
+  "intro": "Welcome to Wadi Rum. If you want to see the valley from above, read the rocks around you and follow these clues in order.",
+  "clues": [
+    { "id": "pillars", "label": "First clue", "text": "Look for two pillars standing side by side. One is taller than the other.", "success": "You found the twin pillars. Look for the sandstone arch next." },
+    { "id": "arch", "label": "Second clue", "text": "Follow the valley to an arch shaped by years of wind.", "success": "You reached the sandstone arch. Look for the split rock next." },
+    { "id": "split", "label": "Third clue", "text": "Find the split rock. The trail climbs toward the lookout behind it.", "success": "You found the split rock. The climb starts just beyond it." }
+  ],
+  "lookoutClue": "When you reach the lookout, take a moment to see how far you have walked.",
+  "wrongOrder": "Check the guide’s clues. This landmark comes later.",
+  "complete": "You found the road to the lookout.",
+  "beforeGuide": "Speak to the guide first."
+}

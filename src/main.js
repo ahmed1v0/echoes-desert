@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import mission from '../data/mission.json';
 import world from '../data/world.json';
 import { newMission, visit } from './mission.js';
 import { disposeScene, groundHeight, loadWorld } from './world.js';
@@ -7,26 +6,36 @@ import { createController } from './controller.js';
 import { controlDefaults, loadControlPreferences, saveControlPreferences, sensitivityRange } from './control-preferences.js';
 import { addSky, loadSurfaceMaterials, makeLighting, scatterScree, scatterScrub } from './environment.js';
 import { createAudio } from './audio.js';
+import { languages } from './language.js';
+import { loadProfile, profileDefaults, saveProfile } from './profile.js';
 
 const $ = id => document.getElementById(id);
 const state = newMission();
-const clueOrder = mission.clues.map(clue => clue.id);
+const clueOrder = languages.ar.mission.clues.map(clue => clue.id);
 const inside = new Set();
 const lifetime = new AbortController();
 const listenerOptions = { signal: lifetime.signal };
-const retryMessage = 'تعذّر تحميل الوادي. اضغط «العب منفردًا» للمحاولة مجددًا.';
 const panels = {
   dialog: { trigger: 'clueBtn', focus: 'close' },
-  settings: { trigger: 'settingsBtn', focus: 'mouseSensitivity' }
+  settings: { focus: 'mouseSensitivity' },
+  pause: { trigger: 'pauseBtn', focus: 'resume' },
+  ending: { focus: 'continueExploring' }
 };
-const percent = new Intl.NumberFormat('ar', { style: 'percent' });
+const volumeChannels = ['master', 'music', 'effects'];
 let controlPreferences = loadControlPreferences();
+let profile = loadProfile();
+let language = languages[profile.locale];
+let percent = new Intl.NumberFormat(profile.locale, { style: 'percent' });
+if (profile.complete) Object.assign(state, { started: true, index: clueOrder.length, complete: true });
 let audio;
 let engine;
 let loading;
 let active = false;
 let panel = null;
+let settingsTrigger = 'launchSettings';
 let panelRequestedUnlock = false;
+let loadStatus = '';
+let noticeText;
 let noticeUntil = 0;
 
 function resize({ camera, renderer }) {
@@ -103,7 +112,12 @@ function prepare() {
 function reportStartupError(error) {
   if (lifetime.signal.aborted) return;
   console.error(error);
-  $('load').textContent = retryMessage;
+  showLoadStatus('retry');
+}
+
+function showLoadStatus(status) {
+  loadStatus = status;
+  $('load').textContent = language.copy[status] ?? '';
 }
 
 function lockMouse() {
@@ -116,7 +130,7 @@ function lockMouse() {
 }
 
 function updateMouseLookButton() {
-  $('look').hidden = Boolean(panel) || document.pointerLockElement === engine.renderer.domElement;
+  $('look').hidden = !active || Boolean(panel) || document.pointerLockElement === engine.renderer.domElement;
 }
 
 function releaseMouseForPanel() {
@@ -125,19 +139,27 @@ function releaseMouseForPanel() {
   document.exitPointerLock?.();
 }
 
-function notify(message, duration = 3300) {
-  $('message').textContent = message;
+function notify(text, duration = 3300) {
+  noticeText = text;
+  $('message').textContent = text(language);
   noticeUntil = performance.now() + duration;
 }
 
 function updateHud() {
-  $('objective').textContent = state.complete ? 'اكتملت المهمة — استكشف الوادي' :
-    !state.started ? 'تحدّث إلى الدليل' : state.index === clueOrder.length ? 'اصعد إلى المطلّ' : 'اتبع وصف الدليل بالترتيب';
-  $('progress').textContent = state.started ? `المعالم: ⁦${state.index} / ${clueOrder.length}⁩` : '';
+  const { copy } = language;
+  $('objective').textContent = state.complete ? copy.freeObjective :
+    !state.started ? copy.guideObjective : state.index === clueOrder.length ? copy.lookoutObjective : copy.orderedObjective;
+  $('progress').textContent = state.started ? copy.progress(state.index, clueOrder.length) : '';
   $('clueBtn').hidden = !state.started;
+  $('resetProgress').hidden = !state.started;
+  $('play').textContent = state.complete ? copy.freePlay : copy.play;
 }
 
 function renderClues() {
+  const { mission } = language;
+  $('missionTitle').textContent = mission.title;
+  $('intro').textContent = mission.intro;
+  $('lastClue').textContent = mission.lookoutClue;
   $('clues').replaceChildren(...mission.clues.map((clue, index) => {
     const item = document.createElement('li');
     const label = document.createElement('strong');
@@ -156,19 +178,38 @@ function setPanel(next) {
   panel = next;
   if (previous) {
     $(previous).hidden = true;
-    $(panels[previous].trigger).setAttribute('aria-expanded', 'false');
+    panelTrigger(previous)?.setAttribute('aria-expanded', 'false');
   }
   $('hud').inert = Boolean(panel);
+  $('launch').inert = Boolean(panel);
   updateMouseLookButton();
+  lastFrame = undefined;
   if (panel) {
-    engine.controller.stop();
+    engine?.controller.stop();
     releaseMouseForPanel();
+    $('prompt').textContent = '';
     $(panel).hidden = false;
-    $(panels[panel].trigger).setAttribute('aria-expanded', 'true');
+    panelTrigger(panel)?.setAttribute('aria-expanded', 'true');
     $(panels[panel].focus).focus();
   } else {
-    $(panels[previous].trigger).focus();
+    (panelTrigger(previous) ?? $('pauseBtn')).focus();
   }
+  syncAudioPause();
+}
+
+function panelTrigger(id) {
+  const trigger = id === 'settings' ? settingsTrigger : panels[id].trigger;
+  return trigger ? $(trigger) : null;
+}
+
+function openSettings(event) {
+  settingsTrigger = event.currentTarget.id;
+  $('settingsStatus').textContent = '';
+  setPanel('settings');
+}
+
+function closePanel() {
+  setPanel(panel === 'settings' && settingsTrigger === 'pauseSettings' ? 'pause' : null);
 }
 
 function openClues() {
@@ -178,7 +219,7 @@ function openClues() {
 }
 
 function keepFocusInPanel(event) {
-  const elements = $(panel).querySelectorAll('input, select, button');
+  const elements = $(panel).querySelectorAll('input, select, button:not([hidden])');
   const first = elements[0];
   const last = elements[elements.length - 1];
   if (document.activeElement !== (event.shiftKey ? first : last) &&
@@ -194,15 +235,70 @@ function renderControlPreferences() {
   $('mouseSensitivity').setAttribute('aria-valuetext', label);
   $('sensitivityValue').value = label;
   $('sprintMode').value = sprintMode;
-  $('sprintHint').textContent = sprintMode === 'toggle' ? 'اضغط لتبديل الركض' : 'اضغط مطولًا للركض';
+  $('sprintHint').textContent = sprintMode === 'toggle' ? language.copy.toggleSprint : language.copy.holdSprint;
 }
 
 function applyControlPreferences(next) {
   controlPreferences = next;
-  engine.controller.setControlPreferences(next);
+  engine?.controller.setControlPreferences(next);
   renderControlPreferences();
-  $('settingsStatus').textContent = saveControlPreferences(next) ? '' :
-    'تعذّر حفظ الإعدادات. ستُطبّق في هذه الجلسة فقط.';
+  $('settingsStatus').textContent = saveControlPreferences(next) ? '' : language.copy.saveFailed;
+}
+
+function renderAudioSettings() {
+  for (const name of volumeChannels) {
+    const label = percent.format(profile[name] / 100);
+    $(name).value = String(profile[name]);
+    $(name).setAttribute('aria-valuetext', label);
+    $(`${name}Value`).value = label;
+  }
+  $('muted').checked = profile.muted;
+}
+
+function renderLanguage() {
+  const { copy, direction } = language;
+  document.documentElement.lang = profile.locale;
+  document.documentElement.dir = direction;
+  document.title = copy.title;
+  $('language').value = profile.locale;
+  $('alternateTitle').lang = profile.locale === 'ar' ? 'en' : 'ar';
+  $('alternateTitle').dir = direction === 'rtl' ? 'ltr' : 'rtl';
+  for (const element of document.querySelectorAll('[data-copy]')) element.textContent = copy[element.dataset.copy];
+  $('progress').setAttribute('aria-label', copy.progressLabel);
+  showLoadStatus(loadStatus);
+  updateHud();
+  renderClues();
+  renderControlPreferences();
+  renderAudioSettings();
+  if (noticeText) $('message').textContent = noticeText(language);
+}
+
+function applyProfile(changes) {
+  profile = { ...profile, ...changes };
+  if (changes.locale) {
+    language = languages[profile.locale];
+    percent = new Intl.NumberFormat(profile.locale, { style: 'percent' });
+    renderLanguage();
+  } else {
+    renderAudioSettings();
+    audio?.setMix(profile);
+  }
+  const saved = saveProfile(profile);
+  $('settingsStatus').textContent = saved ? '' : language.copy.saveFailed;
+  return saved;
+}
+
+function restartChapter() {
+  if (!confirm(language.copy.confirmReset)) return;
+  if (applyProfile({ complete: false })) {
+    location.reload();
+    return;
+  }
+  Object.assign(state, newMission());
+  inside.clear();
+  updateHud();
+  closePanel();
+  notify(({ copy }) => copy.resetTemporary);
 }
 
 function distanceTo([x, z]) {
@@ -219,14 +315,16 @@ function updateMission() {
     inside.add(landmark.id);
     const result = visit(state, landmark.id, clueOrder);
     if (result === 'found') {
-      notify(mission.clues.find(clue => clue.id === landmark.id).success, 4600);
+      notify(({ mission }) => mission.clues.find(clue => clue.id === landmark.id).success, 4600);
       audio?.discovery();
     }
-    if (result === 'wrong') notify(mission.wrongOrder);
-    if (result === 'before') notify(mission.beforeGuide);
+    if (result === 'wrong') notify(({ mission }) => mission.wrongOrder);
+    if (result === 'before') notify(({ mission }) => mission.beforeGuide);
     if (result === 'complete') {
-      notify(mission.complete, 6500);
+      notify(({ mission }) => mission.complete, 6500);
       audio?.discovery();
+      applyProfile({ complete: true });
+      setPanel('ending');
     }
     updateHud();
   }
@@ -251,22 +349,24 @@ function updateResolution(renderer, elapsed) {
 }
 
 function frame(time) {
+  if (panel) return;
   const elapsed = lastFrame === undefined ? 1 / 60 : (time - lastFrame) / 1000;
   const dt = Math.min(elapsed, .05);
   lastFrame = time;
   if (dt <= 0) return;
   const { controller, guide, renderer, scene, camera, lighting, player } = engine;
-  const speed = panel ? 0 : controller.step(dt);
+  const speed = controller.step(dt);
   guide.update(dt);
   lighting.follow(player.position);
   audio?.update(dt, speed, player.position, camera);
-  const prompt = !panel && distanceTo(world.guide.position) < 3.6 ? 'اضغط E للتحدّث إلى الدليل' : '';
+  const prompt = distanceTo(world.guide.position) < 3.6 ? language.copy.guidePrompt : '';
   if ($('prompt').textContent !== prompt) $('prompt').textContent = prompt;
   if (noticeUntil && time > noticeUntil) {
     $('message').textContent = '';
+    noticeText = undefined;
     noticeUntil = 0;
   }
-  if (!panel) updateMission();
+  updateMission();
   updateResolution(renderer, elapsed);
   renderer.render(scene, camera);
 }
@@ -275,15 +375,13 @@ async function start() {
   const play = $('play');
   if (play.disabled) return;
   play.disabled = true;
-  $('load').textContent = 'جارٍ تحميل الوادي…';
+  $('launchSettings').disabled = true;
+  showLoadStatus('loading');
   const [guideX, guideZ] = world.guide.position;
   try {
-    audio = createAudio([guideX, groundHeight(guideX, guideZ) + 1.2, guideZ]);
+    audio = createAudio([guideX, groundHeight(guideX, guideZ) + 1.2, guideZ], profile);
     if (!engine) await prepare();
     if (lifetime.signal.aborted) return;
-    $('missionTitle').textContent = mission.title;
-    $('intro').textContent = mission.intro;
-    $('lastClue').textContent = mission.lookoutClue;
     updateHud();
     engine.controller.positionCamera(1);
     engine.lighting.follow(engine.player.position);
@@ -300,26 +398,44 @@ async function start() {
     if (lifetime.signal.aborted) return;
     reportStartupError(error);
     play.disabled = false;
+    $('launchSettings').disabled = false;
   }
 }
 
 function suspend() {
   if (active) engine.controller.stop();
-  audio?.mute(true);
+  audio?.setPaused(true);
 }
 
-function resume() {
-  if (!document.hidden) audio?.mute(false);
+function syncAudioPause() {
+  audio?.setPaused(Boolean(panel) || document.hidden || !document.hasFocus());
 }
 
 $('play').addEventListener('click', start, listenerOptions);
 $('look').addEventListener('click', lockMouse, listenerOptions);
 $('viewport').addEventListener('click', lockMouse, listenerOptions);
 $('clueBtn').addEventListener('click', openClues, listenerOptions);
-$('close').addEventListener('click', () => setPanel(null), listenerOptions);
-$('settingsBtn').addEventListener('click', () => setPanel('settings'), listenerOptions);
-$('closeSettings').addEventListener('click', () => setPanel(null), listenerOptions);
-$('resetControls').addEventListener('click', () => applyControlPreferences(controlDefaults), listenerOptions);
+$('close').addEventListener('click', closePanel, listenerOptions);
+$('pauseBtn').addEventListener('click', () => setPanel('pause'), listenerOptions);
+$('resume').addEventListener('click', closePanel, listenerOptions);
+$('continueExploring').addEventListener('click', closePanel, listenerOptions);
+for (const id of ['launchSettings', 'settingsBtn', 'pauseSettings']) $(id).addEventListener('click', openSettings, listenerOptions);
+$('closeSettings').addEventListener('click', closePanel, listenerOptions);
+$('resetControls').addEventListener('click', () => {
+  const controlsSaved = saveControlPreferences(controlDefaults);
+  controlPreferences = controlDefaults;
+  engine?.controller.setControlPreferences(controlDefaults);
+  renderControlPreferences();
+  const { master, music, effects, muted } = profileDefaults;
+  applyProfile({ master, music, effects, muted });
+  if (!controlsSaved) $('settingsStatus').textContent = language.copy.saveFailed;
+}, listenerOptions);
+$('resetProgress').addEventListener('click', restartChapter, listenerOptions);
+$('language').addEventListener('change', event => applyProfile({ locale: event.target.value }), listenerOptions);
+$('muted').addEventListener('change', event => applyProfile({ muted: event.target.checked }), listenerOptions);
+for (const name of volumeChannels) {
+  $(name).addEventListener('input', event => applyProfile({ [name]: event.target.valueAsNumber }), listenerOptions);
+}
 const sensitivityInput = $('mouseSensitivity');
 sensitivityInput.min = sensitivityRange.min;
 sensitivityInput.max = sensitivityRange.max;
@@ -330,14 +446,15 @@ sensitivityInput.addEventListener('input', () => {
 $('sprintMode').addEventListener('change', event => {
   applyControlPreferences({ ...controlPreferences, sprintMode: event.target.value });
 }, listenerOptions);
-renderControlPreferences();
+renderLanguage();
 addEventListener('resize', () => {
   if (!engine) return;
   resize(engine);
   if (!active) renderOpening(engine);
+  else if (panel) engine.renderer.render(engine.scene, engine.camera);
 }, listenerOptions);
 addEventListener('blur', suspend, listenerOptions);
-addEventListener('focus', resume, listenerOptions);
+addEventListener('focus', syncAudioPause, listenerOptions);
 addEventListener('pagehide', event => {
   if (event.persisted) {
     suspend();
@@ -348,8 +465,8 @@ addEventListener('pagehide', event => {
   disposeAudio();
   disposeEngine();
 }, listenerOptions);
-addEventListener('pageshow', event => { if (event.persisted) resume(); }, listenerOptions);
-document.addEventListener('visibilitychange', () => document.hidden ? suspend() : resume(), listenerOptions);
+addEventListener('pageshow', event => { if (event.persisted) syncAudioPause(); }, listenerOptions);
+document.addEventListener('visibilitychange', () => document.hidden ? suspend() : syncAudioPause(), listenerOptions);
 document.addEventListener('pointerlockchange', () => {
   if (!active) return;
   const locked = document.pointerLockElement === engine.renderer.domElement;
@@ -366,18 +483,18 @@ document.addEventListener('mousemove', event => {
   }
 }, listenerOptions);
 document.addEventListener('keydown', event => {
-  if (!active) return;
   if (panel) {
     if (event.code === 'Tab') keepFocusInPanel(event);
     if (!event.repeat && (event.code === 'Escape' || (panel === 'dialog' && event.code === 'KeyQ'))) {
       event.preventDefault();
-      setPanel(null);
+      closePanel();
     }
     return;
   }
-  if (event.repeat) return;
+  if (!active || event.repeat) return;
   if (engine.controller.setKey(event.code, true) || ['KeyQ', 'KeyE'].includes(event.code)) event.preventDefault();
   if (event.code === 'KeyQ') openClues();
+  if (event.code === 'KeyP') setPanel('pause');
   if (event.code === 'KeyE' && distanceTo(world.guide.position) < 3.6) {
     state.started = true;
     audio?.guide();

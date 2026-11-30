@@ -118,6 +118,47 @@ async function verifyStorageFallback(browser, address) {
   }
 }
 
+async function verifyEnglishSettings(browser, address) {
+  const page = await browser.newPage({ viewport: { width: 1024, height: 640 } });
+  const errors = collectErrors(page);
+  try {
+    await page.goto(address);
+    await page.locator('#launchSettings').click();
+    await page.locator('#language').selectOption('en');
+    assert.equal(await page.locator('html').getAttribute('dir'), 'ltr');
+    assert.equal(await page.locator('#settingsTitle').textContent(), 'Settings');
+    for (const [id, value] of [['master', '0'], ['music', '0'], ['effects', '100']]) {
+      await page.locator(`#${id}`).press(value === '0' ? 'Home' : 'End');
+      assert.equal(await page.locator(`#${id}`).inputValue(), value);
+    }
+    await page.locator('#muted').check();
+    await page.keyboard.press('Escape');
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'launchSettings');
+    await page.reload();
+    await page.getByRole('heading', { name: 'Echoes of the Desert' }).waitFor();
+    await page.locator('#launchSettings').click();
+    assert.equal(await page.locator('#master').inputValue(), '0');
+    assert.equal(await page.locator('#music').inputValue(), '0');
+    assert.equal(await page.locator('#effects').inputValue(), '100');
+    assert.ok(await page.locator('#muted').isChecked());
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Play solo' }).click();
+    await page.getByText('Speak to the guide', { exact: true }).waitFor();
+    await page.keyboard.down('KeyD');
+    await page.keyboard.down('KeyW');
+    await page.getByText('Press E to speak to the guide').waitFor();
+    await page.keyboard.up('KeyD');
+    await page.keyboard.up('KeyW');
+    await page.keyboard.press('KeyE');
+    await page.getByRole('heading', { name: 'The Road to the Lookout' }).waitFor();
+    await screenshot(page, 'english-clues');
+    assert.deepEqual(errors, []);
+    console.log('English launch, settings, saved audio, goals and guide dialogue passed at 1024×640.');
+  } finally {
+    await page.close();
+  }
+}
+
 async function verifyAssetRetry(browser, address) {
   const page = await browser.newPage({ viewport: { width: 800, height: 500 } });
   const errors = [];
@@ -173,7 +214,7 @@ async function productionSmoke(browser) {
       }
       await page.goto(url(server.httpServer));
       await page.locator('#viewport canvas').waitFor();
-      assert.equal(await page.getByRole('button').count(), 1, 'single launch button');
+      assert.equal(await page.getByRole('button').count(), 2, 'Play and Settings are available at launch');
       await screenshot(page, `opening-${size.width}`);
       await page.locator('#play').click();
       await page.locator('#game').waitFor();
@@ -203,14 +244,15 @@ async function productionSmoke(browser) {
     }
     await verifyStorageFallback(browser, url(server.httpServer));
     console.log('Control preferences persist on reload, reset to defaults, and work for the session with storage blocked.');
+    await verifyEnglishSettings(browser, url(server.httpServer));
     await verifyAssetRetry(browser, url(server.httpServer));
   } finally {
     await server.close();
   }
 }
 
-async function walk(page, x, z) {
-  await page.evaluate(async ({ x, z }) => {
+async function walk(page, x, z, finishOnEnding = false) {
+  await page.evaluate(async ({ x, z, finishOnEnding }) => {
     const keys = new Set();
     const send = (type, code) => document.dispatchEvent(new KeyboardEvent(type, { code }));
     const start = performance.now();
@@ -242,6 +284,7 @@ async function walk(page, x, z) {
     try {
       while (true) {
         const point = window.readGameTestState().player;
+        if (finishOnEnding && !document.querySelector('#ending').hidden) break;
         if (Math.hypot(x - point[0], z - point[2]) < .58) break;
         if (performance.now() - start > 30000) throw new Error(`Unable to walk to ${x}, ${z}. At ${point}.`);
         await new Promise(resolve => requestAnimationFrame(resolve));
@@ -251,7 +294,7 @@ async function walk(page, x, z) {
       for (const key of keys) send('keyup', key);
     }
     await new Promise(resolve => setTimeout(resolve, 240));
-  }, { x, z });
+  }, { x, z, finishOnEnding });
 }
 
 async function traverse(page, points) {
@@ -522,6 +565,7 @@ async function liveMission(browser) {
           window.readGameTestState = () => engine && ({
             player: engine.player.position.toArray(),
             camera: engine.camera.position.toArray(),
+            guideTime: engine.guide.time,
             calls: engine.renderer.info.render.calls,
             triangles: engine.renderer.info.render.triangles
           });
@@ -607,6 +651,21 @@ async function liveMission(browser) {
     };
 
     await verifyControlEffects(page);
+    await page.keyboard.press('KeyP');
+    await page.locator('#pause').waitFor();
+    const paused = await page.evaluate(() => window.readGameTestState());
+    await page.keyboard.down('KeyW');
+    await page.keyboard.down('ArrowLeft');
+    await page.waitForTimeout(220);
+    assert.deepEqual(await page.evaluate(() => window.readGameTestState()), paused);
+    await page.keyboard.up('KeyW');
+    await page.keyboard.up('ArrowLeft');
+    await page.locator('#pauseSettings').click();
+    await page.locator('#settings').waitFor();
+    await page.keyboard.press('Escape');
+    await page.locator('#pause').waitFor();
+    await page.keyboard.press('Escape');
+    await page.locator('#pause').waitFor({ state: 'hidden' });
     await walk(page, 0, 2);
     await progressIs(null);
     await walk(page, 1.6, 20);
@@ -669,9 +728,12 @@ async function liveMission(browser) {
       return yaw > 1.65 && yaw < 2.1;
     });
     await page.keyboard.up('ArrowLeft');
-    await walk(page, -5.5, -82.5);
+    await walk(page, -5.5, -82.5, true);
+    await page.locator('#ending').waitFor();
     assert.equal(await page.locator('#message').textContent(), 'أحسنت! لقد وجدت الطريق إلى المطل.');
     await progressIs(3);
+    await screenshot(page, 'chapter-ending');
+    await page.locator('#continueExploring').click();
 
     const before = await page.evaluate(() => window.readGameTestState());
     assert.ok(before.player[1] > 9, 'player is on the upper terrain');
@@ -705,10 +767,17 @@ async function liveMission(browser) {
     await page.reload();
     await page.locator('#play').click();
     await page.locator('#game').waitFor();
+    await progressIs(3);
+    assert.equal(await page.locator('#objective').textContent(), 'اكتملت المهمة — استكشف الوادي');
+    await openSettings(page);
+    page.once('dialog', dialog => dialog.accept());
+    await Promise.all([page.waitForEvent('load'), page.locator('#resetProgress').click()]);
+    await page.locator('#play').click();
+    await page.locator('#game').waitFor();
     await progressIs(null);
     assert.deepEqual(errors, []);
     await page.close();
-    console.log('Live keyboard traverse passed guide gate, early visits, all landmarks, rock and camera collision, lookout, focus loss, free exploration, and reload.');
+    console.log('Live keyboard traverse passed pause, ordered landmarks, collision, lookout, focus loss, free exploration, saved completion and restart.');
   } finally {
     await server.close();
   }

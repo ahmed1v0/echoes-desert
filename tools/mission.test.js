@@ -8,8 +8,16 @@ function readData(name) {
 }
 
 const mission = readData('mission');
+const englishMission = readData('mission.en');
 const world = readData('world');
 const order = mission.clues.map(clue => clue.id);
+
+test('both translations present the same mission in the same order', () => {
+  assert.deepEqual(englishMission.clues.map(clue => clue.id), order);
+  for (const field of ['title', 'intro', 'lookoutClue', 'wrongOrder', 'complete', 'beforeGuide']) {
+    assert.ok(mission[field] && englishMission[field], field);
+  }
+});
 
 test('every mission clue has exactly one world landmark', () => {
   assert.equal(new Set(order).size, order.length);
