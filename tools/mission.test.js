@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { newMission, visit } from '../src/mission.js';
 import { relativeBearing } from '../src/bearing.js';
+import { isStoneFooting } from '../src/footing.js';
 
 function readData(name) {
   return JSON.parse(readFileSync(new URL(`../data/${name}.json`, import.meta.url), 'utf8').replace(/^\uFEFF/, ''));
@@ -21,6 +22,13 @@ test('optional bearings follow the camera heading across a full turn', () => {
   assert.equal(relativeBearing(position, [-10, 0], 0), 'left');
   assert.equal(relativeBearing(position, [0, 10], 0), 'behind');
   assert.equal(relativeBearing(position, [10, 0], -Math.PI / 2), 'ahead');
+});
+
+test('footsteps follow the mapped stone patches and surrounding sand', () => {
+  assert.equal(isStoneFooting(20, -26), true);
+  assert.equal(isStoneFooting(14, -26), false);
+  assert.equal(isStoneFooting(-4, -82), true);
+  assert.equal(isStoneFooting(0, 22), false);
 });
 
 test('both translations present the same mission in the same order', () => {

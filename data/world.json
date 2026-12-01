@@ -4,6 +4,11 @@
   "spawn": [0, 22],
   "bounds": [-80, 80, -96, 40],
   "guide": { "position": [3, 19], "model": "bedouin_guide" },
+  "stoneFooting": [
+    { "position": [20, -26], "radii": [5.5, 4.0] },
+    { "position": [-3.2, -54], "radii": [4.2, 7.4] },
+    { "position": [-5.6, -83.3], "radii": [8.4, 3.5] }
+  ],
   "landmarks": [
     { "id": "pillars", "model": "twin_pillars", "position": [0, -3], "radius": 6.5, "colliders": [[-2.2, 0, 2.1], [2.4, 0.5, 2.1]] },
     { "id": "arch", "model": "sandstone_arch", "position": [20, -27], "radius": 5, "colliders": [[-6.3, 0, 2.5], [6.3, 0, 2.2]] },

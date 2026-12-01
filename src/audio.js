@@ -1,5 +1,6 @@
-import { Vector3 } from 'three';
+import { MathUtils, Vector3 } from 'three';
 import { asset } from './world.js';
+import { isStoneFooting } from './footing.js';
 
 const volumes = {
   desert_wind: .38,
@@ -7,6 +8,9 @@ const volumes = {
   step_sand: .26,
   step_stone: .22,
   discovery: .28,
+  echo_memory: .30,
+  lookout_arrival: .44,
+  panel_open: .22,
   guide_cloth: .33
 };
 
@@ -23,14 +27,19 @@ export function createAudio(guidePosition, preferences) {
   const master = context.createGain();
   const music = context.createGain();
   const effects = context.createGain();
+  const worldMix = context.createGain();
+  const interfaceEffects = context.createGain();
   master.connect(output);
-  music.connect(master);
-  effects.connect(master);
+  music.connect(worldMix);
+  effects.connect(worldMix);
+  worldMix.connect(master);
+  interfaceEffects.connect(master);
   const setMix = mix => {
     const time = context.currentTime;
     master.gain.setTargetAtTime(mix.muted ? 0 : mix.master / 100, time, .05);
     music.gain.setTargetAtTime(mix.music / 100, time, .05);
     effects.gain.setTargetAtTime(mix.effects / 100, time, .05);
+    interfaceEffects.gain.setTargetAtTime(mix.effects / 100, time, .05);
   };
   setMix(preferences);
   const guide = context.createPanner();
@@ -40,7 +49,7 @@ export function createAudio(guidePosition, preferences) {
   guide.maxDistance = 13;
   guide.rolloffFactor = 1;
   [guide.positionX.value, guide.positionY.value, guide.positionZ.value] = guidePosition;
-  guide.connect(effects);
+  guide.connect(interfaceEffects);
 
   const loading = new AbortController();
   const buffers = new Map();
@@ -50,7 +59,7 @@ export function createAudio(guidePosition, preferences) {
   const hasListenerParams = Boolean(listener.positionX && listener.forwardX);
   let stride = 0;
 
-  function play(name, { loop = false, rate = 1, destination = effects } = {}) {
+  function play(name, { loop = false, rate = 1, level = 1, destination = effects } = {}) {
     const buffer = buffers.get(name);
     if (!buffer || context.state !== 'running') return;
     const voice = context.createBufferSource();
@@ -58,7 +67,7 @@ export function createAudio(guidePosition, preferences) {
     voice.loop = loop;
     voice.playbackRate.value = rate;
     const gain = context.createGain();
-    gain.gain.value = volumes[name];
+    gain.gain.value = volumes[name] * level;
     voice.connect(gain);
     gain.connect(destination);
     voice.onended = () => { voice.disconnect(); gain.disconnect(); };
@@ -102,16 +111,22 @@ export function createAudio(guidePosition, preferences) {
         return;
       }
       stride += speed * dt;
-      const spacing = speed > 4.5 ? 1.12 : .87;
+      const pace = MathUtils.clamp((speed - 2.8) / 3.5, 0, 1);
+      const spacing = .81 + .33 * pace;
       if (stride < spacing) return;
       stride %= spacing;
-      play(player.y > 7.5 ? 'step_stone' : 'step_sand', { rate: .89 + Math.random() * .22 });
+      play(isStoneFooting(player.x, player.z) ? 'step_stone' : 'step_sand', {
+        rate: .92 + Math.random() * .16, level: .75 + .25 * pace
+      });
     },
     discovery() { play('discovery'); },
-    echo() { play('discovery', { rate: .78 }); },
+    echo() { play('echo_memory', { destination: interfaceEffects }); },
+    arrive() { play('lookout_arrival', { destination: interfaceEffects }); },
+    panel() { play('panel_open', { destination: interfaceEffects }); },
     guide() { play('guide_cloth', { destination: guide }); },
     setMix,
-    setPaused(paused) { output.gain.setTargetAtTime(paused ? 0 : 1, context.currentTime, .10); },
+    setPaused(paused) { worldMix.gain.setTargetAtTime(paused ? 0 : 1, context.currentTime, .13); },
+    setSuspended(suspended) { output.gain.setTargetAtTime(suspended ? 0 : 1, context.currentTime, .10); },
     dispose() {
       loading.abort();
       context.close().catch(() => {});

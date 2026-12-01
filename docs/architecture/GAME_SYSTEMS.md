@@ -15,7 +15,7 @@ Mission progression is data-driven where possible. The current chapter documents
 Clues, settings, pause and the lookout ending share one modal state. They clear held input, release pointer lock, pause simulation and fade the game audio. During a modal, resize still redraws the current view. When the panel closes, fresh keyboard input works immediately. Mouse look requires a separate click.
 
 ## Audio
-Music, ambient sound and effects are started from the Play gesture. Separate music and effects gains feed the master gain. Pause and focus changes use a separate output gain, so unpausing preserves mute and volume preferences. Missing audio files degrade to silence for those sounds. Teardown cancels pending audio downloads and closes the audio context.
+Music, ambient sound and effects are started from the Play gesture. Music and world effects fade when a panel opens. Interface cues pass through the same effects setting and stay audible over that fade. Master mute and focus loss apply to both paths. Missing audio files degrade to silence for those sounds. Teardown cancels pending audio downloads and closes the audio context.
 
 ## Persistence
 Mouse sensitivity and sprint mode keep the existing controls storage key. The versioned player profile stores language, audio and chapter completion. A completed chapter opens in free exploration after reload. An unfinished run starts from the guide again because position and transient quest state are session-local. Restart clears chapter progress and preserves preferences.

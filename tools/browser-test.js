@@ -682,6 +682,16 @@ async function liveMission(browser) {
     await verifyLifecycle(browser, url(server.httpServer));
     const page = await browser.newPage({ viewport: { width: 960, height: 600 } });
     const errors = collectErrors(page);
+    await page.addInitScript(() => {
+      window.cueDurations = [];
+      const start = AudioBufferSourceNode.prototype.start;
+      AudioBufferSourceNode.prototype.start = function (...args) {
+        if (this.buffer) window.cueDurations.push(this.buffer.duration);
+        return start.apply(this, args);
+      };
+    });
+    const expectCue = seconds => page.waitForFunction(duration =>
+      window.cueDurations.some(played => Math.abs(played - duration) < .004), seconds);
     await page.goto(url(server.httpServer));
     await page.locator('canvas').waitFor();
     await page.locator('#play').click();
@@ -716,6 +726,7 @@ async function liveMission(browser) {
     await verifyControlEffects(page);
     await page.keyboard.press('KeyP');
     await page.locator('#pause').waitFor();
+    await expectCue(.13);
     const paused = await page.evaluate(() => window.readGameTestState());
     await page.keyboard.down('KeyW');
     await page.keyboard.down('ArrowLeft');
@@ -734,6 +745,7 @@ async function liveMission(browser) {
     await page.keyboard.press('KeyE');
     await page.locator('#journal').waitFor();
     await page.getByRole('heading', { name: 'خيط عند المخيّم' }).waitFor();
+    await expectCue(1.07);
     assert.equal(await page.locator('#echoEntries article').count(), 1);
     await page.keyboard.press('KeyJ');
     await page.locator('#journal').waitFor({ state: 'hidden' });
@@ -804,6 +816,7 @@ async function liveMission(browser) {
     await page.keyboard.up('ArrowLeft');
     await walk(page, -5.5, -82.5, true);
     await page.locator('#ending').waitFor();
+    await expectCue(2.38);
     await assertPanelFits(page, '#ending');
     assert.equal(await page.locator('#routeProgress [data-step="done"]').count(), 4);
     assert.equal(await page.locator('#message').textContent(), 'أحسنت! لقد وجدت الطريق إلى المطل.');

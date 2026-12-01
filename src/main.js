@@ -228,6 +228,7 @@ function setPanel(next) {
     $(panel).hidden = false;
     panelTrigger(panel)?.setAttribute('aria-expanded', 'true');
     $(panels[panel].focus).focus();
+    if (panel === 'pause' || panel === 'settings') audio?.panel();
   } else {
     (panelTrigger(previous) ?? $('pauseBtn')).focus();
   }
@@ -442,7 +443,7 @@ function updateMission() {
     if (result === 'before') notify(({ mission }) => mission.beforeGuide);
     if (result === 'complete') {
       notify(({ mission }) => mission.complete, 6500);
-      audio?.discovery();
+      audio?.arrive();
       applyProfile({ complete: true });
       setPanel('ending');
     }
@@ -530,11 +531,12 @@ async function start() {
 
 function suspend() {
   if (active) engine.controller.stop();
-  audio?.setPaused(true);
+  audio?.setSuspended(true);
 }
 
 function syncAudioPause() {
-  audio?.setPaused(Boolean(panel) || document.hidden || !document.hasFocus());
+  audio?.setPaused(Boolean(panel));
+  audio?.setSuspended(document.hidden || !document.hasFocus());
 }
 
 $('play').addEventListener('click', start, listenerOptions);

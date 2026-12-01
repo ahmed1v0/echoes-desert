@@ -56,6 +56,8 @@ Use amber light on exposed sandstone, cooler lavender-blue shade, soft dusty dis
 
 ### Phase 6 · Audio
 
+**Implemented.** The footsteps follow mapped stone patches and change cadence with speed. Three new synthesized cues mark an Echo, overlay entry and the final arrival. Panel transitions fade world audio while the effects and master settings still apply to foreground cues. Seven unit tests and the build passed, and the complete Edge route observed all three new cues playing at the expected interactions.
+
 - **Objective and changes.** Ground footsteps in trail material, improve movement cadence, distinguish interaction from completion, and keep the existing saved master, music, effects and mute controls.
 - **Files and systems.** `src/audio.js`, `tools/generate_audio.py`, generated cues and data for trail surfaces.
 - **Exit check.** Hear and verify the new cues during a full walk. A panel quiets world audio, and mute, blur and teardown work through browser compatibility paths.
