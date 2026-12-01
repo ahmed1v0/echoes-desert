@@ -4,11 +4,11 @@ A single-player, Arabic-first 3D adventure through a fictional valley inspired b
 
 Chapter One is playable in Arabic and English. Red cloth and stone markers lead to three optional Echoes, which can be reread in the journal. The lookout ends the chapter and offers free exploration.
 
-## Play the release
+## Play Chapter One
 
-[Play Chapter One](https://echoes-desert-chapter-one.glazedpuppy9.chatgpt.site/) in your desktop browser. The landing page includes both languages and the gameplay trailer.
+The public preview serves v0.5.0 with a bilingual landing page and the gameplay trailer. [Play the public preview](https://echoes-desert-chapter-one.glazedpuppy9.chatgpt.site/)
 
-The private GitHub prerelease contains the source and build ZIP with its SHA-256 checksum. After extracting it, serve `dist/` over HTTP with Python. [v0.5.0 prerelease](https://github.com/ahmed1v0/echoes-desert/releases/tag/v0.5.0)
+The v0.6.0 polish build is available from this source branch. Extract its source and build ZIP, or build it from this checkout. Serve `dist/` over HTTP with Python. [Release notes](docs/release/RELEASE_NOTES.md) · [v0.5.0 prerelease](https://github.com/ahmed1v0/echoes-desert/releases/tag/v0.5.0)
 
 ```sh
 python -m http.server 8080 --bind 127.0.0.1 --directory dist
@@ -42,6 +42,7 @@ The production output is in `dist/` and can be hosted by any static HTTP server.
 - Open **Settings** to switch languages, adjust sensitivity, choose a sprint mode, or change master, music and effects volume. The current browser saves these choices.
 - **E** to speak to the guide or discover a nearby Echo.
 - **Q** to read or close the guide’s clues. **J** opens the Echoes journal. **P** opens the pause menu.
+- **F** shows a brief bearing toward the current objective. It updates as you turn.
 - **Escape** releases the mouse or closes the active panel. Press a fresh movement or look key when a panel closes, or click to restore mouse look.
 - Completion and discovered Echoes are saved in this browser. Restart the chapter from Settings to clear progress and keep preferences.
 
@@ -52,7 +53,7 @@ The production output is in `dist/` and can be hosted by any static HTTP server.
 - `data/world.json` defines the route, placements and landmark zones. Mission files provide equivalent Arabic and English clues. `data/echoes.json` contains optional discovery locations and both translations.
 - `assets/models/` contains the terrain, articulated player and guide, landmarks, tents, rocks, and three cliff LOD meshes. The character GLBs contain idle, walk, and run clips. The character rigs use animated node hierarchies.
 - `assets/textures/` contains procedural grain maps for sand, sandstone, and fabric. The game uses mipmapped BC1 textures on compatible graphics hardware and PNG textures elsewhere.
-- `assets/audio/` contains original wind, a sparse score, a positional guide cue, sand and stone footsteps, and the discovery chime.
+- `assets/audio/` contains original wind, score, sand and stone footsteps, and cues for the guide, landmark discoveries, Echoes, panels and the lookout.
 - `ASSET_RIGHTS.txt` and `public/THIRD_PARTY_NOTICES.txt` document asset provenance and the Three.js license.
 
 Install NumPy, SciPy, trimesh, and Pillow to regenerate the source assets. The generator overwrites its outputs. Keep the terrain height formula in `tools/generate_assets.py` and `src/world.js` in sync when editing the ground.
@@ -67,4 +68,4 @@ python tools/generate_audio.py
 
 `npm test` checks mission and Echo data, mission rules and profile validation. Run `npm run build` before `npm run test:browser`. The suite uses installed Edge by default. Set `ECHOES_BROWSER` to another Chromium executable, or set `ECHOES_BROWSER_ENGINE=firefox` for a Playwright Firefox installation. `ECHOES_SCREENSHOTS` retains screenshots from the checks.
 
-The [v0.5.0 performance measurements](docs/quality/PERFORMANCE_TESTING.md) cover integrated and discrete GPUs and a ten-minute resource check. Independent Jordanian cultural review and first-time external playtesting remain open.
+Performance measurements cover integrated and discrete GPUs, startup and retained resources. Independent Jordanian cultural review and first-time external playtesting remain open. [Performance testing](docs/quality/PERFORMANCE_TESTING.md)

@@ -837,6 +837,12 @@ async function liveMission(browser) {
     await traverse(page, [[8, -10], [19, -23]]);
     await progressIs(2);
     assert.equal(await page.locator('#message').textContent(), mission.clues[1].success);
+    const discovery = await page.locator('#message').boundingBox();
+    const actions = await page.locator('.hud-tools').boundingBox();
+    const objective = await page.locator('.objective-card').boundingBox();
+    assert.ok(discovery && actions && objective && discovery.y >= actions.y + actions.height &&
+      discovery.x >= objective.x && discovery.x + discovery.width <= objective.x + objective.width,
+      'the discovery notice fits below the HUD actions within the objective column');
     await screenshot(page, 'arch');
     await checkLandmarkOrbit(page, 'arch-orbit', 880);
     await traverse(page, [[20.5, -29.7], [23, -32.4]]);

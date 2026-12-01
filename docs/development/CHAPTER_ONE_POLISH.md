@@ -18,7 +18,7 @@ Five unit tests, `npm run build`, and the complete `npm run test:browser` route 
 
 ## Creative direction
 
-Use amber light on exposed sandstone, cooler lavender-blue shade, soft dusty distance, and subdued linen and stone colors. Preserve rust-red fabric as the cue for optional memories. Let strata vary by place and fade into the distance. Keep the guide’s silhouette recognizable against the camp and use the natural bend and shadows to disclose the final view as the player walks. The interface should read like a small field guide with one objective and a separate space for deliberate review. New art and sound are developed from the repository’s generators and shaders under the existing project asset terms. [Captured v0.5.0 view](../../site/media/valley.jpg) · [Project asset terms](../../ASSET_RIGHTS.txt)
+Use amber light on exposed sandstone, cooler lavender-blue shade, soft dusty distance, and subdued linen and stone colors. Preserve rust-red fabric as the cue for optional memories. Let strata vary by place and fade into the distance. Keep the guide’s silhouette recognizable against the camp and use the natural bend and shadows to disclose the final view as the player walks. The interface should read like a small field guide with one objective and a separate space for deliberate review. New art and sound are developed from the repository’s generators and shaders under the existing project asset terms. [Captured v0.5.0 view](https://github.com/ahmed1v0/echoes-desert/blob/6b0c0e1188fb753b3f206868381f259c48428256/site/media/valley.jpg) · [Project asset terms](../../ASSET_RIGHTS.txt)
 
 ## Implementation gates
 
@@ -79,6 +79,8 @@ Use amber light on exposed sandstone, cooler lavender-blue shade, soft dusty dis
 - **Exit check.** Compare frame times, startup, resolution and renderer resources against the v0.5.0 measurements. Investigate regressions and recheck startup retry and teardown.
 
 ### Phase 9 · Final polish
+
+**Implemented.** The v0.6.0 HUD keeps discovery messages below the objective controls, including at 960×600. Three gameplay stills and a 33.7-second trailer show the revised world. All eight unit tests and the production build passed. Edge, Chrome and Firefox passed the production smoke checks and keyboard playthrough from the guide to the lookout, optional Echoes, and free exploration. The assembled demo passed the bilingual landing, caption, direct game link, guide interaction, reload and WebGL 2 fallback checks. [Release notes](../release/RELEASE_NOTES.md)
 
 - **Objective and changes.** Verify the final build and playable package from first launch to free exploration. Capture release views and record the technical and playtest limits accurately.
 - **Files and systems.** Test tools, release notes, build metadata, and any fixes found in the final run.

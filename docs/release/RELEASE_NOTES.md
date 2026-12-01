@@ -1,5 +1,15 @@
 # Release Notes
 
+## v0.6.0 — Chapter One polish
+
+- Follow a more distinct trail from the camp to the shaded arch and split-rock wash. Layered sandstone, cooler distant cliffs and grounded rocks frame the valley reveal at the existing lookout.
+- Press `F` for an optional bearing. Movement stops and reverses sooner, and the player’s stride follows their speed.
+- Track landmarks in a smaller HUD. Panel actions stay visible as the guide’s clues and settings scroll. Settings and clues stop input until the panel closes, and mouse look resumes on a fresh click.
+- The guide greets nearby players, the Echo flags react to the wind, and footstep sounds follow the terrain. Echo discovery, panel entry and the lookout have distinct audio cues.
+- The desktop build retains saved preferences and Echoes, works in both languages, and supports exploration after the ending.
+
+The v0.6.0 package serves a static WebGL 2 game. The public preview continues to serve v0.5.0. [Phase notes](../development/CHAPTER_ONE_POLISH.md) · [Performance testing](../quality/PERFORMANCE_TESTING.md)
+
 ## v0.5.0 — Chapter One demo
 - The launch screen shows the controls, and the game can be played in Arabic or English.
 - Pause with `P` or the HUD button. Master volume, music, sound effects and mute are saved with the language preference.

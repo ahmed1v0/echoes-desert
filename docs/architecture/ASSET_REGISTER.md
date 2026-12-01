@@ -13,6 +13,10 @@ The inventory covers v0.5.0 at `6b0c0e1188fb753b3f206868381f259c48428256`. It re
 
 `tools/capture-demo.js` captures `arch.jpg`, `ridge.jpg`, `valley.jpg` and `chapter-one.webm` from the game engine. The Arabic and English `.vtt` captions were written for these captures. The trailer uses gameplay footage and has no separate music or voice track. The public landing page serves these six files.
 
+## v0.6.0 additions
+
+The player and guide models were regenerated from `tools/generate_assets.py`. The existing texture inputs are reused with updated procedural materials. `tools/generate_audio.py` adds the synthesized `echo_memory.wav`, `lookout_arrival.wav` and `panel_open.wav` cues. The packaged screenshots and captioned trailer were recaptured from v0.6.0 gameplay.
+
 ## Runtime software
 
 The bundled Three.js runtime and loaders are version 0.170.0 under the MIT License. The notice is copied into the game build and linked from the public landing page. Vite, Playwright and the Python generation tools are used in development and release tooling. [Third-party notice](../../public/THIRD_PARTY_NOTICES.txt)
