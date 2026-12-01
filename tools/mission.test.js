@@ -31,6 +31,20 @@ test('footsteps follow the mapped stone patches and surrounding sand', () => {
   assert.equal(isStoneFooting(0, 22), false);
 });
 
+test('authored trail edges follow the playable valley', () => {
+  const [west, east, north, south] = world.bounds;
+  const names = new Set();
+  for (const { name, points, spread, stoneSize } of world.trailEdges) {
+    assert.ok(!names.has(name));
+    names.add(name);
+    assert.ok(points.length >= 2 && spread > 0 && stoneSize > 0);
+    for (const [x, z] of points) {
+      assert.ok(x - spread / 2 > west && x + spread / 2 < east);
+      assert.ok(z - spread / 2 > north && z + spread / 2 < south);
+    }
+  }
+});
+
 test('both translations present the same mission in the same order', () => {
   assert.deepEqual(englishMission.clues.map(clue => clue.id), order);
   for (const field of ['title', 'intro', 'lookoutClue', 'wrongOrder', 'complete', 'beforeGuide']) {

@@ -5,7 +5,7 @@ import { newMission, visit } from './mission.js';
 import { disposeScene, groundHeight, loadWorld } from './world.js';
 import { createController } from './controller.js';
 import { controlDefaults, loadControlPreferences, saveControlPreferences, sensitivityRange } from './control-preferences.js';
-import { addSky, loadSurfaceMaterials, makeLighting, scatterScree, scatterScrub } from './environment.js';
+import { addSky, loadSurfaceMaterials, makeLighting, scatterScrub, scatterTrailEdges } from './environment.js';
 import { createAudio } from './audio.js';
 import { addEchoMarkers, nearbyEcho } from './echoes.js';
 import { languages } from './language.js';
@@ -106,7 +106,7 @@ async function setup() {
     const landscape = await loadWorld(scene, materials);
     if (lifetime.signal.aborted) return;
     scatterScrub(scene, landscape.obstacles);
-    scatterScree(scene, world.landmarks, landscape.obstacles);
+    scatterTrailEdges(scene, world.trailEdges, landscape.obstacles);
     const updateWind = addEchoMarkers(scene, materials);
     const controller = createController(camera, landscape, controlPreferences);
     const prepared = { scene, camera, renderer, controller, lighting, materials, updateWind, guideNearby: false, ...landscape };

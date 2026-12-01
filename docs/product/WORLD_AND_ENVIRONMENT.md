@@ -33,6 +33,8 @@ Use props, wear, footprints, lighting, sound and spatial composition to suggest 
 ## World configuration
 Prefer data-driven placement and mission configuration where the current architecture supports it. Document coordinate conventions, terrain height assumptions, collision radii and landmark identifiers alongside their implementation when they become stable.
 
+`data/world.json` defines route edges at the camp, pillars, shaded arch, split-rock wash and final bend. The renderer scatters low stone detail along those authored edges. Exposed rock on the trail and the footstep material use the same mapped patches. Cliffs and boulders are seated into the ground so they read as part of the valley. The final approach keeps the center of the walkable path and the overlook clear.
+
 ## Quality checks
 - No critical path blocked by collision.
 - No visible asset gaps or accidental floating props.

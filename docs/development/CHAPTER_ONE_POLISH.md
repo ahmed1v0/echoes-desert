@@ -64,6 +64,8 @@ Use amber light on exposed sandstone, cooler lavender-blue shade, soft dusty dis
 
 ### Phase 7 · Level and world design
 
+**Implemented.** Five authored trail edges define the camp, pillars, shaded arch, split-rock wash and final bend. Exposed rock shading uses the same surfaces as the new footstep sounds. Cliffs and boulders sit into the terrain. The full browser route covers all three optional Echoes, arrival without finding every Echo, and continued exploration after the ending.
+
 - **Objective and changes.** Compose the camp, pillars, arch, split rock and crest as distinct spaces. Concentrate low-profile detail on choices and landmarks. Use clear paths and keep the crest reveal on foot.
 - **Files and systems.** `data/world.json`, `src/world.js`, `src/environment.js` and `src/echoes.js`.
 - **Exit check.** Walk the complete route and approach the Echoes from multiple directions. Existing colliders, lookout progress and camera paths remain usable.

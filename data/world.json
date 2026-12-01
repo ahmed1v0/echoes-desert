@@ -9,6 +9,13 @@
     { "position": [-3.2, -54], "radii": [4.2, 7.4] },
     { "position": [-5.6, -83.3], "radii": [8.4, 3.5] }
   ],
+  "trailEdges": [
+    { "name": "Camp approach", "points": [[-4.7, 23], [-4.1, 17], [-2.4, 10], [-1.5, 5]], "spread": 2.0, "stoneSize": 0.32 },
+    { "name": "Twin pillars exit", "points": [[1.8, 6], [3.8, 1], [4.5, -6], [7, -12]], "spread": 1.4, "stoneSize": 0.37 },
+    { "name": "Arch shade", "points": [[12.5, -15], [17.1, -22], [18.1, -26], [20.7, -31]], "spread": 1.25, "stoneSize": 0.30 },
+    { "name": "Split rock wash", "points": [[10.7, -42.5], [4.8, -46.2], [-2.3, -50.0], [0.5, -58.0]], "spread": 1.8, "stoneSize": 0.43 },
+    { "name": "Lookout bend", "points": [[2.1, -64], [4, -72.5], [3.2, -78.5], [0.9, -81], [-3.4, -82.1]], "spread": 1.2, "stoneSize": 0.33 }
+  ],
   "landmarks": [
     { "id": "pillars", "model": "twin_pillars", "position": [0, -3], "radius": 6.5, "colliders": [[-2.2, 0, 2.1], [2.4, 0.5, 2.1]] },
     { "id": "arch", "model": "sandstone_arch", "position": [20, -27], "radius": 5, "colliders": [[-6.3, 0, 2.5], [6.3, 0, 2.2]] },

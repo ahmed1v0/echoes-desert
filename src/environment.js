@@ -1,8 +1,14 @@
 import * as THREE from 'three';
 import { DDSLoader } from 'three/addons/loaders/DDSLoader.js';
 import { asset, groundHeight } from './world.js';
+import world from '../data/world.json';
 
 const sunDirection = new THREE.Vector3(-.49, .53, .69).normalize();
+const stonePatches = world.stoneFooting.map(({ position, radii }) => {
+  const vec2 = pair => 'vec2(' + pair.map(value => value.toFixed(3)).join(', ') + ')';
+  const local = '(site - ' + vec2(position) + ') / ' + vec2(radii);
+  return 'exposedStone = max(exposedStone, 1. - smoothstep(.44, 1.07, length(' + local + ')));';
+}).join('\n');
 const sandstoneFragment = `
   vec3 p = vSurfaceWorld;
   float weathering = sin(p.x * .12 + p.z * .092) * sin(p.z * .079 - p.y * .14);
@@ -134,6 +140,10 @@ export async function loadSurfaceMaterials(renderer) {
       float windwash = .5 + .5 * sin(site.y * .096 + sin(site.x * .085) * 2.1);
       vec3 sandTone = mix(vec3(1.08,1.035,.97), vec3(.88,.84,.85), bank * .78);
       diffuseColor.rgb *= (.93 + dune + windwash * .09 + fine * .55 + coarse * .87 + ripple * .026) * sandTone;
+      float exposedStone = 0.;
+      ${stonePatches}
+      vec3 stoneTint = vec3(.72, .65, .64) * (.94 + coarse * .64);
+      diffuseColor.rgb *= mix(vec3(1.), stoneTint, exposedStone * .78);
     `),
     sandstone: surface('#a76755', stone, 'rock', sandstoneFragment),
     distantRock: surface('#a48680', stone, 'rock', sandstoneFragment),
@@ -217,7 +227,7 @@ export function scatterScrub(scene, obstacles) {
   }
 }
 
-export function scatterScree(scene, landmarks, obstacles) {
+export function scatterTrailEdges(scene, edges, obstacles) {
   const geometry = new THREE.IcosahedronGeometry(1);
   const material = new THREE.MeshStandardMaterial({ color: '#a9846d', roughness: .95, flatShading: true });
   const transform = new THREE.Object3D();
@@ -226,22 +236,31 @@ export function scatterScree(scene, landmarks, obstacles) {
   const dark = new THREE.Color('#99725a');
   const random = THREE.MathUtils.seededRandom;
   random(1971);
-  for (const { position: [centerX, centerZ] } of landmarks) {
-    const stones = new THREE.InstancedMesh(geometry, material, 46);
+  for (const { name, points, spread, stoneSize } of edges) {
+    const segments = points.slice(1).map(([x, z], index) => {
+      const [startX, startZ] = points[index];
+      const dx = x - startX;
+      const dz = z - startZ;
+      return { startX, startZ, dx, dz, samples: Math.ceil(Math.hypot(dx, dz) / .93) };
+    });
+    const capacity = segments.reduce((sum, segment) => sum + segment.samples, 0);
+    const stones = new THREE.InstancedMesh(geometry, material, capacity);
+    stones.name = name;
     let count = 0;
-    for (let i = 0; i < 46; i++) {
-      const angle = random() * Math.PI * 2;
-      const distance = 2 + Math.sqrt(random()) * 7;
-      const x = centerX + Math.cos(angle) * distance;
-      const z = centerZ + Math.sin(angle) * distance;
-      if (obstacles.some(({ x: cx, z: cz, radius }) => (x - cx) ** 2 + (z - cz) ** 2 < radius ** 2)) continue;
-      const size = .07 + random() ** 2 * .32;
-      transform.position.set(x, groundHeight(x, z) - size * .08, z);
-      transform.rotation.set(0, random() * Math.PI * 2, 0);
-      transform.scale.set(size * 1.3, size * .47, size);
-      transform.updateMatrix();
-      stones.setMatrixAt(count, transform.matrix);
-      stones.setColorAt(count++, color.copy(dark).lerp(light, random()));
+    for (const { startX, startZ, dx, dz, samples } of segments) {
+      for (let i = 0; i < samples; i++) {
+        const t = (i + .12 + .76 * random()) / samples;
+        const x = startX + dx * t + (random() - .5) * spread;
+        const z = startZ + dz * t + (random() - .5) * spread;
+        if (obstacles.some(({ x: cx, z: cz, radius }) => (x - cx) ** 2 + (z - cz) ** 2 < radius ** 2)) continue;
+        const size = .07 + random() ** 2 * stoneSize;
+        transform.position.set(x, groundHeight(x, z) - size * .08, z);
+        transform.rotation.set(0, random() * Math.PI * 2, 0);
+        transform.scale.set(size * 1.65, size * .36, size);
+        transform.updateMatrix();
+        stones.setMatrixAt(count, transform.matrix);
+        stones.setColorAt(count++, color.copy(dark).lerp(light, random()));
+      }
     }
     stones.count = count;
     stones.computeBoundingSphere();

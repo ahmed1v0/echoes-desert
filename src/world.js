@@ -116,7 +116,10 @@ export async function loadWorld(scene, materials) {
       object.addLevel(lowerDetail, spec.backdrop ? 0 : 62, .12);
       lowerDetail.visible = false;
     }
-    object.position.set(x, groundHeight(x, z), z);
+    let footing = 0;
+    if (spec.model.startsWith('cliff_')) footing = scale * (spec.backdrop ? .78 : .46);
+    if (spec.model === 'boulder') footing = scale * .19;
+    object.position.set(x, groundHeight(x, z) - footing, z);
     object.scale.setScalar(scale);
     object.rotation.y = rotation;
     scene.add(object);

@@ -795,6 +795,12 @@ async function liveMission(browser) {
     assert.equal(await page.locator('#message').textContent(), mission.clues[1].success);
     await screenshot(page, 'arch');
     await checkLandmarkOrbit(page, 'arch-orbit', 880);
+    await traverse(page, [[20.5, -29.7], [23, -32.4]]);
+    await page.keyboard.press('KeyE');
+    await page.getByRole('heading', { name: 'ظلّ القوس' }).waitFor();
+    await page.keyboard.press('KeyJ');
+    await page.locator('#journal').waitFor({ state: 'hidden' });
+    await progressIs(2);
     await traverse(page, [[17, -43], [7, -44], [-5, -48]]);
     await progressIs(3);
     assert.equal(await page.locator('#message').textContent(), mission.clues[2].success);
@@ -855,6 +861,10 @@ async function liveMission(browser) {
     assert.deepEqual(await page.evaluate(() => window.readGameTestState().player), stopped);
     console.log(`Lookout scene recorded ${after.calls} draw calls and ${after.triangles} triangles.`);
 
+    await traverse(page, [[-9.1, -80], [-12.3, -78.5]]);
+    await page.keyboard.press('KeyE');
+    await page.getByRole('heading', { name: 'حجارة على الحافّة' }).waitFor();
+
     await page.reload();
     await page.locator('#play').click();
     await page.locator('#game').waitFor();
@@ -863,6 +873,7 @@ async function liveMission(browser) {
     await page.keyboard.press('KeyJ');
     await page.locator('#journal').waitFor();
     await page.getByRole('heading', { name: 'خيط عند المخيّم' }).waitFor();
+    assert.equal(await page.locator('#echoEntries article').count(), 3, 'all three optional memories persist');
     await page.keyboard.press('KeyJ');
     await openSettings(page);
     page.once('dialog', dialog => dialog.accept());
