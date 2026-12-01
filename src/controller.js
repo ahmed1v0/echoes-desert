@@ -8,13 +8,16 @@ const followDistance = 4.8;
 const wallPadding = .26;
 const recoveryPause = .12;
 
-export function createController(camera, { player, animations, obstacles, cameraMeshes }, preferences) {
+export function createController(camera, {
+  player, animations, obstacles, cameraMeshes, staticCameraMeshes = false
+}, preferences) {
   const mixer = new THREE.AnimationMixer(player);
   const actions = new Map(animations.map(clip => [clip.name, mixer.clipAction(clip)]));
   const keys = new Set();
   const velocity = new THREE.Vector2();
   const direction = new THREE.Vector2();
   const focus = new THREE.Vector3();
+  const previousFocus = new THREE.Vector3();
   const cameraDirection = new THREE.Vector3();
   const ray = new THREE.Raycaster();
   const hits = [];
@@ -22,6 +25,9 @@ export function createController(camera, { player, animations, obstacles, camera
   let animationName = 'Idle';
   let yaw = 0;
   let pitch = .28;
+  let previousYaw;
+  let previousPitch;
+  let clearance = followDistance;
   let distance = followDistance;
   let recoveryRemaining = 0;
   let sprintToggled = false;
@@ -34,13 +40,18 @@ export function createController(camera, { player, animations, obstacles, camera
   function positionCamera(dt) {
     focus.copy(player.position);
     focus.y += 1.42;
-    const horizontal = Math.cos(pitch);
-    cameraDirection.set(Math.sin(yaw) * horizontal, Math.sin(pitch), Math.cos(yaw) * horizontal);
-    ray.set(focus, cameraDirection);
-    ray.far = followDistance + wallPadding;
-    hits.length = 0;
-    ray.intersectObjects(cameraMeshes, false, hits);
-    const clearance = hits.length ? clamp(hits[0].distance - wallPadding, .22, followDistance) : followDistance;
+    if (!staticCameraMeshes || yaw !== previousYaw || pitch !== previousPitch || !focus.equals(previousFocus)) {
+      const horizontal = Math.cos(pitch);
+      cameraDirection.set(Math.sin(yaw) * horizontal, Math.sin(pitch), Math.cos(yaw) * horizontal);
+      ray.set(focus, cameraDirection);
+      ray.far = followDistance + wallPadding;
+      hits.length = 0;
+      ray.intersectObjects(cameraMeshes, false, hits);
+      clearance = hits.length ? clamp(hits[0].distance - wallPadding, .22, followDistance) : followDistance;
+      previousFocus.copy(focus);
+      previousYaw = yaw;
+      previousPitch = pitch;
+    }
     if (clearance < followDistance && clearance <= distance) {
       distance = clearance;
       recoveryRemaining = recoveryPause;

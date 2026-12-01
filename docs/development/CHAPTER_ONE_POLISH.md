@@ -72,6 +72,8 @@ Use amber light on exposed sandstone, cooler lavender-blue shade, soft dusty dis
 
 ### Phase 8 · Technical quality
 
+**Implemented.** A fixed lookout view reused its camera clearance across 209 integrated-GPU frames and 216 discrete-GPU frames. Direct camera tests verify fresh queries after position, yaw or pitch changes, smooth recovery between queries, and immediate response to moving obstacles. Paired route samples held native resolution with similar frame rates. [Measurements](../quality/PERFORMANCE_TESTING.md)
+
 - **Objective and changes.** Compare the same route scenes under production builds. Fix measured hot paths or resource inconsistencies and keep the static runtime dependency footprint.
 - **Files and systems.** `src/main.js`, relevant hot-path modules, `tools/profile-game.js` and the performance evidence.
 - **Exit check.** Compare frame times, startup, resolution and renderer resources against the v0.5.0 measurements. Investigate regressions and recheck startup retry and teardown.

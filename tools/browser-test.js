@@ -673,6 +673,42 @@ async function liveMission(browser) {
             obstacle.material.dispose();
             return { blocked, briefGap, reopenedGap, recovering, recovered, retracted };
           };
+          window.sampleStaticCameraClearance = () => {
+            const camera = new THREE.PerspectiveCamera();
+            const player = new THREE.Group();
+            const focus = new THREE.Vector3(0, 1.42, 0);
+            const obstacle = new THREE.Mesh(new THREE.BoxGeometry(2, 4, 1), new THREE.MeshBasicMaterial());
+            obstacle.position.set(0, 1.42, 2.4);
+            obstacle.updateMatrixWorld(true);
+            let queries = 0;
+            obstacle.raycast = (...args) => {
+              queries++;
+              THREE.Mesh.prototype.raycast.call(obstacle, ...args);
+            };
+            const controller = createController(camera, {
+              player, animations: [new THREE.AnimationClip('Idle', 1, [])],
+              obstacles: [], cameraMeshes: [obstacle], staticCameraMeshes: true
+            }, controlDefaults);
+            controller.positionCamera(.016);
+            const blocked = camera.position.distanceTo(focus);
+            controller.positionCamera(.016);
+            const idleQueries = queries;
+            controller.look(700, 0);
+            controller.positionCamera(.18);
+            const recovering = camera.position.distanceTo(focus);
+            controller.positionCamera(2);
+            const recovered = camera.position.distanceTo(focus);
+            const turnedQueries = queries;
+            player.position.x = 1;
+            controller.positionCamera(.016);
+            const movedQueries = queries;
+            controller.look(0, 25);
+            controller.positionCamera(.016);
+            const pitchedQueries = queries;
+            obstacle.geometry.dispose();
+            obstacle.material.dispose();
+            return { blocked, recovering, recovered, idleQueries, turnedQueries, movedQueries, pitchedQueries };
+          };
         `;
       }
     }]
@@ -717,6 +753,14 @@ async function liveMission(browser) {
     assert.ok(Math.abs(cameraRecovery.recovered - 4.8) < .001, 'the camera returns to its usual distance');
     assert.ok(cameraRecovery.retracted < cameraRecovery.blocked - .5, 'a closer obstacle retracts the camera immediately');
     console.log('Camera recovery ignores brief gaps, eases back, and retracts immediately for a closer obstacle.');
+    const staticClearance = await page.evaluate(() => window.sampleStaticCameraClearance());
+    assert.equal(staticClearance.idleQueries, 1);
+    assert.equal(staticClearance.turnedQueries, 2);
+    assert.equal(staticClearance.movedQueries, 3);
+    assert.equal(staticClearance.pitchedQueries, 4);
+    assert.ok(staticClearance.blocked < 3 && staticClearance.recovering > staticClearance.blocked);
+    assert.ok(Math.abs(staticClearance.recovered - 4.8) < .001);
+    console.log('Stationary camera rays are reused, and movement, yaw and pitch refresh clearance.');
 
     const progressIs = async count => {
       const progress = (await page.locator('#progress').textContent()).replace(/[\u2066\u2069]/g, '');

@@ -43,6 +43,17 @@ The v0.5.0 measurements used Windows kernel build 10.0.26300, Edge 158.0.4370.45
 
 The initial concurrent workload triggered adaptive resolution on both adapters. These measurements describe a single laptop with two GPU profiles. A broader minimum configuration still needs a separate device test.
 
+## Chapter One polish measurements
+
+The v0.6.0 comparison used the same laptop, Edge version, viewport sizes and scene samples. Both adapters kept their full drawing-buffer resolutions. The test included a fixed 1.5-second view at the lookout after camera placement.
+
+- Intel UHD at 1366×768 reached 124.2–134.2 average FPS and 70.5–71.1 slowest 1% FPS after the camera change. Before it, the equivalent route samples measured 126.4–133.8 average FPS and 70.7–71.3 slowest 1% FPS. First play took 1.15 seconds after the change.
+- RTX 4050 Laptop at 1920×1080 measured 144.0 average FPS, 140.4–140.6 slowest 1% FPS and 1.15 seconds to first play after the change. The same scenes previously measured 144.0 FPS and 139.9–140.6 slowest 1% FPS.
+- Before the change, the fixed view issued 208 camera ray queries on Intel UHD and 216 on the RTX 4050, taking about 689 ms and 536 ms of CPU time respectively. At the same settled pose the controller now issues zero queries. Movement or a change of view recomputes the clearance, and recovery continues on the cached value while standing still.
+- During a three-minute RTX 4050 lookout session, the renderer held 98 geometries and 4 textures, including after reload. Post-collection JavaScript heap ranged from 6.69 to 6.90 MB and returned to 6.38 MB after reload. The reloaded game had one canvas.
+
+These are local production-mode samples on one Windows laptop. Frame-rate differences between the paired route runs are small enough that the measurements establish saved collision work while idle without establishing a higher route frame rate.
+
 ## Results template
 | Date/build | Device | Resolution | Avg FPS | 1% low | Load time | Notes |
 |---|---|---|---:|---:|---:|---|

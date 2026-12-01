@@ -8,6 +8,8 @@ A failed attempt releases its rendering resources and keeps Play available. A re
 ## Player and camera
 Movement must respect world bounds, terrain and obstacle collision. Camera behavior must avoid clipping through nearby geometry and remain usable at the lookout and in narrow passages.
 
+The camera collision set contains stationary terrain and props. The controller reuses its last clearance when the player position and camera angles match exactly, while camera recovery continues stepping. Moving geometry requires a fresh query each frame.
+
 ## Mission
 Mission progression is data-driven where possible. The current chapter documents three ordered landmark discoveries and a final lookout objective. Validate objective ordering and prevent early visits from incorrectly advancing the mission.
 

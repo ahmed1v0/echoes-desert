@@ -15,9 +15,25 @@ await build({
   logLevel: 'warn',
   build: { outDir: join(output, 'dist'), emptyOutDir: true },
   plugins: [{
-    name: 'game-profile-positions',
+    name: 'game-profile-probes',
     transform(source, id) {
-      if (!id.replaceAll('\\', '/').endsWith('/src/main.js')) return;
+      const path = id.replaceAll('\\', '/');
+      if (path.endsWith('/src/controller.js')) {
+        const query = 'ray.intersectObjects(cameraMeshes, false, hits);';
+        assert.ok(source.includes(query), 'Camera ray query missing from the profiling build');
+        return source.replace(query, `
+          const sample = window.cameraQuerySample;
+          if (sample) {
+            const start = performance.now();
+            ${query}
+            sample.elapsed += performance.now() - start;
+            sample.count++;
+          } else {
+            ${query}
+          }
+        `);
+      }
+      if (!path.endsWith('/src/main.js')) return;
       return source + `
         window.setProfilePose = ([x, z, yaw]) => {
           const { player, controller, camera } = engine;
@@ -102,6 +118,22 @@ try {
       lowestOnePercentFps: +(slowFrames.length * 1000 / slowFrames.reduce((sum, time) => sum + time, 0)).toFixed(1),
       longestFrameMs: ordered.at(-1) }));
   }
+
+  const idleQuery = await page.evaluate(async pose => {
+    window.setProfilePose(pose);
+    const sample = { count: 0, elapsed: 0 };
+    const first = await new Promise(resolve => requestAnimationFrame(resolve));
+    window.cameraQuerySample = sample;
+    let frames = 0;
+    let current = first;
+    while (current - first < 1500) {
+      current = await new Promise(resolve => requestAnimationFrame(resolve));
+      frames++;
+    }
+    delete window.cameraQuerySample;
+    return { frames, queries: sample.count, queryMs: +sample.elapsed.toFixed(2) };
+  }, scenes.at(-1)[1]);
+  console.log(JSON.stringify({ name: 'Idle lookout camera', ...idleQuery }));
 
   if (retentionMinutes > 0) {
     const cdp = await page.context().newCDPSession(page);
