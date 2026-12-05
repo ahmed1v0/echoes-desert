@@ -46,13 +46,13 @@ async function setup() {
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.04;
     const lighting = makeLighting(scene);
-    addSky(scene);
+    const sky = addSky(scene);
     materials = await loadSurfaceMaterials(renderer);
     const landscape = await loadWorld(scene, materials);
     scatterScrub(scene, landscape.obstacles);
     scatterScree(scene, world.landmarks, landscape.obstacles);
     const controller = createController(camera, landscape, controlPreferences);
-    engine = { scene, camera, renderer, controller, lighting, ...landscape };
+    engine = { scene, camera, renderer, controller, lighting, sky, ...landscape };
     $('viewport').append(renderer.domElement);
     resize();
     renderOpening();
@@ -71,6 +71,7 @@ function renderOpening() {
   camera.position.set(-5, 13, 39);
   camera.lookAt(8, 8, -39);
   lighting.follow(new THREE.Vector3(0, 0, 5));
+  sky.update(lighting.update());
   renderer.render(scene, camera);
 }
 
@@ -240,10 +241,11 @@ function frame(time) {
   const dt = Math.min(elapsed, .05);
   lastFrame = time;
   if (dt <= 0) return;
-  const { controller, guide, renderer, scene, camera, lighting, player } = engine;
+  const { controller, guide, renderer, scene, camera, lighting, sky, player } = engine;
   const speed = panel ? 0 : controller.step(dt);
   guide.update(dt);
   lighting.follow(player.position);
+  sky.update(lighting.update());
   audio?.update(dt, speed, player.position, camera);
   const prompt = !panel && distanceTo(world.guide.position) < 3.6 ?
     (matchMedia('(pointer: coarse)').matches ? 'اضغط «تحدّث» للتحدّث إلى الدليل' : 'اضغط E للتحدّث إلى الدليل') : '';

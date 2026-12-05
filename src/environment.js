@@ -2,11 +2,15 @@ import * as THREE from 'three';
 import { DDSLoader } from 'three/addons/loaders/DDSLoader.js';
 import { asset, groundHeight } from './world.js';
 
-const sunDirection = new THREE.Vector3(-.36, .63, .69).normalize();
+const sunDirection = new THREE.Vector3();
+const DAY_LENGTH_SECONDS = 10 * 60;
+const DAY_START_PHASE = 0.68;
 
 export function makeLighting(scene) {
-  scene.fog = new THREE.FogExp2('#cfada0', .0074);
-  scene.add(new THREE.HemisphereLight('#dce6fc', '#a2765e', 1.75));
+  const fogColor = new THREE.Color('#cfada0');
+  scene.fog = new THREE.FogExp2(fogColor, .0074);
+  const hemisphere = new THREE.HemisphereLight('#dce6fc', '#a2765e', 1.75);
+  scene.add(hemisphere);
   const sun = new THREE.DirectionalLight('#ffdbab', 2.6);
   sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024);
@@ -16,14 +20,56 @@ export function makeLighting(scene) {
   sun.shadow.bias = -.0002;
   scene.add(sun, sun.target);
 
-  const target = new THREE.Vector3(Infinity, Infinity, Infinity);
+  const target = new THREE.Vector3();
+  const phase = { value: DAY_START_PHASE };
+  let lastUpdate = Date.now();
+  const dayTop = new THREE.Color('#dce6fc');
+  const nightTop = new THREE.Color('#34496f');
+  const dayGround = new THREE.Color('#a2765e');
+  const nightGround = new THREE.Color('#202b43');
+  const daySun = new THREE.Color('#ffdbab');
+  const duskSun = new THREE.Color('#ff986b');
+  const nightSun = new THREE.Color('#819bd0');
+  const dayFog = new THREE.Color('#cfada0');
+  const duskFog = new THREE.Color('#805965');
+  const nightFog = new THREE.Color('#111b30');
+  const smoothstep = (a, b, value) => {
+    const t = THREE.MathUtils.clamp((value - a) / (b - a), 0, 1);
+    return t * t * (3 - 2 * t);
+  };
+
   function follow(position) {
-    if (target.distanceToSquared(position) < 36) return;
-    target.copy(position);
-    sun.target.position.copy(position);
-    sun.position.copy(position).addScaledVector(sunDirection, 64);
+    if (target.distanceToSquared(position) >= 36) target.copy(position);
+    sun.target.position.copy(target);
+    sun.position.copy(target).addScaledVector(sunDirection, 64);
   }
-  return { follow };
+
+  function update(now = Date.now()) {
+    const elapsed = Math.max(0, (now - lastUpdate) / 1000);
+    lastUpdate = now;
+    phase.value = (phase.value + elapsed / DAY_LENGTH_SECONDS) % 1;
+
+    const angle = (phase.value - .25) * Math.PI * 2;
+    const elevation = Math.sin(angle);
+    const horizontal = Math.cos(angle);
+    sunDirection.set(-.36 * horizontal, elevation, .69 * horizontal).normalize();
+
+    const daylight = smoothstep(-.12, .2, elevation);
+    const twilight = 1 - smoothstep(.015, .34, Math.abs(elevation));
+    hemisphere.color.copy(nightTop).lerp(dayTop, daylight);
+    hemisphere.groundColor.copy(nightGround).lerp(dayGround, daylight);
+    hemisphere.intensity = .38 + daylight * 1.37;
+    sun.color.copy(nightSun).lerp(daySun, daylight).lerp(duskSun, twilight * .72);
+    sun.intensity = .12 + daylight * 2.48;
+    fogColor.copy(nightFog).lerp(dayFog, daylight).lerp(duskFog, twilight * .62);
+    scene.fog.color.copy(fogColor);
+    follow(target);
+
+    return { daylight, twilight, elevation, phase: phase.value };
+  }
+
+  update();
+  return { follow, update };
 }
 
 export function addSky(scene) {
@@ -80,6 +126,19 @@ export function addSky(scene) {
     sky.updateMatrixWorld();
   };
   scene.add(sky);
+
+  const dayHorizon = new THREE.Color('#e7bd9f');
+  const nightHorizon = new THREE.Color('#111b30');
+  const duskHorizon = new THREE.Color('#d77959');
+  const dayZenith = new THREE.Color('#6d9fbc');
+  const nightZenith = new THREE.Color('#080f25');
+  const duskZenith = new THREE.Color('#49344f');
+  return {
+    update({ daylight, twilight }) {
+      material.uniforms.horizon.value.copy(nightHorizon).lerp(dayHorizon, daylight).lerp(duskHorizon, twilight * .78);
+      material.uniforms.zenith.value.copy(nightZenith).lerp(dayZenith, daylight).lerp(duskZenith, twilight * .72);
+    }
+  };
 }
 
 export async function loadSurfaceMaterials(renderer) {
