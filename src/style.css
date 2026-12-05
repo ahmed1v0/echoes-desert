@@ -181,6 +181,61 @@ kbd {
 #prompt:empty, #message:empty { display: none; }
 #look { inset-inline-end: 20px; top: 20px; padding: 8px 11px; font-size: .77rem; }
 
+#rotateDevice {
+  width: min(340px, calc(100vw - 40px));
+  padding: 24px;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  color: var(--ivory);
+  background: var(--panel);
+  text-align: center;
+}
+#rotateDevice::backdrop { background: #10191bf5; }
+#rotateDevice h2 { margin: 0 0 8px; }
+#rotateDevice p { margin: 0; line-height: 1.5; }
+
+#touchControls {
+  position: absolute;
+  inset: auto 12px 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: end;
+  direction: ltr;
+}
+.touch-pad {
+  display: grid;
+  grid-template-columns: repeat(3, 46px);
+  grid-template-areas: '. forward .' 'left back right';
+  gap: 5px;
+}
+.touch-pad [data-key="KeyW"] { grid-area: forward; }
+.touch-pad [data-key="KeyA"] { grid-area: left; }
+.touch-pad [data-key="KeyS"] { grid-area: back; }
+.touch-pad [data-key="KeyD"] { grid-area: right; }
+.touch-actions { display: flex; gap: 6px; }
+#touchControls button {
+  min-width: 46px;
+  min-height: 46px;
+  padding-inline: 8px;
+  touch-action: none;
+  user-select: none;
+  background: #1b2b30ed;
+}
+#touchControls button:active, #touchControls button[aria-pressed="true"] {
+  color: var(--coal);
+  background: var(--sand);
+}
+.touch-device #launch { grid-template-columns: 1fr; gap: 8px; padding: 18px; }
+.touch-device .launch-controls, .touch-device #controls, .touch-device kbd { display: none; }
+.touch-help { margin: 0; color: var(--sand); font-size: .85rem; }
+.touch-device #viewport canvas { touch-action: none; }
+.touch-device #hud { inset: 10px auto auto 10px; width: min(310px, 55vw); }
+.touch-device #hud button { min-height: 44px; padding: 5px 8px; }
+.touch-device .objective-card { padding: 7px 10px; }
+.touch-device #prompt { bottom: 72px; max-width: 52vw; }
+.touch-device #bearing { bottom: 122px; max-width: 52vw; }
+.touch-device .game-panel { max-height: calc(100dvh - 24px); }
+
 .game-panel {
   inset-inline-end: 20px;
   top: 50%;

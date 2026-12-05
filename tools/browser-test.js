@@ -451,6 +451,66 @@ async function verifyCampLaunch(browser, address) {
   }
 }
 
+async function verifyMobileControls(browser, address) {
+  const page = await browser.newPage({
+    viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true
+  });
+  const errors = collectErrors(page);
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type, touchPoints = []) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+  const center = async (selector, id) => {
+    const box = await page.locator(selector).boundingBox();
+    return { x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2), id };
+  };
+  const rotate = page.getByRole('dialog', { name: 'Rotate your device' });
+  const sprint = page.locator('#touchSprint');
+  try {
+    await page.goto(new URL('?lang=en', address).href);
+    await rotate.waitFor();
+    await page.keyboard.press('Escape');
+    assert.ok(await rotate.isVisible());
+    await page.setViewportSize({ width: 844, height: 390 });
+    await rotate.waitFor({ state: 'hidden' });
+    await page.getByRole('button', { name: 'Play solo' }).tap();
+    await page.locator('#touchControls').waitFor();
+    assert.ok(await page.locator('#look').isHidden());
+
+    await touch('touchStart', [await center('#touchSprint', 1)]);
+    await page.waitForFunction(() => document.querySelector('#touchSprint').getAttribute('aria-pressed') === 'true');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await rotate.waitFor();
+    assert.ok(await page.locator('#touchControls').isHidden());
+    assert.equal(await sprint.getAttribute('aria-pressed'), 'false');
+    await touch('touchCancel');
+    await page.setViewportSize({ width: 844, height: 390 });
+    await rotate.waitFor({ state: 'hidden' });
+    await page.locator('#touchControls').waitFor();
+
+    await page.locator('#bearingBtn').tap();
+    const initialBearing = await page.locator('#bearing').textContent();
+    const swipe = async (from, to) => {
+      await touch('touchStart', [{ x: from, y: 175, id: 1 }]);
+      await touch('touchMove', [{ x: to, y: 175, id: 1 }]);
+      await touch('touchEnd');
+    };
+    await swipe(400, 790);
+    await page.waitForFunction(before => document.querySelector('#bearing').textContent !== before, initialBearing);
+    await swipe(790, 400);
+    await page.waitForFunction(before => document.querySelector('#bearing').textContent === before, initialBearing);
+
+    await touch('touchStart', [await center('[data-key="KeyW"]', 2), await center('[data-key="KeyD"]', 3)]);
+    await page.getByText('Tap Interact to speak to the guide', { exact: true }).waitFor();
+    await touch('touchEnd');
+    await page.getByRole('button', { name: 'Interact', exact: true }).tap();
+    await page.getByRole('heading', { name: 'The Road to the Lookout' }).waitFor();
+    assert.ok(await page.locator('#touchControls').isHidden());
+    assert.deepEqual(errors, []);
+    console.log('Mobile rotation, multitouch movement, camera drag, sprint reset and interaction passed.');
+  } finally {
+    await page.close();
+  }
+}
+
 async function productionSmoke(browser) {
   const server = await preview({ preview: serverOptions, logLevel: 'silent' });
   try {
@@ -508,6 +568,7 @@ async function productionSmoke(browser) {
     await verifyEchoAudio(browser, url(server.httpServer));
     await verifyMiniGames(browser, url(server.httpServer));
     await verifyCampLaunch(browser, url(server.httpServer));
+    if (browser.browserType().name() === 'chromium') await verifyMobileControls(browser, url(server.httpServer));
     await verifyAssetRetry(browser, url(server.httpServer));
   } finally {
     await server.close();

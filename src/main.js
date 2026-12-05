@@ -34,6 +34,15 @@ const panels = {
 };
 const volumeChannels = ['master', 'music', 'effects'];
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const touchDevice = matchMedia('(pointer: coarse)');
+const portrait = matchMedia('(orientation: portrait)');
+const rotateDevice = $('rotateDevice');
+const touchControls = $('touchControls');
+const touchButtons = touchControls.querySelectorAll('[data-key]');
+const touchSprint = $('touchSprint');
+const viewport = $('viewport');
+const touchPresses = new Map();
+let cameraTouch;
 class GraphicsStartupError extends Error {}
 
 let controlPreferences = loadControlPreferences();
@@ -165,7 +174,8 @@ function showLoadStatus(status) {
 }
 
 function lockMouse() {
-  if (!active || panel || document.pointerLockElement === engine.renderer.domElement) return;
+  if (!active || panel || touchDevice.matches || rotateDevice.open ||
+      document.pointerLockElement === engine.renderer.domElement) return;
   try {
     engine.renderer.domElement.requestPointerLock?.()?.catch(() => {});
   } catch {
@@ -174,7 +184,49 @@ function lockMouse() {
 }
 
 function updateMouseLookButton() {
-  $('look').hidden = !active || Boolean(panel) || document.pointerLockElement === engine.renderer.domElement;
+  $('look').hidden = !active || Boolean(panel) || touchDevice.matches ||
+    document.pointerLockElement === engine.renderer.domElement;
+}
+
+function clearTouchInput() {
+  for (const [pointerId, button] of touchPresses) {
+    if (button.hasPointerCapture(pointerId)) button.releasePointerCapture(pointerId);
+  }
+  touchPresses.clear();
+  if (cameraTouch && viewport.hasPointerCapture(cameraTouch.id)) {
+    viewport.releasePointerCapture(cameraTouch.id);
+  }
+  cameraTouch = undefined;
+  touchSprint.setAttribute('aria-pressed', 'false');
+}
+
+function stopInput() {
+  engine?.controller.stop();
+  clearTouchInput();
+}
+
+function updateTouchControls() {
+  touchControls.hidden = !active || !touchDevice.matches || Boolean(panel) || rotateDevice.open;
+}
+
+function syncOrientation() {
+  const blocked = touchDevice.matches && portrait.matches;
+  document.body.classList.toggle('touch-device', touchDevice.matches);
+  document.querySelector('.touch-help').hidden = !touchDevice.matches;
+  if (blocked !== rotateDevice.open) {
+    lastFrame = undefined;
+    if (blocked) {
+      stopInput();
+      releaseMouseForPanel();
+      stopEchoPlayback();
+      rotateDevice.showModal();
+    } else {
+      rotateDevice.close();
+    }
+  }
+  updateTouchControls();
+  updateMouseLookButton();
+  syncAudioPause();
 }
 
 function releaseMouseForPanel() {
@@ -262,9 +314,10 @@ function setPanel(next, focusId = panels[next]?.focus) {
   $('hud').inert = Boolean(panel);
   $('launch').inert = Boolean(panel);
   updateMouseLookButton();
+  updateTouchControls();
   lastFrame = undefined;
   if (panel) {
-    engine?.controller.stop();
+    stopInput();
     releaseMouseForPanel();
     $('prompt').textContent = '';
     bearingUntil = 0;
@@ -438,6 +491,7 @@ function renderSpeedHint(mounted) {
   const toggle = controlPreferences.sprintMode === 'toggle';
   $('sprintHint').textContent = mounted ? (toggle ? copy.toggleGallop : copy.holdGallop) :
     (toggle ? copy.toggleSprint : copy.holdSprint);
+  touchSprint.textContent = mounted ? copy.gallop : copy.run;
 }
 
 function applyControlPreferences(next) {
@@ -466,6 +520,9 @@ function renderLanguage() {
   $('alternateTitle').lang = profile.locale === 'ar' ? 'en' : 'ar';
   $('alternateTitle').dir = direction === 'rtl' ? 'ltr' : 'rtl';
   for (const element of document.querySelectorAll('[data-copy]')) element.textContent = copy[element.dataset.copy];
+  for (const element of document.querySelectorAll('[data-copy-label]')) {
+    element.setAttribute('aria-label', copy[element.dataset.copyLabel]);
+  }
   $('playCamp').textContent = copy.camp.play;
   $('campBtnLabel').textContent = copy.camp.log;
   $('returnToTitle').textContent = copy.camp.title;
@@ -734,7 +791,7 @@ function updateResolution(renderer, elapsed) {
 }
 
 function frame(time) {
-  if (panel) return;
+  if (panel || rotateDevice.open) return;
   const elapsed = lastFrame === undefined ? 1 / 60 : (time - lastFrame) / 1000;
   const dt = Math.min(elapsed, .05);
   lastFrame = time;
@@ -748,8 +805,14 @@ function frame(time) {
   if (camp && campWorld.update(camp, player.position, dt, !reducedMotion.matches)) interactWithCamp('arrive');
   lighting.follow(player.position);
   audio?.update(dt, speed, player.position, camera, mounted);
-  const prompt = mounted ? '' : interactionPrompt(player, language.copy);
+  const { copy } = language;
+  const prompt = mounted ? '' : interactionPrompt(player, copy)
+    .replace('{input}', touchDevice.matches ? copy.touchInteract : copy.keyboardInteract);
   if ($('prompt').textContent !== prompt) $('prompt').textContent = prompt;
+  if (!touchControls.hidden) {
+    const sprinting = String(controller.isSprinting());
+    if (touchSprint.getAttribute('aria-pressed') !== sprinting) touchSprint.setAttribute('aria-pressed', sprinting);
+  }
   if (noticeUntil && time > noticeUntil) {
     $('message').textContent = '';
     noticeText = undefined;
@@ -766,7 +829,7 @@ function frame(time) {
 
 async function start(campMode) {
   const play = $('play');
-  if (play.disabled) return;
+  if (play.disabled || rotateDevice.open) return;
   play.disabled = true;
   $('playCamp').disabled = true;
   $('launchSettings').disabled = true;
@@ -791,7 +854,9 @@ async function start(campMode) {
     active = true;
     $('launch').hidden = true;
     $('game').hidden = false;
-    $('look').hidden = false;
+    updateMouseLookButton();
+    updateTouchControls();
+    syncAudioPause();
     if (navigator.userActivation?.isActive) lockMouse();
   } catch (error) {
     disposeAudio();
@@ -805,20 +870,64 @@ async function start(campMode) {
 }
 
 function suspend() {
-  if (active) engine.controller.stop();
+  if (active) stopInput();
   stopEchoPlayback();
   audio?.setSuspended(true);
 }
 
 function syncAudioPause() {
-  audio?.setPaused(Boolean(panel));
+  audio?.setPaused(Boolean(panel) || rotateDevice.open);
   audio?.setSuspended(document.hidden || !document.hasFocus());
 }
 
 $('play').addEventListener('click', () => start(false), listenerOptions);
 $('playCamp').addEventListener('click', () => start(true), listenerOptions);
 $('look').addEventListener('click', lockMouse, listenerOptions);
-$('viewport').addEventListener('click', lockMouse, listenerOptions);
+viewport.addEventListener('click', lockMouse, listenerOptions);
+rotateDevice.addEventListener('cancel', event => event.preventDefault(), listenerOptions);
+touchDevice.addEventListener('change', () => {
+  stopInput();
+  if (touchDevice.matches) releaseMouseForPanel();
+  syncOrientation();
+}, listenerOptions);
+portrait.addEventListener('change', syncOrientation, listenerOptions);
+for (const button of touchButtons) {
+  button.addEventListener('pointerdown', event => {
+    if (touchControls.hidden || [...touchPresses.values()].includes(button)) return;
+    event.preventDefault();
+    button.setPointerCapture(event.pointerId);
+    touchPresses.set(event.pointerId, button);
+    engine.controller.setKey(button.dataset.key, true, 'touch');
+  }, listenerOptions);
+  const release = event => {
+    if (touchPresses.get(event.pointerId) !== button) return;
+    touchPresses.delete(event.pointerId);
+    engine.controller.setKey(button.dataset.key, false, 'touch');
+  };
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+    button.addEventListener(type, release, listenerOptions);
+  }
+}
+$('touchInteract').addEventListener('click', () => {
+  if (!touchControls.hidden) interact();
+}, listenerOptions);
+viewport.addEventListener('pointerdown', event => {
+  if (touchControls.hidden || cameraTouch || event.pointerType !== 'touch' ||
+      event.target !== engine.renderer.domElement) return;
+  viewport.setPointerCapture(event.pointerId);
+  cameraTouch = { id: event.pointerId, x: event.clientX, y: event.clientY };
+}, listenerOptions);
+viewport.addEventListener('pointermove', event => {
+  if (touchControls.hidden || cameraTouch?.id !== event.pointerId) return;
+  engine.controller.look(event.clientX - cameraTouch.x, event.clientY - cameraTouch.y);
+  cameraTouch.x = event.clientX;
+  cameraTouch.y = event.clientY;
+}, listenerOptions);
+for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+  viewport.addEventListener(type, event => {
+    if (cameraTouch?.id === event.pointerId) cameraTouch = undefined;
+  }, listenerOptions);
+}
 $('clueBtn').addEventListener('click', openClues, listenerOptions);
 $('campBtn').addEventListener('click', openCampChecklist, listenerOptions);
 $('closeCamp').addEventListener('click', closePanel, listenerOptions);
@@ -861,6 +970,7 @@ $('sprintMode').addEventListener('change', event => {
   applyControlPreferences({ ...controlPreferences, sprintMode: event.target.value });
 }, listenerOptions);
 renderLanguage();
+syncOrientation();
 addEventListener('resize', () => {
   if (!engine) return;
   resize(engine);
@@ -887,16 +997,17 @@ document.addEventListener('pointerlockchange', () => {
   const unlockedByPanel = panelRequestedUnlock;
   panelRequestedUnlock = false;
   updateMouseLookButton();
-  if (locked && panel) releaseMouseForPanel();
+  if (locked && (panel || touchDevice.matches || rotateDevice.open)) releaseMouseForPanel();
   // The panel already stopped input. Its unlock event can arrive after play resumes.
-  if (!locked && !unlockedByPanel) engine.controller.stop();
+  if (!locked && !unlockedByPanel) stopInput();
 }, listenerOptions);
 document.addEventListener('mousemove', event => {
-  if (active && !panel && document.pointerLockElement === engine.renderer.domElement) {
+  if (active && !panel && !rotateDevice.open && document.pointerLockElement === engine.renderer.domElement) {
     engine.controller.look(event.movementX, event.movementY);
   }
 }, listenerOptions);
 document.addEventListener('keydown', event => {
+  if (rotateDevice.open) return;
   if (panel) {
     if (event.code === 'Tab') keepFocusInPanel(event);
     if (panel === 'challenge' && event.repeat && event.code === 'Enter') event.preventDefault();

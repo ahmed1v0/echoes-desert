@@ -21,6 +21,7 @@ export function createController(camera, {
   const mixer = new THREE.AnimationMixer(player);
   const actions = new Map(animations.map(clip => [clip.name, mixer.clipAction(clip)]));
   const keys = new Set();
+  const touchKeys = new Set();
   const velocity = new THREE.Vector2();
   const direction = new THREE.Vector2();
   const focus = new THREE.Vector3();
@@ -44,8 +45,16 @@ export function createController(camera, {
   let restPose = [];
   animation.play();
 
+  function held(code) {
+    return keys.has(code) || touchKeys.has(code);
+  }
+
   function shiftHeld() {
-    return keys.has('ShiftLeft') || keys.has('ShiftRight');
+    return held('ShiftLeft') || held('ShiftRight');
+  }
+
+  function isSprinting() {
+    return preferences.sprintMode === 'toggle' ? sprintToggled : shiftHeld();
   }
 
   function positionCamera(dt) {
@@ -97,6 +106,7 @@ export function createController(camera, {
 
   function stop() {
     keys.clear();
+    touchKeys.clear();
     velocity.set(0, 0);
     sprintToggled = false;
   }
@@ -168,12 +178,12 @@ export function createController(camera, {
   function step(dt) {
     yaw += (Number(keys.has('ArrowLeft')) - Number(keys.has('ArrowRight'))) * dt * 1.6;
     pitch = clamp(pitch + (Number(keys.has('ArrowUp')) - Number(keys.has('ArrowDown'))) * dt, .03, .85);
-    const forward = Number(keys.has('KeyW')) - Number(keys.has('KeyS'));
-    const right = Number(keys.has('KeyD')) - Number(keys.has('KeyA'));
+    const forward = Number(held('KeyW')) - Number(held('KeyS'));
+    const right = Number(held('KeyD')) - Number(held('KeyA'));
     direction.set(right * Math.cos(yaw) - forward * Math.sin(yaw),
       -forward * Math.cos(yaw) - right * Math.sin(yaw));
     direction.normalize();
-    const sprint = preferences.sprintMode === 'toggle' ? sprintToggled : shiftHeld();
+    const sprint = isSprinting();
     const targetSpeed = horse ? (sprint ? 11.2 : 7.2) : (sprint ? 6.3 : 3.8);
     const response = forward || right ? (velocity.dot(direction) < 0 ? 17 : 11) : 17;
     velocity.x = damp(velocity.x, direction.x * targetSpeed, response, dt);
@@ -224,16 +234,18 @@ export function createController(camera, {
     mount,
     dismount,
     isMounted() { return horse !== undefined; },
+    isSprinting,
     viewYaw() { return yaw; },
-    setKey(code, down) {
+    setKey(code, down, source = 'keyboard') {
       if (!moveKeys.includes(code)) return false;
+      const pressed = source === 'touch' ? touchKeys : keys;
       if (down) {
         if (preferences.sprintMode === 'toggle' && (code === 'ShiftLeft' || code === 'ShiftRight') && !shiftHeld()) {
           sprintToggled = !sprintToggled;
         }
-        keys.add(code);
+        pressed.add(code);
       } else {
-        keys.delete(code);
+        pressed.delete(code);
       }
       return true;
     },
