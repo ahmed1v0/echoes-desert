@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <link rel="icon" href="data:,">
   <title>أصداء الصحراء</title>
-  <script type="module" crossorigin src="./assets/index-BHKgA9Qs.js"></script>
+  <script type="module" crossorigin src="./assets/index-D8G3daJc.js"></script>
   <link rel="modulepreload" crossorigin href="./assets/three-C0XSv5Ez.js">
-  <link rel="stylesheet" crossorigin href="./assets/index-DWvIB902.css">
+  <link rel="stylesheet" crossorigin href="./assets/index-KiqcqsGC.css">
 </head>
 <body>
   <div id="viewport" aria-hidden="true"></div>
@@ -35,6 +35,7 @@
         <div><dt data-copy="journal">سجلّ الأصداء</dt><dd><kbd>J</kbd></dd></div>
       </dl>
     </aside>
+    <p class="touch-help" data-copy="touchHelp" hidden>استخدم الأسهم للحركة واسحب على المشهد للنظر.</p>
   </main>
   <div id="game" hidden>
     <aside id="hud">
@@ -69,6 +70,18 @@
       <span id="sprintHint"></span> <kbd>Shift</kbd> <span>·</span>
       <span id="interactionHint">التفاعل</span> <kbd>E</kbd> <span>·</span>
       <span id="controlsNotes">الوصف</span> <kbd>Q</kbd>
+    </div>
+    <div id="touchControls" hidden>
+      <div class="touch-pad" dir="ltr" role="group" data-copy-label="move" aria-label="الحركة">
+        <button type="button" data-key="KeyW" data-copy-label="moveForward" aria-label="تقدّم">▲</button>
+        <button type="button" data-key="KeyA" data-copy-label="moveLeft" aria-label="تحرّك يسارًا">◀</button>
+        <button type="button" data-key="KeyS" data-copy-label="moveBack" aria-label="تراجع">▼</button>
+        <button type="button" data-key="KeyD" data-copy-label="moveRight" aria-label="تحرّك يمينًا">▶</button>
+      </div>
+      <div class="touch-actions">
+        <button id="touchSprint" type="button" data-key="ShiftLeft" aria-pressed="false">ركض</button>
+        <button id="touchInteract" type="button" data-copy="talk">التفاعل</button>
+      </div>
     </div>
     <button id="look" type="button" data-copy="mouseLook" hidden>استئناف النظر بالفأرة</button>
     <section id="dialog" class="game-panel" hidden role="dialog" aria-modal="true" aria-labelledby="missionTitle">
@@ -175,6 +188,10 @@
       <button id="resetControls" type="button" data-copy="defaults">استعادة الإعدادات الافتراضية</button>
       <button id="resetProgress" type="button" data-copy="resetProgress" hidden>إعادة بدء الفصل</button>
     </div>
-  </section>
+  </section>
+  <dialog id="rotateDevice" aria-labelledby="rotateTitle" aria-describedby="rotateHint">
+    <h2 id="rotateTitle" tabindex="-1" autofocus data-copy="rotateTitle">أدِر جهازك</h2>
+    <p id="rotateHint" data-copy="rotateHint">العب بالوضع الأفقي لاستخدام عناصر التحكّم باللمس.</p>
+  </dialog>
 </body>
 </html>
