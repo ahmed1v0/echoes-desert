@@ -151,7 +151,7 @@ async function setup() {
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     const lighting = makeLighting(scene);
-    addSky(scene);
+    const skyNight = addSky(scene);
     const sceneryStart = scene.children.length;
     materials = await loadSurfaceMaterials(renderer);
     if (lifetime.signal.aborted) return;
@@ -169,7 +169,8 @@ async function setup() {
     scene.add(mount.root);
     const valleyObjects = scene.children.slice(sceneryStart).filter(object => object !== landscape.player);
     const prepared = {
-      scene, camera, renderer, controller, lighting, materials, updateWind, valleyObjects, guideNearby: false, ...landscape
+      scene, camera, renderer, controller, lighting, materials, updateWind, skyNight, valleyObjects,
+      guideNearby: false, worldTime: 0, ...landscape
     };
     resize(prepared);
     renderOpening(prepared);
@@ -1128,8 +1129,15 @@ function frame(time) {
     if (!reducedMotion.matches) updateWind(dt);
   }
   if (camp && campWorld.update(camp, player.position, dt, !reducedMotion.matches)) interactWithCamp('arrive');
+  engine.worldTime = (engine.worldTime + dt) % 420;
+  const night = THREE.MathUtils.smoothstep(engine.worldTime, 145, 225) *
+    (1 - THREE.MathUtils.smoothstep(engine.worldTime, 330, 415));
+  if (night !== engine.skyNight.value) {
+    engine.skyNight.value = night;
+    lighting.setNight(night);
+  }
   lighting.follow(player.position);
-  audio?.update(dt, speed, player.position, camera, mounted);
+  audio?.update(dt, speed, player.position, camera, mounted, region === 'petra');
   const { copy } = language;
   const contact = region === 'petra' ? petraContact() : undefined;
   const hint = region === 'petra' ? petraCopy[profile.locale][`${contact?.type}Prompt`] ?? '' :

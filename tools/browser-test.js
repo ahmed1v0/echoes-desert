@@ -1221,6 +1221,8 @@ async function liveMission(browser, suite) {
           window.readCampGoat = () => campWorld?.goatPosition.toArray();
           window.readRaceClock = () => race?.elapsedMs;
           window.expireTimedRide = () => { race.elapsedMs = raceLimitMs - 20; };
+          window.setWorldTestTime = (seconds) => { engine.worldTime = seconds; };
+          window.readWorldTestNight = () => engine.skyNight.value;
           window.measureTravelSpeed = () => new Promise((resolve, reject) => {
             const { controller } = engine;
             const step = controller.step;
@@ -1370,6 +1372,12 @@ async function liveMission(browser, suite) {
       const { viewYaw, facing } = window.readGameTestState();
       return Math.abs(viewYaw - facing + Math.PI) < .001;
     });
+    await page.evaluate(() => window.setWorldTestTime(240));
+    await page.waitForFunction(() => window.readWorldTestNight() === 1);
+    await page.evaluate(() => window.setWorldTestTime(0));
+    await page.waitForFunction(() => window.readWorldTestNight() === 0);
+    assert.deepEqual(errors, []);
+    console.log('The active world switched between daylight and night and rendered both without shader errors.');
 
     const progressIs = async count => {
       const progress = (await page.locator('#progress').textContent()).replace(/[\u2066\u2069]/g, '');

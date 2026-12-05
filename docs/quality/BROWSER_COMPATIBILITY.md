@@ -9,6 +9,8 @@ The full browser suite passed on Windows with Microsoft Edge 158.0.4370.45, Goog
 
 The Firefox run exposed an audio-listener compatibility error. The game now uses the available AudioListener interface so a browser without the newer parameters can still play spatial audio and complete the render loop.
 
+The rotation fix passed the Edge touch suite at 390 × 844, 844 × 390, and compact Arabic and English layouts. Playwright WebKit 27.2 with its iPhone 13 profile also started the production build in portrait, preserved the pause menu through a landscape resize, and resumed with touch controls.
+
 ## Future compatibility passes
 
 Use current installed desktop browsers for each major release:

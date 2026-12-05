@@ -101,7 +101,7 @@ export function createAudio(guidePosition, preferences) {
   }).catch(() => {});
 
   return {
-    update(dt, speed, player, camera, mounted = false) {
+    update(dt, speed, player, camera, mounted, inPetra) {
       if (context.state !== 'running') return;
       const time = context.currentTime;
       camera.getWorldDirection(forward);
@@ -130,7 +130,7 @@ export function createAudio(guidePosition, preferences) {
       const spacing = mounted ? .76 + speed * .063 : .81 + .33 * pace;
       if (stride < spacing) return;
       stride %= spacing;
-      const stone = isStoneFooting(player.x, player.z);
+      const stone = inPetra ? player.z > -25 : isStoneFooting(player.x, player.z);
       const sound = mounted ? 'horse_hoof' : stone ? 'step_stone' : 'step_sand';
       play(sound, {
         rate: .92 + Math.random() * .16,

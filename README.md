@@ -1,6 +1,6 @@
 # Echoes of the Desert | أصداء الصحراء
 
-A single-player, Arabic-first 3D adventure through a fictional valley inspired by Wadi Rum, Jordan. Speak to the guide, read the terrain, and find the lookout. You can keep exploring after the mission ends.
+A single-player, Arabic-first 3D adventure through Wadi Rum and Petra. Find the valley lookout, race the camp horse, or follow the Siq to the Treasury and solve the waterkeepers’ survey.
 
 Chapter One is playable in Arabic and English. Red cloth and stone markers lead to three optional Echoes, which can be reread or heard in the journal. The camp and ridge Echoes unlock their own mini-games. The lookout ends the chapter and offers free exploration.
 
@@ -12,11 +12,11 @@ Open **Explorer profile** from the title or pause menu to see your level, XP, co
 
 Choose **Camp Life** from the title screen to play a morning at the camp. Speak to the campkeeper, find the missing waterskin and provisions chest, and walk with the loose goat to its trough. Feed the goat and return the supplies to finish the morning. Each new morning moves the supply caches. The game saves the number of mornings completed in this browser.
 
-## Play Chapter One
+## Play Echoes of the Desert
 
-The public preview serves v0.5.0 with a bilingual landing page and the gameplay trailer. [Play the public preview](https://echoes-desert-chapter-one.glazedpuppy9.chatgpt.site/)
+[Play on GitHub Pages](https://ahmed1v0.github.io/echoes-desert/). The landing page includes the original Chapter One trailer and launches the game in Arabic or English.
 
-The v0.6.0 polish build is available from this source branch. Extract its source and build ZIP, or build it from this checkout. Serve `dist/` over HTTP with Python. [Release notes](docs/release/RELEASE_NOTES.md) · [v0.5.0 prerelease](https://github.com/ahmed1v0/echoes-desert/releases/tag/v0.5.0)
+Build this checkout locally with Vite and serve `dist/` over HTTP with Python.
 
 ```sh
 python -m http.server 8080 --bind 127.0.0.1 --directory dist

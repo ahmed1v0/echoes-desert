@@ -30,7 +30,7 @@ try {
   const versionResponse = await page.request.get(new URL('version.json', root).href);
   const { version, commit } = await versionResponse.json();
   assert.match(commit, /^[0-9a-f]{40}$/);
-  await page.getByText(`Demo v${version}`, { exact: true }).waitFor();
+  await page.getByText(`v${version}`, { exact: true }).waitFor();
   await page.waitForFunction(() => {
     const trailer = document.querySelector('video');
     return trailer.readyState >= 1 && trailer.duration >= 30 && trailer.duration <= 45;
@@ -60,13 +60,13 @@ try {
   await page.setViewportSize({ width: 1366, height: 768 });
   const [terrain] = await Promise.all([
     page.waitForResponse(response => /\/terrain-[^/]+\.glb$/.test(response.url())),
-    page.getByRole('link', { name: 'Play Chapter One', exact: true }).first().click()
+    page.getByRole('link', { name: 'Play now', exact: true }).first().click()
   ]);
   assert.ok(terrain.ok());
   assert.match(terrain.headers()['content-type'], /model\/gltf-binary|application\/octet-stream|binary\/octet-stream/);
   await page.locator('#play').waitFor();
   assert.equal(await page.locator('html').getAttribute('lang'), 'en');
-  assert.equal(new URL(page.url()).pathname, '/play/');
+  assert.equal(new URL(page.url()).pathname, new URL('play/', root).pathname);
   await page.locator('#play').click();
   await page.getByText('Speak to the guide', { exact: true }).waitFor();
   await page.keyboard.down('KeyD');
