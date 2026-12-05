@@ -25,6 +25,7 @@ const lifetime = new AbortController();
 const listenerOptions = { signal: lifetime.signal };
 const panels = {
   dialog: { trigger: 'clueBtn', focus: 'close' },
+  controls: { focus: 'closeControls' },
   settings: { focus: 'mouseSensitivity' },
   pause: { trigger: 'pauseBtn', focus: 'resume' },
   ending: { focus: 'continueExploring' },
@@ -257,8 +258,6 @@ function updateHud() {
     $('nextLandmark').textContent = copy.camp.day(camp.day);
     $('progress').textContent = camp.started ? copy.camp.progress(camp.collected.size, campSupplyIds.length) : '';
     $('routeProgress').hidden = true;
-    $('controls').hidden = camp.started && !mounted;
-    $('game').classList.toggle('route-started', camp.started);
     $('clueBtn').hidden = true;
     $('bearingBtn').hidden = camp.complete;
     $('resetProgress').hidden = true;
@@ -271,8 +270,6 @@ function updateHud() {
   routeSegments.forEach((segment, index) => {
     segment.dataset.step = state.complete || index < state.index ? 'done' : index === state.index ? 'next' : 'pending';
   });
-  $('controls').hidden = state.started && !mounted;
-  $('game').classList.toggle('route-started', state.started);
   const next = state.started && mission.clues[state.index];
   $('nextLandmark').textContent = next ? copy.nextLandmark(next.landmark) : '';
   $('clueBtn').hidden = !state.started;
@@ -333,6 +330,7 @@ function setPanel(next, focusId = panels[next]?.focus) {
 }
 
 function panelTrigger(id) {
+  if (id === 'controls') return $(active ? 'pauseControls' : 'launchControls');
   const trigger = id === 'settings' ? settingsTrigger : panels[id].trigger;
   return trigger ? $(trigger) : null;
 }
@@ -344,6 +342,10 @@ function openSettings(event) {
 }
 
 function closePanel() {
+  if (panel === 'controls' && active) {
+    setPanel('pause', 'pauseControls');
+    return;
+  }
   if (panel === 'challenge') {
     const echoId = challengeEchoId;
     challengeEchoId = undefined;
@@ -833,6 +835,7 @@ async function start(campMode) {
   play.disabled = true;
   $('playCamp').disabled = true;
   $('launchSettings').disabled = true;
+  $('launchControls').disabled = true;
   showLoadStatus('loading');
   const [guideX, guideZ] = world.guide.position;
   try {
@@ -866,6 +869,7 @@ async function start(campMode) {
     play.disabled = false;
     $('playCamp').disabled = false;
     $('launchSettings').disabled = false;
+    $('launchControls').disabled = false;
   }
 }
 
@@ -940,6 +944,10 @@ $('journalBtn').addEventListener('click', () => openJournal(), listenerOptions);
 $('closeJournal').addEventListener('click', closePanel, listenerOptions);
 $('closeChallenge').addEventListener('click', closePanel, listenerOptions);
 $('pauseBtn').addEventListener('click', () => setPanel('pause'), listenerOptions);
+for (const id of ['launchControls', 'pauseControls']) {
+  $(id).addEventListener('click', () => setPanel('controls'), listenerOptions);
+}
+$('closeControls').addEventListener('click', closePanel, listenerOptions);
 $('resume').addEventListener('click', closePanel, listenerOptions);
 $('continueExploring').addEventListener('click', closePanel, listenerOptions);
 for (const id of ['launchSettings', 'settingsBtn', 'pauseSettings']) $(id).addEventListener('click', openSettings, listenerOptions);

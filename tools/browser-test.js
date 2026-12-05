@@ -471,6 +471,13 @@ async function verifyMobileControls(browser, address) {
     assert.ok(await rotate.isVisible());
     await page.setViewportSize({ width: 844, height: 390 });
     await rotate.waitFor({ state: 'hidden' });
+    const guide = page.getByRole('dialog', { name: 'Controls' });
+    assert.ok(await guide.isHidden());
+    await page.locator('#launchControls').tap();
+    await guide.getByText(/Use the arrows to move and drag the scene/).waitFor();
+    assert.ok(await guide.locator('.keyboard-help').isHidden());
+    await guide.getByRole('button', { name: 'Close' }).tap();
+    await guide.waitFor({ state: 'hidden' });
     await page.getByRole('button', { name: 'Play solo' }).tap();
     await page.locator('#touchControls').waitFor();
     assert.ok(await page.locator('#look').isHidden());
@@ -531,10 +538,24 @@ async function productionSmoke(browser) {
       }
       await page.goto(url(server.httpServer));
       await page.locator('#viewport canvas').waitFor();
-      assert.equal(await page.getByRole('button').count(), 3, 'the lookout, Camp Life and Settings are available at launch');
+      const guide = page.locator('#controls');
+      assert.ok(await guide.isHidden());
+      await page.locator('#launchControls').click();
+      await guide.locator('kbd', { hasText: 'W A S D' }).waitFor();
+      await page.keyboard.press('Escape');
+      await guide.waitFor({ state: 'hidden' });
+      assert.ok(await page.locator('#launchControls').evaluate(button => button === document.activeElement));
       await screenshot(page, `opening-${size.width}`);
       await page.locator('#play').click();
       await page.locator('#game').waitFor();
+      assert.ok(await guide.isHidden());
+      await page.keyboard.press('KeyP');
+      await page.locator('#pauseControls').click();
+      await guide.waitFor();
+      await page.locator('#closeControls').click();
+      await page.locator('#pause').waitFor();
+      assert.ok(await page.locator('#pauseControls').evaluate(button => button === document.activeElement));
+      await page.locator('#resume').click();
       await screenshot(page, `trailhead-${size.width}`);
       const compressed = await page.locator('canvas').evaluate(canvas =>
         Boolean(canvas.getContext('webgl2').getExtension('WEBGL_compressed_texture_s3tc')));

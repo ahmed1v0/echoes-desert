@@ -54,7 +54,6 @@ kbd {
 #launch {
   display: grid;
   align-content: end;
-  grid-template-columns: minmax(0, 1fr) minmax(240px, 23%);
   align-items: end;
   gap: 28px;
   padding: clamp(20px, 5vw, 76px);
@@ -90,20 +89,15 @@ kbd {
 .tagline { max-width: 43ch; font-size: 1.05rem; line-height: 1.6; }
 .launch-actions { display: flex; flex-wrap: wrap; gap: 12px; }
 .launch-actions button { padding: 12px 20px; }
-.launch-controls {
-  padding: 14px 18px;
-  border-block-start: 1px solid var(--edge);
-  background: #17262bd4;
-}
-.launch-controls dl { margin: 12px 0 0; }
-.launch-controls dl div {
+.keyboard-help { margin: 0 0 12px; }
+.keyboard-help div {
   display: flex;
   justify-content: space-between;
   gap: 12px;
   padding-block: 6px;
   border-top: 1px solid #dba98637;
 }
-.launch-controls dd { margin: 0; }
+.keyboard-help dd { margin: 0; }
 
 #play {
   min-width: 145px;
@@ -121,11 +115,11 @@ kbd {
 #game { pointer-events: none; }
 #game button, .game-panel { pointer-events: auto; }
 
-#hud, .game-panel, #controls, #prompt, #bearing, #look {
+#hud, .game-panel, #prompt, #bearing, #look {
   position: absolute;
 }
 
-.objective-card, .game-panel, #controls, #prompt, #message, #bearing, #look {
+.objective-card, .game-panel, #prompt, #message, #bearing, #look {
   border: 1px solid var(--edge);
   border-radius: 8px;
 }
@@ -155,7 +149,7 @@ kbd {
 .hud-tools button { background: #1b2b30ed; }
 .hud-tools button:hover { background: #3d4b48; }
 
-#controls, #prompt, #bearing {
+#prompt, #bearing {
   left: 50%;
   transform: translateX(-50%);
   text-align: center;
@@ -163,20 +157,9 @@ kbd {
   width: max-content;
 }
 
-#controls {
-  bottom: 15px;
-  padding: 7px 11px;
-  background: #142025cf;
-  font-size: .76rem;
-}
-
-#controls span { color: #c49c7c; padding-inline: .26ch; }
-#controls #sprintHint { color: inherit; padding: 0; }
 #prompt, #message, #bearing { padding: 9px 13px; }
-#bearing { bottom: 104px; color: var(--sand); }
-#prompt { bottom: 62px; }
-.route-started:not(.mounted) #bearing { bottom: 64px; }
-.route-started:not(.mounted) #prompt { bottom: 20px; }
+#bearing { bottom: 64px; color: var(--sand); }
+#prompt { bottom: 20px; }
 #message { width: fit-content; max-width: 100%; margin-block-start: 9px; font-size: .84rem; }
 #prompt:empty, #message:empty { display: none; }
 #look { inset-inline-end: 20px; top: 20px; padding: 8px 11px; font-size: .77rem; }
@@ -225,9 +208,9 @@ kbd {
   color: var(--coal);
   background: var(--sand);
 }
-.touch-device #launch { grid-template-columns: 1fr; gap: 8px; padding: 18px; }
-.touch-device .launch-controls, .touch-device #controls, .touch-device kbd { display: none; }
-.touch-help { margin: 0; color: var(--sand); font-size: .85rem; }
+.touch-device #launch { padding: 18px; }
+.touch-device .keyboard-help, .touch-device kbd { display: none; }
+.touch-help { margin: 0 0 12px; }
 .touch-device #viewport canvas { touch-action: none; }
 .touch-device #hud { inset: 10px auto auto 10px; width: min(310px, 55vw); }
 .touch-device #hud button { min-height: 44px; padding: 5px 8px; }
@@ -250,13 +233,13 @@ kbd {
 }
 
 body[data-panel="pause"] #viewport::after, body[data-panel="settings"] #viewport::after,
-body[data-panel="challenge"] #viewport::after {
+body[data-panel="challenge"] #viewport::after, body[data-panel="controls"] #viewport::after {
   content: "";
   position: absolute;
   inset: 0;
   background: #100e0d59;
 }
-#pause { inset-inline: 0; margin-inline: auto; }
+#pause, #controls { inset-inline: 0; margin-inline: auto; }
 #pause .settings-actions { margin-top: 18px; }
 body[data-panel="ending"] #message { visibility: hidden; }
 #dialog, #journal, #challenge, #camp { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
@@ -424,8 +407,6 @@ body[data-panel="ending"] #message { visibility: hidden; }
 }
 
 @media (max-width: 620px) {
-  #launch { grid-template-columns: 1fr; gap: 16px; }
-  .launch-controls { padding: 12px 16px; }
   .settings-fields { grid-template-columns: 1fr; }
 }
 
