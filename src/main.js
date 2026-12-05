@@ -11,6 +11,8 @@ import { addEchoMarkers, nearbyEcho } from './echoes.js';
 import { languages } from './language.js';
 import { loadProfile, profileDefaults, saveProfile } from './profile.js';
 import { relativeBearing } from './bearing.js';
+import { campSupplyIds, campTask, campTrough, doCampAction, startCampDay } from './camp.js';
+import { createHorseModel } from './horse-model.js';
 
 const $ = id => document.getElementById(id);
 const state = newMission();
@@ -26,7 +28,9 @@ const panels = {
   settings: { focus: 'mouseSensitivity' },
   pause: { trigger: 'pauseBtn', focus: 'resume' },
   ending: { focus: 'continueExploring' },
-  journal: { trigger: 'journalBtn', focus: 'closeJournal' }
+  journal: { trigger: 'journalBtn', focus: 'closeJournal' },
+  challenge: { focus: 'challengeTitle' },
+  camp: { trigger: 'campBtn', focus: 'closeCamp' }
 };
 const volumeChannels = ['master', 'music', 'effects'];
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -56,6 +60,12 @@ let loadStatus = '';
 let noticeText;
 let noticeUntil = 0;
 let bearingUntil = 0;
+let echoPlayback;
+let challengeEchoId;
+let challengeLoadingButton;
+let camp;
+let campWorld;
+let horse;
 
 function resize({ camera, renderer }) {
   camera.aspect = innerWidth / innerHeight;
@@ -75,10 +85,14 @@ function disposeEngine() {
   const previous = engine;
   engine = undefined;
   loading = undefined;
+  camp = undefined;
+  campWorld = undefined;
+  horse = undefined;
   disposeRendering(previous);
 }
 
 function disposeAudio() {
+  stopEchoPlayback();
   audio?.dispose();
   audio = undefined;
 }
@@ -98,7 +112,6 @@ async function setup() {
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.04;
     const lighting = makeLighting(scene);
     addSky(scene);
     materials = await loadSurfaceMaterials(renderer);
@@ -109,10 +122,16 @@ async function setup() {
     scatterTrailEdges(scene, world.trailEdges, landscape.obstacles);
     const updateWind = addEchoMarkers(scene, materials);
     const controller = createController(camera, landscape, controlPreferences);
+    const mount = createHorseModel();
+    const [horseX, horseZ] = world.horse.position;
+    mount.root.position.set(horseX, groundHeight(horseX, horseZ), horseZ);
+    mount.root.rotation.y = world.horse.rotation;
+    scene.add(mount.root);
     const prepared = { scene, camera, renderer, controller, lighting, materials, updateWind, guideNearby: false, ...landscape };
     resize(prepared);
     renderOpening(prepared);
     $('viewport').append(renderer.domElement);
+    horse = mount;
     engine = prepared;
   } finally {
     if (engine?.renderer !== renderer) disposeRendering({ renderer, scene, materials });
@@ -120,8 +139,8 @@ async function setup() {
 }
 
 function renderOpening({ camera, renderer, scene, lighting }) {
-  camera.position.set(-7.7, 14.1, 39.5);
-  camera.lookAt(9, 8, -37);
+  camera.position.set(-12.4, 11.3, 39.4);
+  camera.lookAt(6, 11.8, -23);
   lighting.follow(new THREE.Vector3(0, 0, 5));
   renderer.render(scene, camera);
 }
@@ -172,6 +191,27 @@ function notify(text, duration = 3300) {
 
 function updateHud() {
   const { copy, mission } = language;
+  const mounted = engine?.controller.isMounted() ?? false;
+  $('game').classList.toggle('mounted', mounted);
+  $('dismount').hidden = !mounted;
+  $('interactionHint').textContent = mounted ? copy.dismount : copy.talk;
+  renderSpeedHint(mounted);
+  $('campBtn').hidden = !camp;
+  $('returnToTitle').hidden = !camp;
+  $('controlsNotes').textContent = camp ? copy.camp.log : copy.clues;
+  $('progress').setAttribute('aria-label', camp ? copy.camp.inventory : copy.progressLabel);
+  if (camp) {
+    $('objective').textContent = copy.camp.task[campTask(camp)];
+    $('nextLandmark').textContent = copy.camp.day(camp.day);
+    $('progress').textContent = camp.started ? copy.camp.progress(camp.collected.size, campSupplyIds.length) : '';
+    $('routeProgress').hidden = true;
+    $('controls').hidden = camp.started && !mounted;
+    $('game').classList.toggle('route-started', camp.started);
+    $('clueBtn').hidden = true;
+    $('bearingBtn').hidden = camp.complete;
+    $('resetProgress').hidden = true;
+    return;
+  }
   $('objective').textContent = state.complete ? copy.freeObjective :
     !state.started ? copy.guideObjective : state.index === clueOrder.length ? copy.lookoutObjective : copy.orderedObjective;
   $('progress').textContent = state.started ? copy.progress(state.index, clueOrder.length) : '';
@@ -179,7 +219,7 @@ function updateHud() {
   routeSegments.forEach((segment, index) => {
     segment.dataset.step = state.complete || index < state.index ? 'done' : index === state.index ? 'next' : 'pending';
   });
-  $('controls').hidden = state.started;
+  $('controls').hidden = state.started && !mounted;
   $('game').classList.toggle('route-started', state.started);
   const next = state.started && mission.clues[state.index];
   $('nextLandmark').textContent = next ? copy.nextLandmark(next.landmark) : '';
@@ -206,11 +246,15 @@ function renderClues() {
   }));
 }
 
-function setPanel(next) {
+function setPanel(next, focusId = panels[next]?.focus) {
   if (next === panel) return;
   const previous = panel;
   panel = next;
   document.body.dataset.panel = panel ?? '';
+  if (previous === 'journal') {
+    stopEchoPlayback();
+    challengeLoadingButton = undefined;
+  }
   if (previous) {
     $(previous).hidden = true;
     panelTrigger(previous)?.setAttribute('aria-expanded', 'false');
@@ -227,7 +271,7 @@ function setPanel(next) {
     $('bearing').hidden = true;
     $(panel).hidden = false;
     panelTrigger(panel)?.setAttribute('aria-expanded', 'true');
-    $(panels[panel].focus).focus();
+    $(focusId).focus();
     if (panel === 'pause' || panel === 'settings') audio?.panel();
   } else {
     (panelTrigger(previous) ?? $('pauseBtn')).focus();
@@ -247,6 +291,12 @@ function openSettings(event) {
 }
 
 function closePanel() {
+  if (panel === 'challenge') {
+    const echoId = challengeEchoId;
+    challengeEchoId = undefined;
+    openJournal(echoId, 'challenge');
+    return;
+  }
   setPanel(panel === 'settings' && settingsTrigger === 'pauseSettings' ? 'pause' : null);
 }
 
@@ -267,17 +317,100 @@ function renderJournal() {
     const entry = document.createElement('article');
     const title = document.createElement('h3');
     const fragment = document.createElement('p');
+    const actions = document.createElement('div');
+    const button = document.createElement('button');
     entry.className = 'echo-entry';
+    title.id = `echo-title-${site.id}`;
     title.textContent = text.title;
     fragment.textContent = text.fragment;
-    entry.append(title, fragment);
+    button.type = 'button';
+    button.id = `echo-audio-${site.id}`;
+    button.setAttribute('aria-labelledby', `${button.id} ${title.id}`);
+    button.textContent = copy.playEchoAudio;
+    button.addEventListener('click', () => toggleEchoPlayback(site.audio, button));
+    actions.className = 'echo-actions';
+    actions.append(button);
+    if (site.challenge) {
+      const play = document.createElement('button');
+      const challengeTitle = copy.challengeTitles[site.challenge];
+      play.type = 'button';
+      play.id = `echo-challenge-${site.id}`;
+      play.setAttribute('aria-haspopup', 'dialog');
+      play.setAttribute('aria-controls', 'challenge');
+      play.textContent = profile.completedChallenges.includes(site.id) ?
+        copy.challengeReplay(challengeTitle) : copy.challengePlay(challengeTitle);
+      play.addEventListener('click', () => openChallenge(site));
+      actions.append(play);
+    }
+    entry.append(title, fragment, actions);
     return entry;
   }));
 }
 
-function openJournal() {
+function openJournal(echoId, focus = 'audio') {
   renderJournal();
-  setPanel('journal');
+  $('journalStatus').textContent = '';
+  const button = echoId ? $(`echo-${focus}-${echoId}`) : null;
+  setPanel('journal', button?.id);
+  if (button) button.closest('article').scrollIntoView({ block: 'nearest' });
+  else $('journalContent').scrollTop = 0;
+}
+
+async function openChallenge(site) {
+  const button = $(`echo-challenge-${site.id}`);
+  if (challengeLoadingButton === button) return;
+  challengeLoadingButton = button;
+  button.setAttribute('aria-busy', 'true');
+  $('journalStatus').textContent = '';
+  try {
+    const { prepareChallenge } = await import('./challenge-panel.js');
+    if (challengeLoadingButton !== button || lifetime.signal.aborted) return;
+    challengeEchoId = site.id;
+    prepareChallenge($('challenge'), site.challenge, language.copy, () => {
+      audio?.echo();
+      if (profile.completedChallenges.includes(site.id)) return saveProfile(profile);
+      return applyProfile({ completedChallenges: [...profile.completedChallenges, site.id] });
+    });
+    setPanel('challenge');
+    $('challenge').querySelector('.challenge-content').scrollTop = 0;
+  } catch {
+    if (challengeLoadingButton === button) $('journalStatus').textContent = language.copy.challengeUnavailable;
+  } finally {
+    button.removeAttribute('aria-busy');
+    if (challengeLoadingButton === button) challengeLoadingButton = undefined;
+  }
+}
+
+function setEchoPlaybackButton(button, playing) {
+  button.textContent = playing ? language.copy.stopEchoAudio : language.copy.playEchoAudio;
+  button.toggleAttribute('data-playing', playing);
+}
+
+function stopEchoPlayback() {
+  if (!echoPlayback) return;
+  const { button, controller } = echoPlayback;
+  echoPlayback = undefined;
+  controller.abort();
+  setEchoPlaybackButton(button, false);
+}
+
+async function toggleEchoPlayback(name, button) {
+  const wasPlaying = echoPlayback?.button === button;
+  stopEchoPlayback();
+  const status = $('journalStatus');
+  status.textContent = '';
+  if (wasPlaying) return;
+
+  const playback = { button, controller: new AbortController() };
+  echoPlayback = playback;
+  setEchoPlaybackButton(button, true);
+  const started = await audio?.playEchoAudio(name, playback.controller.signal, () => {
+    if (echoPlayback === playback) stopEchoPlayback();
+  });
+  if (!started && echoPlayback === playback) {
+    stopEchoPlayback();
+    status.textContent = language.copy.echoAudioUnavailable;
+  }
 }
 
 function keepFocusInPanel(event) {
@@ -297,7 +430,14 @@ function renderControlPreferences() {
   $('mouseSensitivity').setAttribute('aria-valuetext', label);
   $('sensitivityValue').value = label;
   $('sprintMode').value = sprintMode;
-  $('sprintHint').textContent = sprintMode === 'toggle' ? language.copy.toggleSprint : language.copy.holdSprint;
+  renderSpeedHint(engine?.controller.isMounted() ?? false);
+}
+
+function renderSpeedHint(mounted) {
+  const { copy } = language;
+  const toggle = controlPreferences.sprintMode === 'toggle';
+  $('sprintHint').textContent = mounted ? (toggle ? copy.toggleGallop : copy.holdGallop) :
+    (toggle ? copy.toggleSprint : copy.holdSprint);
 }
 
 function applyControlPreferences(next) {
@@ -326,7 +466,10 @@ function renderLanguage() {
   $('alternateTitle').lang = profile.locale === 'ar' ? 'en' : 'ar';
   $('alternateTitle').dir = direction === 'rtl' ? 'ltr' : 'rtl';
   for (const element of document.querySelectorAll('[data-copy]')) element.textContent = copy[element.dataset.copy];
-  $('progress').setAttribute('aria-label', copy.progressLabel);
+  $('playCamp').textContent = copy.camp.play;
+  $('campBtnLabel').textContent = copy.camp.log;
+  $('returnToTitle').textContent = copy.camp.title;
+  $('nextCampMorning').textContent = copy.camp.next;
   showLoadStatus(loadStatus);
   updateHud();
   renderClues();
@@ -353,7 +496,7 @@ function applyProfile(changes) {
 
 function restartChapter() {
   if (!confirm(language.copy.confirmReset)) return;
-  if (applyProfile({ complete: false, echoes: [] })) {
+  if (applyProfile({ complete: false, echoes: [], completedChallenges: [] })) {
     location.reload();
     return;
   }
@@ -368,8 +511,103 @@ function distanceTo([x, z]) {
   return Math.hypot(engine.player.position.x - x, engine.player.position.z - z);
 }
 
+function horseIsNearby() {
+  const { x, z } = horse.root.position;
+  return Math.hypot(engine.player.position.x - x, engine.player.position.z - z) < 1.9;
+}
+
+function dismountHorse() {
+  if (!active || panel || !engine.controller.isMounted()) return;
+  if (engine.controller.dismount()) updateHud();
+  else notify(({ copy }) => copy.dismountBlocked);
+}
+
+function nearbyCampAction() {
+  if (camp.started && !camp.complete) {
+    if (camp.goat === 'home' && distanceTo(campTrough) < 2) return 'feed';
+    for (const id of campSupplyIds) {
+      if (!camp.collected.has(id) && distanceTo(camp.supplies[id]) < 1.8) return id;
+    }
+    const { x, z } = campWorld.goatPosition;
+    if (Math.hypot(engine.player.position.x - x, engine.player.position.z - z) < 2.5) {
+      if (camp.goat === 'loose') return 'goat';
+      if (camp.goat === 'following') return 'following';
+    }
+  }
+  if (distanceTo(world.guide.position) < 3.6) return 'guide';
+}
+
+function openCampChecklist() {
+  if (!camp) return;
+  const { copy } = language;
+  const text = copy.camp;
+  $('campTitle').textContent = text.day(camp.day);
+  $('campSummary').textContent = camp.complete ? text.summary : text.intro;
+  $('campSaveStatus').textContent = camp.saveFailed ? copy.saveFailed : '';
+  const chores = campSupplyIds.map(id => [text[id], camp.collected.has(id), camp.collected.has(id) ? text.found : text.pending]);
+  chores.push([text.goatName, camp.goat === 'fed', camp.goat === 'fed' ? text.fed : text.task[
+    { loose: 'goat', following: 'lead', home: 'feed' }[camp.goat]]]);
+  $('campChecklist').replaceChildren(...chores.map(([label, done, status]) => {
+    const item = document.createElement('li');
+    item.classList.toggle('done', done);
+    item.textContent = `${label} · ${status}`;
+    return item;
+  }));
+  $('nextCampMorning').hidden = !camp.complete;
+  setPanel('camp');
+  $('camp').querySelector('.camp-content').scrollTop = 0;
+}
+
+function nextCampDay() {
+  if (!camp?.complete) return;
+  camp = startCampDay(Math.min(profile.campMornings + 1, Number.MAX_SAFE_INTEGER));
+  doCampAction(camp, 'guide');
+  campWorld.reset(camp);
+  updateHud();
+  closePanel();
+}
+
+function interactWithCamp(action) {
+  const result = doCampAction(camp, action);
+  if (!result) return;
+  if (result === 'complete') {
+    camp.saveFailed = !applyProfile({ campMornings: camp.day });
+    audio?.arrive();
+  }
+  campWorld.sync(camp);
+  updateHud();
+  if (action === 'guide') openCampChecklist();
+  else {
+    notify(({ copy }) => copy.camp.notice[result]);
+    if (campSupplyIds.includes(result)) audio?.discovery();
+  }
+}
+
+function campBearingTarget(text) {
+  const task = campTask(camp);
+  if (task === 'supplies') {
+    let nearest;
+    let distance = Infinity;
+    for (const id of campSupplyIds) {
+      if (camp.collected.has(id)) continue;
+      const candidate = distanceTo(camp.supplies[id]);
+      if (candidate < distance) {
+        distance = candidate;
+        nearest = id;
+      }
+    }
+    return [text[nearest], camp.supplies[nearest]];
+  }
+  if (task === 'goat' || task === 'lead') {
+    const { x, z } = campWorld.goatPosition;
+    return [text.goatName, [x, z]];
+  }
+  if (task === 'feed') return [text.trough, campTrough];
+  return [text.keeper, world.guide.position];
+}
+
 function requestBearing() {
-  if (!active || panel || state.complete) return;
+  if (!active || panel || (camp ? camp.complete : state.complete)) return;
   const now = performance.now();
   bearingUntil = now + 6500;
   updateBearing(now);
@@ -377,24 +615,40 @@ function requestBearing() {
 
 function updateBearing(time) {
   const output = $('bearing');
-  const hidden = time >= bearingUntil || state.complete;
+  const hidden = time >= bearingUntil || (camp ? camp.complete : state.complete);
   if (output.hidden !== hidden) output.hidden = hidden;
   if (hidden) return;
   const { copy, mission } = language;
   const clue = mission.clues[state.index];
-  const position = state.started ? landmarkPositions.get(clue?.id ?? 'lookout') : world.guide.position;
-  const target = state.started ? (clue?.landmark ?? copy.lookoutLocation) : copy.guideLocation;
+  const [target, position] = camp ? campBearingTarget(copy.camp) : state.started
+    ? [clue?.landmark ?? copy.lookoutLocation, landmarkPositions.get(clue?.id ?? 'lookout')]
+    : [copy.guideLocation, world.guide.position];
   const direction = relativeBearing(engine.player.position, position, engine.controller.viewYaw());
   const text = copy.bearingHint(target, copy.bearings[direction]);
   if (output.textContent !== text) output.textContent = text;
 }
 
 function interact() {
-  if (distanceTo(world.guide.position) < 3.6) {
+  if (engine.controller.isMounted()) {
+    dismountHorse();
+    return;
+  }
+  if (camp) {
+    const action = nearbyCampAction();
+    if (action) {
+      interactWithCamp(action);
+      return;
+    }
+  } else if (distanceTo(world.guide.position) < 3.6) {
     state.started = true;
     audio?.guide();
     updateHud();
     openClues();
+    return;
+  }
+  if (horseIsNearby()) {
+    if (engine.controller.mount(horse.root, horse.saddleHeight)) updateHud();
+    else notify(({ copy }) => copy.mountBlocked);
     return;
   }
   const echo = nearbyEcho(engine.player.position);
@@ -405,7 +659,17 @@ function interact() {
     audio?.echo();
     updateHud();
   }
-  openJournal();
+  openJournal(echo.id);
+}
+
+function interactionPrompt(player, copy) {
+  const campAction = camp && nearbyCampAction();
+  if (campAction) return copy.camp.prompt[campAction];
+  if (!camp && distanceTo(world.guide.position) < 3.6) return copy.guidePrompt;
+  if (horseIsNearby()) return copy.mountPrompt;
+  const echo = nearbyEcho(player.position);
+  if (!echo) return '';
+  return profile.echoes.includes(echo.id) ? copy.echoRereadPrompt : copy.echoPrompt;
 }
 
 function updateGuide(player, dt) {
@@ -477,31 +741,34 @@ function frame(time) {
   if (dt <= 0) return;
   const { controller, renderer, scene, camera, lighting, player, updateWind } = engine;
   const speed = controller.step(dt);
+  const mounted = controller.isMounted();
+  horse.animate(dt, mounted ? speed : 0, reducedMotion.matches);
   updateGuide(player, dt);
   if (!reducedMotion.matches) updateWind(dt);
+  if (camp && campWorld.update(camp, player.position, dt, !reducedMotion.matches)) interactWithCamp('arrive');
   lighting.follow(player.position);
-  audio?.update(dt, speed, player.position, camera);
-  const prompt = distanceTo(world.guide.position) < 3.6 ? language.copy.guidePrompt :
-    nearbyEcho(player.position) ? language.copy.echoPrompt : '';
+  audio?.update(dt, speed, player.position, camera, mounted);
+  const prompt = mounted ? '' : interactionPrompt(player, language.copy);
   if ($('prompt').textContent !== prompt) $('prompt').textContent = prompt;
   if (noticeUntil && time > noticeUntil) {
     $('message').textContent = '';
     noticeText = undefined;
     noticeUntil = 0;
   }
-  updateMission();
+  if (!camp) updateMission();
   if (!panel && bearingUntil) {
     updateBearing(time);
-    if (time >= bearingUntil || state.complete) bearingUntil = 0;
+    if (time >= bearingUntil || (camp ? camp.complete : state.complete)) bearingUntil = 0;
   }
   updateResolution(renderer, elapsed);
   renderer.render(scene, camera);
 }
 
-async function start() {
+async function start(campMode) {
   const play = $('play');
   if (play.disabled) return;
   play.disabled = true;
+  $('playCamp').disabled = true;
   $('launchSettings').disabled = true;
   showLoadStatus('loading');
   const [guideX, guideZ] = world.guide.position;
@@ -509,6 +776,13 @@ async function start() {
     audio = createAudio([guideX, groundHeight(guideX, guideZ) + 1.2, guideZ], profile);
     if (!engine) await prepare();
     if (lifetime.signal.aborted) return;
+    if (campMode) {
+      const { createCampWorld } = await import('./camp-world.js');
+      if (lifetime.signal.aborted) return;
+      camp = startCampDay(Math.min(profile.campMornings + 1, Number.MAX_SAFE_INTEGER));
+      campWorld = createCampWorld(engine.scene);
+      campWorld.reset(camp);
+    }
     updateHud();
     engine.controller.positionCamera(1);
     engine.lighting.follow(engine.player.position);
@@ -525,12 +799,14 @@ async function start() {
     if (lifetime.signal.aborted) return;
     reportStartupError(error);
     play.disabled = false;
+    $('playCamp').disabled = false;
     $('launchSettings').disabled = false;
   }
 }
 
 function suspend() {
   if (active) engine.controller.stop();
+  stopEchoPlayback();
   audio?.setSuspended(true);
 }
 
@@ -539,14 +815,21 @@ function syncAudioPause() {
   audio?.setSuspended(document.hidden || !document.hasFocus());
 }
 
-$('play').addEventListener('click', start, listenerOptions);
+$('play').addEventListener('click', () => start(false), listenerOptions);
+$('playCamp').addEventListener('click', () => start(true), listenerOptions);
 $('look').addEventListener('click', lockMouse, listenerOptions);
 $('viewport').addEventListener('click', lockMouse, listenerOptions);
 $('clueBtn').addEventListener('click', openClues, listenerOptions);
+$('campBtn').addEventListener('click', openCampChecklist, listenerOptions);
+$('closeCamp').addEventListener('click', closePanel, listenerOptions);
+$('nextCampMorning').addEventListener('click', nextCampDay, listenerOptions);
+$('returnToTitle').addEventListener('click', () => location.reload(), listenerOptions);
 $('bearingBtn').addEventListener('click', requestBearing, listenerOptions);
+$('dismount').addEventListener('click', dismountHorse, listenerOptions);
 $('close').addEventListener('click', closePanel, listenerOptions);
-$('journalBtn').addEventListener('click', openJournal, listenerOptions);
+$('journalBtn').addEventListener('click', () => openJournal(), listenerOptions);
 $('closeJournal').addEventListener('click', closePanel, listenerOptions);
+$('closeChallenge').addEventListener('click', closePanel, listenerOptions);
 $('pauseBtn').addEventListener('click', () => setPanel('pause'), listenerOptions);
 $('resume').addEventListener('click', closePanel, listenerOptions);
 $('continueExploring').addEventListener('click', closePanel, listenerOptions);
@@ -616,8 +899,9 @@ document.addEventListener('mousemove', event => {
 document.addEventListener('keydown', event => {
   if (panel) {
     if (event.code === 'Tab') keepFocusInPanel(event);
-    if (!event.repeat && (event.code === 'Escape' || (panel === 'dialog' && event.code === 'KeyQ') ||
-        (panel === 'journal' && event.code === 'KeyJ'))) {
+    if (panel === 'challenge' && event.repeat && event.code === 'Enter') event.preventDefault();
+    if (!event.repeat && (event.code === 'Escape' || ((panel === 'dialog' || panel === 'camp') && event.code === 'KeyQ') ||
+        ((panel === 'journal' || panel === 'challenge') && event.code === 'KeyJ'))) {
       event.preventDefault();
       closePanel();
     }
@@ -625,7 +909,10 @@ document.addEventListener('keydown', event => {
   }
   if (!active || event.repeat) return;
   if (engine.controller.setKey(event.code, true) || ['KeyQ', 'KeyE', 'KeyJ', 'KeyP', 'KeyF'].includes(event.code)) event.preventDefault();
-  if (event.code === 'KeyQ') openClues();
+  if (event.code === 'KeyQ') {
+    if (camp) openCampChecklist();
+    else openClues();
+  }
   if (event.code === 'KeyP') setPanel('pause');
   if (event.code === 'KeyJ') openJournal();
   if (event.code === 'KeyE') interact();

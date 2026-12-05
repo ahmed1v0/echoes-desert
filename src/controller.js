@@ -5,8 +5,15 @@ const { clamp, damp } = THREE.MathUtils;
 const moveKeys = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft', 'ShiftRight',
   'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'];
 const followDistance = 4.8;
+const ridingDistance = 6.2;
 const wallPadding = .26;
 const recoveryPause = .12;
+const ridingPose = [
+  ['leg_L', -.64, -.64], ['leg_R', -.64, .64],
+  ['shin_L', .87, .44], ['shin_R', .87, -.44],
+  ['arm_L', -.57, -.15], ['arm_R', -.57, .15],
+  ['elbow_L', -.37, .15], ['elbow_R', -.37, -.15]
+];
 
 export function createController(camera, {
   player, animations, obstacles, cameraMeshes, staticCameraMeshes = false
@@ -31,6 +38,10 @@ export function createController(camera, {
   let distance = followDistance;
   let recoveryRemaining = 0;
   let sprintToggled = false;
+  let horse;
+  let riderHeight = 0;
+  let previousFollowDistance;
+  let restPose = [];
   animation.play();
 
   function shiftHeld() {
@@ -38,23 +49,26 @@ export function createController(camera, {
   }
 
   function positionCamera(dt) {
+    const targetDistance = horse ? ridingDistance : followDistance;
     focus.copy(player.position);
-    focus.y += 1.42;
-    if (!staticCameraMeshes || yaw !== previousYaw || pitch !== previousPitch || !focus.equals(previousFocus)) {
+    focus.y += horse ? 1.12 : 1.42;
+    if (!staticCameraMeshes || targetDistance !== previousFollowDistance || yaw !== previousYaw ||
+        pitch !== previousPitch || !focus.equals(previousFocus)) {
       const horizontal = Math.cos(pitch);
       cameraDirection.set(Math.sin(yaw) * horizontal, Math.sin(pitch), Math.cos(yaw) * horizontal);
       ray.set(focus, cameraDirection);
-      ray.far = followDistance + wallPadding;
+      ray.far = targetDistance + wallPadding;
       hits.length = 0;
       ray.intersectObjects(cameraMeshes, false, hits);
-      clearance = hits.length ? clamp(hits[0].distance - wallPadding, .22, followDistance) : followDistance;
+      clearance = hits.length ? clamp(hits[0].distance - wallPadding, .22, targetDistance) : targetDistance;
       previousFocus.copy(focus);
       previousYaw = yaw;
       previousPitch = pitch;
+      previousFollowDistance = targetDistance;
     }
-    if (clearance < followDistance && clearance <= distance) {
+    if (clearance <= distance) {
       distance = clearance;
-      recoveryRemaining = recoveryPause;
+      recoveryRemaining = clearance < targetDistance ? recoveryPause : 0;
     } else {
       // A brief gap at a rock edge should not start pulling the camera back out.
       const recoveryTime = Math.max(0, dt - recoveryRemaining);
@@ -63,6 +77,92 @@ export function createController(camera, {
     }
     camera.position.copy(focus).addScaledVector(cameraDirection, distance);
     camera.lookAt(focus);
+  }
+
+  function canRideAt(x, z, horseYaw) {
+    const forwardX = Math.sin(horseYaw) * .82;
+    const forwardZ = Math.cos(horseYaw) * .82;
+    const sideX = Math.cos(horseYaw) * .20;
+    const sideZ = -Math.sin(horseYaw) * .20;
+    return canStand(x, z, obstacles) &&
+      canStand(x + forwardX, z + forwardZ, obstacles) && canStand(x - forwardX, z - forwardZ, obstacles) &&
+      canStand(x + sideX, z + sideZ, obstacles) && canStand(x - sideX, z - sideZ, obstacles);
+  }
+
+  function seatRider() {
+    player.position.copy(horse.position);
+    player.position.y += riderHeight;
+    player.rotation.y = horse.rotation.y;
+  }
+
+  function stop() {
+    keys.clear();
+    velocity.set(0, 0);
+    sprintToggled = false;
+  }
+
+  function mount(horseRoot, saddleHeight) {
+    if (horse || !canRideAt(horseRoot.position.x, horseRoot.position.z, horseRoot.rotation.y)) return false;
+    horse = horseRoot;
+    // The rider's hips are 0.84 m above the model's origin.
+    riderHeight = saddleHeight - .84;
+    stop();
+    mixer.stopAllAction();
+    for (const [name, pitch, spread] of ridingPose) {
+      const joint = player.getObjectByName(name);
+      if (!joint) continue;
+      restPose.push([joint, joint.quaternion.clone()]);
+      joint.rotation.set(pitch, 0, spread);
+    }
+    seatRider();
+    return true;
+  }
+
+  function dismount() {
+    if (!horse) return false;
+    const { x, z } = horse.position;
+    const sideX = Math.cos(horse.rotation.y);
+    const sideZ = -Math.sin(horse.rotation.y);
+    for (const side of [-1, 1]) {
+      const landX = x + sideX * side;
+      const landZ = z + sideZ * side;
+      if (!canStand(landX, landZ, obstacles) ||
+          !canStand(x + sideX * side * .5, z + sideZ * side * .5, obstacles)) continue;
+      stop();
+      horse = undefined;
+      player.position.set(landX, groundHeight(landX, landZ), landZ);
+      for (const [joint, rotation] of restPose) joint.quaternion.copy(rotation);
+      restPose = [];
+      animation = actions.get('Idle');
+      animationName = 'Idle';
+      animation.reset().play();
+      mixer.update(0);
+      return true;
+    }
+    return false;
+  }
+
+  function stepHorse(dt) {
+    const { x, z } = horse.position;
+    const nextX = x + velocity.x * dt;
+    const nextZ = z + velocity.y * dt;
+    const zFirst = Math.abs(velocity.y) > Math.abs(velocity.x);
+    const currentYaw = horse.rotation.y;
+    if (zFirst && canRideAt(x, nextZ, currentYaw)) horse.position.z = nextZ;
+    if (canRideAt(nextX, horse.position.z, currentYaw)) horse.position.x = nextX;
+    if (!zFirst && canRideAt(horse.position.x, nextZ, currentYaw)) horse.position.z = nextZ;
+    const dx = horse.position.x - x;
+    const dz = horse.position.z - z;
+    const speed = Math.hypot(dx, dz) / dt;
+    if (speed > .12) {
+      const angle = Math.atan2(dx, dz) - currentYaw;
+      const nextYaw = currentYaw + Math.atan2(Math.sin(angle), Math.cos(angle)) * (1 - Math.exp(-dt * 9));
+      if (canRideAt(horse.position.x, horse.position.z, nextYaw)) horse.rotation.y = nextYaw;
+    }
+    horse.position.y = groundHeight(horse.position.x, horse.position.z);
+    seatRider();
+    positionCamera(dt);
+    return speed;
   }
 
   function step(dt) {
@@ -74,10 +174,12 @@ export function createController(camera, {
       -forward * Math.cos(yaw) - right * Math.sin(yaw));
     direction.normalize();
     const sprint = preferences.sprintMode === 'toggle' ? sprintToggled : shiftHeld();
-    const targetSpeed = sprint ? 6.3 : 3.8;
+    const targetSpeed = horse ? (sprint ? 11.2 : 7.2) : (sprint ? 6.3 : 3.8);
     const response = forward || right ? (velocity.dot(direction) < 0 ? 17 : 11) : 17;
     velocity.x = damp(velocity.x, direction.x * targetSpeed, response, dt);
     velocity.y = damp(velocity.y, direction.y * targetSpeed, response, dt);
+
+    if (horse) return stepHorse(dt);
 
     const { x, z } = player.position;
     const nextX = x + velocity.x * dt;
@@ -119,6 +221,9 @@ export function createController(camera, {
   return {
     step,
     positionCamera,
+    mount,
+    dismount,
+    isMounted() { return horse !== undefined; },
     viewYaw() { return yaw; },
     setKey(code, down) {
       if (!moveKeys.includes(code)) return false;
@@ -141,11 +246,7 @@ export function createController(camera, {
       yaw -= dx * .0022 * multiplier;
       pitch = clamp(pitch - dy * .002 * multiplier, .03, .85);
     },
-    stop() {
-      keys.clear();
-      velocity.set(0, 0);
-      sprintToggled = false;
-    }
+    stop
   };
 }
 

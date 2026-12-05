@@ -3,7 +3,7 @@ import { DDSLoader } from 'three/addons/loaders/DDSLoader.js';
 import { asset, groundHeight } from './world.js';
 import world from '../data/world.json';
 
-const sunDirection = new THREE.Vector3(-.49, .53, .69).normalize();
+const sunDirection = new THREE.Vector3(-.76, .39, .51).normalize();
 const stonePatches = world.stoneFooting.map(({ position, radii }) => {
   const vec2 = pair => 'vec2(' + pair.map(value => value.toFixed(3)).join(', ') + ')';
   const local = '(site - ' + vec2(position) + ') / ' + vec2(radii);
@@ -11,26 +11,57 @@ const stonePatches = world.stoneFooting.map(({ position, radii }) => {
 }).join('\n');
 const sandstoneFragment = `
   vec3 p = vSurfaceWorld;
-  float weathering = sin(p.x * .12 + p.z * .092) * sin(p.z * .079 - p.y * .14);
-  float bedding = p.y + .31 * sin(p.x * .12 + p.z * .17) + .018 * p.z;
-  float coarseBand = sin(bedding * (2.1 + .14 * weathering) + .8 * weathering);
-  float thinBed = sin(bedding * 7.6 + sin(p.z * .16) * .77);
-  float layer = smoothstep(-.69, .82, coarseBand + thinBed * .24);
-  float grain = mix(texture2D(grainMap, p.xy * .31).r, texture2D(grainMap, p.zy * .37).r, .5) - .61;
-  float mineral = sin(p.x * .056 + p.z * .073) * cos(p.y * .21 - p.z * .03);
-  vec3 tint = mix(vec3(.88, .89, .96), vec3(1.10, 1.04, .96), .5 + .5 * mineral);
-  diffuseColor.rgb *= (mix(vec3(.79, .78, .80), vec3(1.23, 1.18, 1.08), layer) + grain * .47) * tint;
+  float erosion = texture2D(grainMap, vec2(p.x * .17 + p.z * .12, p.y * .15)).r - .61;
+  float weathering = sin(p.x * .10 + p.z * .063) * sin(p.z * .087 - p.y * .23) + erosion * 1.8;
+  float bedding = p.y + .27 * sin(p.x * .09 + p.z * .15) - .030 * p.z + .020 * p.x + erosion * 1.45;
+  float grain = mix(texture2D(grainMap, p.xy * .39).r, texture2D(grainMap, p.zy * .45).r, .5) - .61;
+  float bands = sin(bedding * 1.55 + .93 * weathering) + .30 * sin(bedding * 3.72 + weathering);
+  float seamPhase = bedding * 7.3 + 1.7 * weathering;
+  float seams = (1. - smoothstep(.035, .26, abs(sin(seamPhase)))) * (1. - smoothstep(.46, 1.8, fwidth(seamPhase)));
+  float mineral = .5 + .5 * sin(p.x * .126 + p.z * .069) * cos(p.y * .63 - p.z * .057);
+  float wash = smoothstep(-.55, .82, bands + grain * .81);
+  vec3 tint = mix(vec3(.74, .76, .83), vec3(1.22, 1.13, 1.03), wash);
+  float rockRelief = grain * .67 + erosion * .32 - seams * .019;
+  diffuseColor.rgb *= (tint + grain * .87 + erosion * .70 - seams * .065) * mix(vec3(.91,.88,.91), vec3(1.10,1.01,.93), mineral);
+`;
+const sandstoneLighting = `
+  vec3 rockDx = dFdx(-vViewPosition);
+  vec3 rockDy = dFdy(-vViewPosition);
+  vec3 rockX = cross(rockDy, normal);
+  vec3 rockY = cross(normal, rockDx);
+  float rockDet = dot(rockDx, rockX);
+  vec3 rockGradient = dFdx(rockRelief) * rockX + dFdy(rockRelief) * rockY;
+  normal = normalize(max(abs(rockDet), 1e-9) * normal - sign(rockDet) * .14 * rockGradient);
+`;
+const wovenFabric = `
+  vec3 p = vSurfaceLocal;
+  vec2 weave = vec2(p.x + p.z * .48, p.y + p.z * .41);
+  vec2 threads = weave * 94.;
+  float readable = 1. - smoothstep(.21, .86, max(fwidth(threads.x), fwidth(threads.y)));
+  float yarn = sin(threads.x * 6.2832) * sin(threads.y * 6.2832) * readable;
+  float grain = texture2D(grainMap, weave * 5.9).r - .86;
+  diffuseColor.rgb *= .98 + yarn * .055 + grain * .52;
+`;
+const wovenWrap = `
+  vec3 p = vSurfaceLocal;
+  vec2 weave = vec2(p.x + p.z * .39, p.y + p.z * .51);
+  vec2 pattern = (weave + vec2(weave.y, -weave.x)) * 24.;
+  vec2 footprint = fwidth(pattern);
+  float threads = step(.49, fract(pattern.x)) * step(.46, fract(pattern.y));
+  float herringbone = mix(threads, .275, smoothstep(.25, .82, max(footprint.x, footprint.y)));
+  float stitch = .90 + .15 * texture2D(grainMap, weave * 6.2).r;
+  diffuseColor.rgb *= mix(vec3(1.), vec3(.55,.40,.37), herringbone) * stitch;
 `;
 
 export function makeLighting(scene) {
-  scene.fog = new THREE.FogExp2('#c2a6ab', .0077);
-  scene.add(new THREE.HemisphereLight('#cbdcff', '#ae8273', 1.57));
-  const sun = new THREE.DirectionalLight('#ffe0b5', 2.68);
+  scene.fog = new THREE.FogExp2('#a8b5c8', .0074);
+  scene.add(new THREE.HemisphereLight('#a9ceff', '#b98976', 1.42));
+  const sun = new THREE.DirectionalLight('#ffd3a0', 3.15);
   sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024);
   Object.assign(sun.shadow.camera, { left: -23, right: 23, top: 23, bottom: -23, near: 1, far: 130 });
   sun.shadow.camera.updateProjectionMatrix();
-  sun.shadow.normalBias = .055;
+  sun.shadow.normalBias = .047;
   sun.shadow.bias = -.0002;
   scene.add(sun, sun.target);
 
@@ -53,8 +84,8 @@ export function addSky(scene) {
     depthWrite: false,
     fog: false,
     uniforms: {
-      horizon: { value: new THREE.Color('#e9b7a3') },
-      zenith: { value: new THREE.Color('#5d8daf') },
+      horizon: { value: new THREE.Color('#b6bbc8') },
+      zenith: { value: new THREE.Color('#3b729f') },
       sunDirection: { value: sunDirection }
     },
     vertexShader: `
@@ -79,15 +110,18 @@ export function addSky(scene) {
       void main() {
         vec3 ray = normalize(vSky);
         float elevation = clamp(ray.y, 0., 1.);
-        vec3 color = mix(horizon, zenith, smoothstep(-.028, .50, elevation));
-        color = mix(color, vec3(.78, .61, .62), (1. - smoothstep(0., .13, elevation)) * .28);
+        float sunward = max(0., dot(ray.xz, sunDirection.xz));
+        float haze = exp(-elevation * 10.8);
+        vec3 color = mix(horizon, zenith, smoothstep(-.02, .58, elevation));
+        color += vec3(.55, .23, .076) * pow(sunward, 2.3) * haze;
         float sunlight = max(0., dot(ray, sunDirection));
-        color += vec3(1., .48, .20) * (.34 * pow(sunlight, 8.) + .32 * pow(sunlight, 44.));
-        color += vec3(2.8, 1.65, .75) * smoothstep(.9988, .9995, sunlight);
-        vec2 cloudUV = ray.xz / (elevation + .20) * vec2(2.3, 4.1);
-        float clouds = noise(cloudUV) * .57 + noise(cloudUV * 2.11) * .27 + noise(cloudUV * 4.23) * .16;
-        float wisps = smoothstep(.54, .78, clouds) * smoothstep(.065, .24, elevation);
-        color = mix(color, vec3(.93, .72, .61), wisps * .37);
+        color += vec3(1., .47, .18) * (.25 * pow(sunlight, 9.) + .44 * pow(sunlight, 50.));
+        color += vec3(2.9, 1.70, .82) * smoothstep(.9993, .99965, sunlight);
+        vec2 cloudUV = vec2(ray.x + ray.z * .6, ray.z - ray.x * .6) / (elevation + .23) * vec2(1.5, 7.2);
+        float clouds = noise(cloudUV) * .58 + noise(cloudUV * 2.17) * .27 + noise(cloudUV * 4.13) * .15;
+        float wisps = smoothstep(.48, .76, clouds) * smoothstep(.045, .19, elevation);
+        vec3 cloudLight = mix(vec3(.72,.75,.82), vec3(1.,.75,.56), sunward);
+        color = mix(color, cloudLight, wisps * .43);
         gl_FragColor = vec4(color, 1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -127,42 +161,38 @@ export async function loadSurfaceMaterials(renderer) {
   }
   const [sand, stone, fabric] = results.map(result => result.value);
   return {
-    ground: surface('#bf8f70', sand, 'ground', `
+    ground: surface('#c69771', sand, 'ground', `
       vec2 site = vSurfaceWorld.xz;
       float dune = sin(site.x * .16 + site.y * .21) * .07
                  + sin(site.y * .36 + site.x * .04) * .047;
-      float phase = site.y * 14. + site.x * 6. + 4.*sin(site.x*.53 + site.y*.25);
-      float ripple = sin(phase) * (1. - smoothstep(.58, 2.8, fwidth(phase)));
-      float fine = texture2D(grainMap, site * .67).r - .75;
-      float coarse = texture2D(grainMap, site * .13).r - .75;
+      float phase = site.y * 16. + site.x * 7. + 4.5 * sin(site.x * .43 + site.y * .28);
+      float ripple = (.7 * sin(phase) + .3 * sin(phase * 2.)) * (1. - smoothstep(.55, 2.5, fwidth(phase)));
+      float fine = texture2D(grainMap, site * .78).r - .75;
+      float coarse = texture2D(grainMap, site * .15).r - .75;
       vec3 slopeNormal = normalize(cross(dFdx(vSurfaceWorld), dFdy(vSurfaceWorld)));
       float bank = smoothstep(.025, .16, 1. - abs(slopeNormal.y));
       float windwash = .5 + .5 * sin(site.y * .096 + sin(site.x * .085) * 2.1);
-      vec3 sandTone = mix(vec3(1.08,1.035,.97), vec3(.88,.84,.85), bank * .78);
-      diffuseColor.rgb *= (.93 + dune + windwash * .09 + fine * .55 + coarse * .87 + ripple * .026) * sandTone;
+      vec3 sandTone = mix(vec3(1.08,1.04,.99), vec3(.86,.82,.82), bank * .83);
+      diffuseColor.rgb *= (.93 + dune + windwash * .09 + fine * .61 + coarse * .9 + ripple * .055) * sandTone;
       float exposedStone = 0.;
       ${stonePatches}
       vec3 stoneTint = vec3(.72, .65, .64) * (.94 + coarse * .64);
       diffuseColor.rgb *= mix(vec3(1.), stoneTint, exposedStone * .78);
     `),
-    sandstone: surface('#a76755', stone, 'rock', sandstoneFragment),
-    distantRock: surface('#a48680', stone, 'rock', sandstoneFragment),
-    scarf: surface('#f1e0ce', fabric, 'scarf', `
-      vec3 p = vSurfaceLocal;
-      vec2 weave = vec2(p.x + p.z*.38, p.y + p.z*.55);
-      vec2 pattern = (weave + vec2(weave.y, -weave.x)) * 30.;
-      vec2 footprint = fwidth(pattern);
-      float threads = step(.43, fract(pattern.x)) * step(.40, fract(pattern.y));
-      float herringbone = mix(threads, .342, smoothstep(.25, .9, max(footprint.x, footprint.y)));
-      float stitches = .91 + .16 * texture2D(grainMap, weave * 5.2).r;
-      diffuseColor.rgb *= mix(vec3(1.), vec3(.49,.047,.042), herringbone) * stitches;
-    `, true)
+    sandstone: surface('#9f6757', stone, 'rock', sandstoneFragment),
+    distantRock: surface('#8a8391', stone, 'rock', sandstoneFragment),
+    scarf: surface('#ad4439', fabric, 'wrap', wovenWrap, true),
+    playerWrap: surface('#c8b28e', fabric, 'wrap', wovenWrap, true),
+    guideWrap: surface('#e1c8a6', fabric, 'wrap', wovenWrap, true),
+    playerCloth: surface('#395f68', fabric, 'cloth', wovenFabric),
+    guideCloth: surface('#98573d', fabric, 'cloth', wovenFabric),
+    tentCloth: surface('#59423a', fabric, 'cloth', wovenFabric, true)
   };
 }
 
 function surface(color, texture, key, fragment, doubleSided = false) {
   const material = new THREE.MeshStandardMaterial({
-    color, roughness: .94, flatShading: key !== 'ground',
+    color, roughness: .94,
     side: doubleSided ? THREE.DoubleSide : THREE.FrontSide
   });
   material.map = texture;
@@ -182,6 +212,10 @@ function surface(color, texture, key, fragment, doubleSided = false) {
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vSurfaceWorld, vSurfaceLocal; uniform sampler2D grainMap;')
       .replace('#include <map_fragment>', fragment);
+    if (key === 'rock') {
+      shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>',
+        '#include <normal_fragment_maps>\n' + sandstoneLighting);
+    }
   };
   return material;
 }

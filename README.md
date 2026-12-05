@@ -2,7 +2,9 @@
 
 A single-player, Arabic-first 3D adventure through a fictional valley inspired by Wadi Rum, Jordan. Speak to the guide, read the terrain, and find the lookout. You can keep exploring after the mission ends.
 
-Chapter One is playable in Arabic and English. Red cloth and stone markers lead to three optional Echoes, which can be reread in the journal. The lookout ends the chapter and offers free exploration.
+Chapter One is playable in Arabic and English. Red cloth and stone markers lead to three optional Echoes, which can be reread or heard in the journal. The camp and ridge Echoes unlock their own mini-games. The lookout ends the chapter and offers free exploration.
+
+Choose **Camp Life** from the title screen to play a morning at the camp. Speak to the campkeeper, find the missing waterskin and provisions chest, and walk with the loose goat to its trough. Feed the goat and return the supplies to finish the morning. Each new morning moves the supply caches. The game saves the number of mornings completed in this browser.
 
 ## Play Chapter One
 
@@ -40,11 +42,12 @@ The production output is in `dist/` and can be hosted by any static HTTP server.
 - **W A S D** to move. Hold **Shift** to sprint by default, or tap **Shift** to toggle sprint in the optional mode.
 - Move the **mouse** or use the **arrow keys** to look around. Click the scene or select **استئناف النظر بالفأرة** to capture the mouse.
 - Open **Settings** to switch languages, adjust sensitivity, choose a sprint mode, or change master, music and effects volume. The current browser saves these choices.
-- **E** to speak to the guide or discover a nearby Echo.
-- **Q** to read or close the guide’s clues. **J** opens the Echoes journal. **P** opens the pause menu.
+- **E** to speak to the guide or open a nearby Echo. Choose its listen button to hear the memory. Echo audio follows the effects volume and mute settings.
+- In either mode, approach the saddled horse beside the camp and press **E** to mount. Ride with **W A S D**, use **Shift** to gallop, and press **E** again to dismount on clear ground.
+- **Q** opens the guide’s clues or the Camp Life chores, depending on the mode. **J** opens the Echoes journal. **P** opens the pause menu.
 - **F** shows a brief bearing toward the current objective. It updates as you turn.
 - **Escape** releases the mouse or closes the active panel. Press a fresh movement or look key when a panel closes, or click to restore mouse look.
-- Completion and discovered Echoes are saved in this browser. Restart the chapter from Settings to clear progress and keep preferences.
+- Play **Camp Weave** or **Ridge Cairn** from the journal after finding the matching Echo. Mini-game wins, chapter completion and discovered Echoes are saved in this browser. Restart the chapter from Settings to clear progress and keep preferences.
 
 ## Source and assets
 
@@ -53,7 +56,7 @@ The production output is in `dist/` and can be hosted by any static HTTP server.
 - `data/world.json` defines the route, placements and landmark zones. Mission files provide equivalent Arabic and English clues. `data/echoes.json` contains optional discovery locations and both translations.
 - `assets/models/` contains the terrain, articulated player and guide, landmarks, tents, rocks, and three cliff LOD meshes. The character GLBs contain idle, walk, and run clips. The character rigs use animated node hierarchies.
 - `assets/textures/` contains procedural grain maps for sand, sandstone, and fabric. The game uses mipmapped BC1 textures on compatible graphics hardware and PNG textures elsewhere.
-- `assets/audio/` contains original wind, score, sand and stone footsteps, and cues for the guide, landmark discoveries, Echoes, panels and the lookout.
+- `assets/audio/` contains original wind, score, sand and stone footsteps, and cues for the guide, landmark discoveries, panels and the lookout. The journal has three original Echo soundscapes.
 - `ASSET_RIGHTS.txt` and `public/THIRD_PARTY_NOTICES.txt` document asset provenance and the Three.js license.
 
 Install NumPy, SciPy, trimesh, and Pillow to regenerate the source assets. The generator overwrites its outputs. Keep the terrain height formula in `tools/generate_assets.py` and `src/world.js` in sync when editing the ground.

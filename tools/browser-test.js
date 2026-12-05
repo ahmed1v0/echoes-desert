@@ -208,6 +208,193 @@ async function verifyEnglishSettings(browser, address) {
   }
 }
 
+async function verifyEchoAudio(browser, address) {
+  const page = await browser.newPage({ viewport: { width: 850, height: 500 } });
+  const errors = collectErrors(page);
+  const requests = [];
+  page.on('request', request => {
+    if (/\/memory_[^/]+\.wav$/.test(request.url())) requests.push(request.url());
+  });
+  try {
+    await page.addInitScript(() => {
+      localStorage.setItem('echoes-desert.profile', JSON.stringify({
+        version: 1, locale: 'en', echoes: ['camp-thread', 'arch-shadow', 'ridge-stones']
+      }));
+      window.echoVoices = [];
+      const voices = new WeakMap();
+      const { start, stop } = AudioBufferSourceNode.prototype;
+      AudioBufferSourceNode.prototype.start = function (...args) {
+        const duration = this.buffer?.duration;
+        if (duration >= 5 && duration < 7) {
+          const voice = { duration, stopped: false };
+          voices.set(this, voice);
+          window.echoVoices.push(voice);
+        }
+        return start.apply(this, args);
+      };
+      AudioBufferSourceNode.prototype.stop = function (...args) {
+        const voice = voices.get(this);
+        if (voice) voice.stopped = true;
+        return stop.apply(this, args);
+      };
+    });
+    await page.route('**/memory_ridge_stones-*.wav', route =>
+      route.fulfill({ contentType: 'audio/wav', body: 'Invalid audio for the first attempt.' }), { times: 1 });
+    await page.goto(address);
+    await page.getByRole('button', { name: 'Play solo' }).click();
+    await page.locator('#game').waitFor();
+    await page.keyboard.press('KeyJ');
+    await page.getByRole('heading', { name: 'Echoes journal' }).waitFor();
+    assert.deepEqual(requests, [], 'Echo clips load only when played');
+    await assertPanelFits(page, '#journal');
+    const journal = await page.locator('#journalContent').evaluate(content => ({
+      scrollable: content.scrollHeight > content.clientHeight,
+      titleBottom: document.getElementById('journalTitle').getBoundingClientRect().bottom,
+      listTop: content.getBoundingClientRect().top,
+      listBottom: content.getBoundingClientRect().bottom,
+      closeTop: document.getElementById('closeJournal').getBoundingClientRect().top
+    }));
+    assert.ok(journal.scrollable && journal.titleBottom < journal.listTop && journal.closeTop > journal.listBottom,
+      'the compact journal scrolls between its visible title and close button');
+
+    const camp = page.getByRole('button', { name: 'Listen to Echo A Thread by the Camp', exact: true });
+    const arch = page.getByRole('button', { name: 'Listen to Echo The Arch’s Shadow', exact: true });
+    const ridge = page.getByRole('button', { name: 'Listen to Echo Stones on the Ridge', exact: true });
+    const expectVoice = (duration, count, stopped = false) => page.waitForFunction(({ duration, count, stopped }) => {
+      const played = window.echoVoices.filter(voice => Math.abs(voice.duration - duration) < .004);
+      return played.length >= count && (!stopped || played[count - 1].stopped);
+    }, { duration, count, stopped });
+
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    assert.ok(await camp.evaluate(button => button === document.activeElement));
+    await page.keyboard.press('Enter');
+    await expectVoice(5.2, 1);
+    await page.getByRole('button', { name: 'Stop listening A Thread by the Camp' }).waitFor();
+    await screenshot(page, 'echo-journal-en-compact');
+    await camp.waitFor();
+
+    await arch.click();
+    await expectVoice(5.6, 1);
+    await camp.click();
+    await expectVoice(5.2, 2);
+    await expectVoice(5.6, 1, true);
+    assert.equal(requests.filter(request => request.includes('memory_camp_thread-')).length, 1);
+    await page.getByRole('button', { name: 'Stop listening A Thread by the Camp' }).click();
+    await expectVoice(5.2, 2, true);
+
+    await ridge.click();
+    await page.getByText('The Echo audio could not play. You can try again.').waitFor();
+    await ridge.click();
+    await expectVoice(6.2, 1);
+    await page.keyboard.press('Escape');
+    await page.locator('#journal').waitFor({ state: 'hidden' });
+    await expectVoice(6.2, 1, true);
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'journalBtn');
+
+    await page.keyboard.press('KeyJ');
+    await ridge.click();
+    await expectVoice(6.2, 2);
+    await page.evaluate(() => dispatchEvent(new Event('blur')));
+    await expectVoice(6.2, 2, true);
+    await ridge.waitFor();
+    assert.deepEqual(errors, []);
+    console.log('Echo audio loads on demand, plays and replays from the keyboard, handles a bad clip and stops on close or blur.');
+  } finally {
+    await page.close();
+  }
+}
+
+async function verifyMiniGames(browser, address) {
+  const page = await browser.newPage({ viewport: { width: 850, height: 500 } });
+  const errors = collectErrors(page);
+  const challengeRequests = [];
+  page.on('request', request => {
+    if (/\/challenge-panel-[^/]+\.js$/.test(request.url())) challengeRequests.push(request.url());
+  });
+  try {
+    await page.addInitScript(() => {
+      if (!localStorage.getItem('echoes-desert.profile')) {
+        localStorage.setItem('echoes-desert.profile', JSON.stringify({
+          version: 1, locale: 'en', echoes: ['camp-thread', 'ridge-stones']
+        }));
+      }
+    });
+    const openGameJournal = async () => {
+      await page.getByRole('button', { name: 'Play solo' }).click();
+      await page.getByText('Speak to the guide', { exact: true }).waitFor();
+      await page.keyboard.press('KeyJ');
+      await page.locator('#journal').waitFor();
+    };
+    await page.goto(address);
+    await openGameJournal();
+    assert.deepEqual(challengeRequests, [], 'mini-game code loads when requested');
+    await page.getByRole('button', { name: 'Play Camp Weave' }).press('Enter');
+    await page.getByRole('heading', { name: 'Camp Weave', exact: true }).waitFor();
+    assert.equal(challengeRequests.length, 1);
+    await assertPanelFits(page, '#challenge');
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'challengeTitle');
+    await screenshot(page, 'mini-game-camp-weave');
+
+    const chooseMark = mark => page.locator(`#challengeBoard button[data-mark="${mark}"]`).press('Enter');
+    for (let round = 1; round <= 3; round++) {
+      await page.getByText(`Row ${round} / 3`, { exact: true }).waitFor();
+      const pattern = await page.locator('#weavePattern [data-mark]').evaluateAll(tiles => tiles.map(tile => tile.dataset.mark));
+      assert.equal(pattern.length, round + 2);
+      await page.getByRole('button', { name: 'Hide pattern' }).press('Enter');
+      assert.equal(await page.locator('#weavePattern [data-mark]').count(), 0);
+      if (round === 1) {
+        await chooseMark(pattern[0] === 'sun' ? 'stone' : 'sun');
+        await page.getByText('That mark does not match. Try the row from the start.').waitFor();
+      }
+      for (const mark of pattern) await chooseMark(mark);
+    }
+    await page.getByText('You wove all three rows.').waitFor();
+    await page.keyboard.press('Escape');
+    const weaveReplay = page.getByRole('button', { name: 'Replay Camp Weave' });
+    assert.ok(await weaveReplay.evaluate(button => button === document.activeElement));
+
+    await page.getByRole('button', { name: 'Play Ridge Cairn' }).click();
+    await page.getByRole('heading', { name: 'Ridge Cairn', exact: true }).waitFor();
+    await assertPanelFits(page, '#challenge');
+    const choosePile = index => page.locator(`#challengeBoard [data-pile="${index}"]`).click();
+    await choosePile(0);
+    await choosePile(2);
+    await choosePile(0);
+    await choosePile(2);
+    await page.getByText('That stone needs a wider base.').waitFor();
+    await page.getByText('Moves 1', { exact: true }).waitFor();
+    await page.getByRole('button', { name: 'Start over' }).click();
+    await page.getByText('Moves 0', { exact: true }).waitFor();
+    for (const [from, to] of [[0, 2], [0, 1], [2, 1], [0, 2], [1, 0], [1, 2], [0, 2]]) {
+      await choosePile(from);
+      await choosePile(to);
+    }
+    await page.getByText('Your cairn is standing on the ridge.').waitFor();
+    await page.getByText('Moves 7', { exact: true }).waitFor();
+    await screenshot(page, 'mini-game-ridge-cairn');
+    await page.getByRole('button', { name: 'Back to journal' }).click();
+
+    await page.reload();
+    await openGameJournal();
+    await weaveReplay.waitFor();
+    await page.getByRole('button', { name: 'Replay Ridge Cairn' }).waitFor();
+    await page.keyboard.press('KeyJ');
+    await openSettings(page);
+    page.once('dialog', dialog => dialog.accept());
+    await Promise.all([page.waitForEvent('load'), page.locator('#resetProgress').click()]);
+    await openGameJournal();
+    assert.equal(await page.locator('#echoEntries [aria-controls="challenge"]').count(), 0);
+    const completedChallenges = await page.evaluate(() =>
+      JSON.parse(localStorage.getItem('echoes-desert.profile')).completedChallenges);
+    assert.deepEqual(completedChallenges, []);
+    assert.deepEqual(errors, []);
+    console.log('Camp Weave and Ridge Cairn can be solved, replayed, and reset without advancing the main route.');
+  } finally {
+    await page.close();
+  }
+}
+
 async function verifyAssetRetry(browser, address) {
   const page = await browser.newPage({ viewport: { width: 800, height: 500 } });
   const errors = [];
@@ -243,6 +430,27 @@ async function verifyAssetRetry(browser, address) {
   }
 }
 
+async function verifyCampLaunch(browser, address) {
+  const page = await browser.newPage({ viewport: { width: 960, height: 600 } });
+  const errors = collectErrors(page);
+  try {
+    await page.goto(address);
+    const [campModule] = await Promise.all([
+      page.waitForResponse(response => /\/camp-world-[^/]+\.js$/.test(response.url())),
+      page.locator('#playCamp').click()
+    ]);
+    assert.ok(campModule.ok());
+    await page.getByText('تحدّث إلى راعي المخيّم', { exact: true }).waitFor();
+    await page.keyboard.press('KeyQ');
+    await page.getByRole('heading', { name: 'المخيّم · اليوم 1' }).waitFor();
+    await assertPanelFits(page, '#camp');
+    assert.deepEqual(errors, []);
+    console.log('The production build starts Camp Life and shows its Arabic chores panel.');
+  } finally {
+    await page.close();
+  }
+}
+
 async function productionSmoke(browser) {
   const server = await preview({ preview: serverOptions, logLevel: 'silent' });
   try {
@@ -263,10 +471,11 @@ async function productionSmoke(browser) {
       }
       await page.goto(url(server.httpServer));
       await page.locator('#viewport canvas').waitFor();
-      assert.equal(await page.getByRole('button').count(), 2, 'Play and Settings are available at launch');
+      assert.equal(await page.getByRole('button').count(), 3, 'the lookout, Camp Life and Settings are available at launch');
       await screenshot(page, `opening-${size.width}`);
       await page.locator('#play').click();
       await page.locator('#game').waitFor();
+      await screenshot(page, `trailhead-${size.width}`);
       const compressed = await page.locator('canvas').evaluate(canvas =>
         Boolean(canvas.getContext('webgl2').getExtension('WEBGL_compressed_texture_s3tc')));
       const format = compressed ? '.dds' : '.png';
@@ -276,6 +485,7 @@ async function productionSmoke(browser) {
       await page.waitForFunction(() => document.querySelector('#prompt').textContent.includes('E'));
       await page.keyboard.up('KeyD');
       await page.keyboard.up('KeyW');
+      await screenshot(page, `guide-${size.width}`);
       await page.keyboard.press('KeyE');
       await page.getByRole('heading', { name: 'الطريق إلى المطل' }).waitFor();
       await assertPanelFits(page, '#dialog');
@@ -295,6 +505,9 @@ async function productionSmoke(browser) {
     await verifyStorageFallback(browser, url(server.httpServer));
     console.log('Control preferences persist on reload, reset to defaults, and work for the session with storage blocked.');
     await verifyEnglishSettings(browser, url(server.httpServer));
+    await verifyEchoAudio(browser, url(server.httpServer));
+    await verifyMiniGames(browser, url(server.httpServer));
+    await verifyCampLaunch(browser, url(server.httpServer));
     await verifyAssetRetry(browser, url(server.httpServer));
   } finally {
     await server.close();
@@ -579,7 +792,135 @@ async function verifyLifecycle(browser, address) {
   }
 }
 
-async function liveMission(browser) {
+async function verifyCampDay(browser, address) {
+  const page = await browser.newPage({ viewport: { width: 1024, height: 640 } });
+  const errors = collectErrors(page);
+  try {
+    await page.goto(new URL('?lang=en', address).href);
+    await page.getByRole('button', { name: 'Camp Life' }).click();
+    await page.getByText('Speak to the campkeeper', { exact: true }).waitFor();
+    await walk(page, 2.2, 20.5);
+    await page.keyboard.press('KeyE');
+    await page.getByRole('heading', { name: 'Camp · Day 1' }).waitFor();
+    await assertPanelFits(page, '#camp');
+    await screenshot(page, 'camp-life-chores');
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('KeyF');
+    await page.locator('#bearing').filter({ hasText: 'Provisions chest ·' }).waitFor();
+
+    await walk(page, -4.4, 15.9);
+    await page.getByText('Press E to take the waterskin').waitFor();
+    await page.keyboard.press('KeyE');
+    await page.getByText('Supplies 1 / 2').waitFor();
+    await walk(page, 7.3, 24.5);
+    await page.getByText('Press E to take the provisions chest').waitFor();
+    await page.keyboard.press('KeyE');
+    await page.getByText('Supplies 2 / 2').waitFor();
+
+    await walk(page, 4.0, 12.4);
+    await page.getByText('Press E to call the goat').waitFor();
+    await screenshot(page, 'camp-life-goat');
+    await page.keyboard.press('KeyE');
+    await page.getByText('Walk with the goat to camp').waitFor();
+    await walk(page, 5.5, 14.6);
+    await page.waitForFunction(() => window.readCampGoat()[2] >= 14);
+    await walk(page, 6.1, 17.6);
+    await page.waitForFunction(() => window.readCampGoat()[2] >= 16.9);
+    await walk(page, 6.1, 19.4);
+    await page.getByText('The goat reached its trough').waitFor();
+    await page.getByText('Press E to feed the goat').waitFor();
+    await page.keyboard.press('KeyE');
+    await page.getByText('Bring the supplies to the campkeeper', { exact: true }).waitFor();
+    await walk(page, 3, 19.8);
+    await page.keyboard.press('KeyE');
+    await page.getByText('The supplies are back and the goat has been fed. Your morning chores are done.').waitFor();
+    assert.equal(await page.locator('#campChecklist [class="done"]').count(), 3);
+    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('echoes-desert.profile')));
+    assert.equal(saved.campMornings, 1);
+    assert.equal(saved.complete, false);
+
+    await page.getByRole('button', { name: 'Start next morning' }).click();
+    await page.getByText('Camp · Day 2', { exact: true }).waitFor();
+    await page.getByText('Supplies 0 / 2').waitFor();
+    await page.keyboard.press('KeyP');
+    await Promise.all([page.waitForEvent('load'), page.getByRole('button', { name: 'Return to title' }).click()]);
+    await page.getByRole('button', { name: 'Camp Life' }).click();
+    await page.getByText('Camp · Day 2', { exact: true }).waitFor();
+    assert.deepEqual(errors, []);
+    console.log('Camp Life passed a full morning: both supply finds, the goat walk, feeding, delivery and a saved next day.');
+  } finally {
+    await page.close();
+  }
+}
+
+async function verifyHorseRide(browser, address) {
+  const page = await browser.newPage({ viewport: { width: 1024, height: 640 } });
+  const errors = collectErrors(page);
+  const readState = () => page.evaluate(() => window.readGameTestState());
+  const nearHorse = async () => {
+    await walk(page, 5.2, 23.3);
+    await page.getByText('Press E to mount the horse', { exact: true }).waitFor();
+  };
+  try {
+    await page.goto(new URL('?lang=en', address).href);
+    await page.getByRole('button', { name: 'Play solo', exact: true }).click();
+    await page.getByText('Speak to the guide', { exact: true }).waitFor();
+    await nearHorse();
+    await page.keyboard.press('KeyE');
+    await page.locator('#dismount').waitFor();
+    const seated = await readState();
+    assert.ok(seated.mounted);
+    assert.ok(seated.player[1] > seated.horse[1] + .45, 'rider sits above the horse’s ground position');
+    await screenshot(page, 'horse-mounted');
+
+    await page.keyboard.down('KeyS');
+    const ridingSpeed = await page.evaluate(() => window.measureTravelSpeed());
+    assert.ok(ridingSpeed > 6.3, `riding speed ${ridingSpeed} exceeds running speed on foot`);
+    const riding = await readState();
+    assert.ok(riding.horse[2] > seated.horse[2] + 2, 'the horse travels across the valley');
+    assert.equal(riding.player[0], riding.horse[0]);
+    assert.equal(riding.player[2], riding.horse[2]);
+    await page.keyboard.press('KeyP');
+    await page.locator('#pause').waitFor();
+    const paused = await readState();
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    assert.deepEqual((await readState()).horse, paused.horse, 'pause holds the horse still');
+    await page.keyboard.up('KeyS');
+    await page.keyboard.press('Escape');
+    await page.locator('#dismount').waitFor();
+
+    await page.keyboard.press('KeyE');
+    await page.locator('#dismount').waitFor({ state: 'hidden' });
+    const dismounted = await readState();
+    assert.equal(dismounted.mounted, false);
+    assert.ok(dismounted.grounded, 'a dismounted rider stands on the ground');
+    assert.ok(Math.hypot(dismounted.player[0] - dismounted.horse[0], dismounted.player[2] - dismounted.horse[2]) > .7);
+    await page.getByText('Press E to mount the horse', { exact: true }).waitFor();
+    await page.keyboard.press('KeyE');
+    await page.locator('#dismount').waitFor();
+    assert.deepEqual((await readState()).horse, paused.horse, 'the parked horse can be mounted again');
+    await page.keyboard.press('KeyE');
+    await page.locator('#dismount').waitFor({ state: 'hidden' });
+    await walk(page, 3, 20.7);
+    await page.keyboard.press('KeyE');
+    await page.locator('#dialog').waitFor();
+    assert.deepEqual((await readState()).horse, paused.horse, 'the horse stays put when the player walks away');
+
+    await page.reload();
+    await page.getByRole('button', { name: 'Camp Life' }).click();
+    await page.getByText('Speak to the campkeeper', { exact: true }).waitFor();
+    await nearHorse();
+    await page.keyboard.press('KeyE');
+    await page.locator('#dismount').waitFor();
+    assert.ok((await readState()).mounted, 'Camp Life also allows riding');
+    assert.deepEqual(errors, []);
+    console.log('Horse riding passed in both modes, including speed, pause, dismount, and remount.');
+  } finally {
+    await page.close();
+  }
+}
+
+async function liveMission(browser, suite) {
   const server = await createServer({
     logLevel: 'silent',
     cacheDir: `node_modules/.vite-echoes-${browser.browserType().name()}-${process.env.ECHOES_BROWSER ? 'external' : 'default'}`,
@@ -621,6 +962,9 @@ async function liveMission(browser) {
           window.readGameTestState = () => engine && ({
             player: engine.player.position.toArray(),
             camera: engine.camera.position.toArray(),
+            horse: horse?.root.position.toArray(),
+            mounted: engine.controller.isMounted(),
+            grounded: engine.player.position.y === groundHeight(engine.player.position.x, engine.player.position.z),
             guideTime: engine.guide.time,
             greetingTime: engine.guideGreeting.time,
             armLift: engine.guide.getRoot().getObjectByName('arm_L').quaternion.x,
@@ -628,6 +972,7 @@ async function liveMission(browser) {
             calls: engine.renderer.info.render.calls,
             triangles: engine.renderer.info.render.triangles
           });
+          window.readCampGoat = () => campWorld?.goatPosition.toArray();
           window.measureTravelSpeed = () => new Promise((resolve, reject) => {
             const { controller } = engine;
             const step = controller.step;
@@ -715,6 +1060,9 @@ async function liveMission(browser) {
   });
   try {
     await server.listen();
+    if (suite === 'all' || suite === 'camp') await verifyCampDay(browser, url(server.httpServer));
+    if (suite === 'all' || suite === 'horse') await verifyHorseRide(browser, url(server.httpServer));
+    if (suite === 'camp' || suite === 'horse') return;
     await verifyLifecycle(browser, url(server.httpServer));
     const page = await browser.newPage({ viewport: { width: 960, height: 600 } });
     const errors = collectErrors(page);
@@ -790,6 +1138,16 @@ async function liveMission(browser) {
     await page.locator('#journal').waitFor();
     await page.getByRole('heading', { name: 'خيط عند المخيّم' }).waitFor();
     await expectCue(1.07);
+    assert.equal(await page.locator('#echoEntries article').count(), 1);
+    await page.getByRole('button', { name: 'ابدأ نسيج المخيّم' }).waitFor();
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'echo-audio-camp-thread');
+    await page.keyboard.press('Enter');
+    await expectCue(5.2);
+    await page.keyboard.press('KeyJ');
+    await page.locator('#journal').waitFor({ state: 'hidden' });
+    await page.getByText('اضغط E لإعادة قراءة الصدى', { exact: true }).waitFor({ timeout: 3000 });
+    await page.keyboard.press('KeyE');
+    await page.getByRole('heading', { name: 'خيط عند المخيّم' }).waitFor();
     assert.equal(await page.locator('#echoEntries article').count(), 1);
     await page.keyboard.press('KeyJ');
     await page.locator('#journal').waitFor({ state: 'hidden' });
@@ -913,7 +1271,22 @@ async function liveMission(browser) {
 
     await traverse(page, [[-9.1, -80], [-12.3, -78.5]]);
     await page.keyboard.press('KeyE');
-    await page.getByRole('heading', { name: 'حجارة على الحافّة' }).waitFor();
+    const ridgeEcho = page.getByRole('heading', { name: 'حجارة على الحافّة' });
+    await ridgeEcho.waitFor();
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'echo-audio-ridge-stones');
+    const ridgeVisible = await ridgeEcho.evaluate(heading => {
+      const entry = heading.closest('article').getBoundingClientRect();
+      const list = document.getElementById('journalContent').getBoundingClientRect();
+      return entry.top >= list.top - 1 && entry.bottom <= list.bottom + 1;
+    });
+    assert.ok(ridgeVisible, 'interacting with the ridge Echo reveals the whole entry');
+    await screenshot(page, 'echo-journal-ar-ridge');
+    await page.getByRole('button', { name: 'ابدأ رصّ حجارة الحافّة' }).click();
+    await page.getByRole('heading', { name: 'رصّ حجارة الحافّة', exact: true }).waitFor();
+    await assertPanelFits(page, '#challenge');
+    await screenshot(page, 'mini-game-ridge-cairn-ar');
+    await page.keyboard.press('Escape');
+    await page.locator('#journal').waitFor();
 
     await page.reload();
     await page.locator('#play').click();
@@ -943,14 +1316,14 @@ async function liveMission(browser) {
 }
 
 const suite = process.argv[2] ?? 'all';
-assert.ok(['all', 'production', 'route'].includes(suite), 'Choose all, production, or route');
+assert.ok(['all', 'production', 'route', 'camp', 'horse'].includes(suite), 'Choose all, production, route, camp, or horse');
 const browser = process.env.ECHOES_BROWSER_ENGINE === 'firefox'
   ? await firefox.launch({ firefoxUserPrefs: { 'webgl.force-enabled': true } })
   : await chromium.launch(browserOptions);
 try {
   console.log(`Testing ${browser.browserType().name()} ${browser.version()}.`);
-  if (suite !== 'route') await productionSmoke(browser);
-  if (suite !== 'production') await liveMission(browser);
+  if (suite === 'all' || suite === 'production') await productionSmoke(browser);
+  if (suite !== 'production') await liveMission(browser, suite);
 } finally {
   await browser.close();
 }

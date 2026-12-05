@@ -17,6 +17,16 @@ The inventory covers v0.5.0 at `6b0c0e1188fb753b3f206868381f259c48428256`. It re
 
 The player and guide models were regenerated from `tools/generate_assets.py`. The existing texture inputs are reused with updated procedural materials. `tools/generate_audio.py` adds the synthesized `echo_memory.wav`, `lookout_arrival.wav` and `panel_open.wav` cues. The packaged screenshots and captioned trailer were recaptured from v0.6.0 gameplay.
 
+## Echo soundscapes
+
+`tools/generate_audio.py` synthesizes `memory_camp_thread.wav`, `memory_arch_shadow.wav` and `memory_ridge_stones.wav` from noise, footsteps and tones. The journal loads these clips when players choose to listen.
+
+## Dawn art pass
+
+`tools/generate_assets.py` creates the revised player and guide GLBs. Their original animation channels drive the new clothing and accessories. The generator also creates matching PNG and DDS sandstone textures, which provide color and relief detail in the updated shader.
+
+`src/horse-model.js` builds the saddled horse and its gait from procedural geometry. `tools/generate_audio.py` synthesizes `horse_hoof.wav` for mounted footsteps.
+
 ## Runtime software
 
 The bundled Three.js runtime and loaders are version 0.170.0 under the MIT License. The notice is copied into the game build and linked from the public landing page. Vite, Playwright and the Python generation tools are used in development and release tooling. [Third-party notice](../../public/THIRD_PARTY_NOTICES.txt)

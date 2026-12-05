@@ -2,6 +2,7 @@
   "units": "meters",
   "coordinateSystem": "Y-up, -Z toward valley interior",
   "spawn": [0, 22],
+  "horse": { "position": [5.2, 22.5], "rotation": 3.14 },
   "bounds": [-80, 80, -96, 40],
   "guide": { "position": [3, 19], "model": "bedouin_guide" },
   "stoneFooting": [

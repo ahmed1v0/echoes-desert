@@ -11,6 +11,8 @@
 - An optional bearing toward the current objective. Press `F` or choose Check bearing to see the direction relative to the camera for a few seconds.
 - Terrain and obstacle collision.
 - Free exploration after mission completion.
+- Two optional journal mini-games. Camp Weave asks players to remember three patterns. Ridge Cairn asks them to transfer a stack of stones while keeping larger stones below smaller ones.
+- Camp Life starts at the trailhead with a separate morning objective. The player recovers two visible supply caches, stays with the goat as it walks to the trough, feeds it and returns to the campkeeper. Supplies and goat care can be done in either order. The next morning resets the chores and rotates through authored cache locations.
 
 Verify these against the current source and test suite before each release.
 
@@ -42,7 +44,7 @@ Verify these against the current source and test suite before each release.
 - Do not let hidden mission state soft-lock progression.
 
 ## Save behavior
-Preferences and chapter completion use versioned browser storage and fall back to default values if storage is unavailable. After completing the chapter, Play opens free exploration. An unfinished mission starts at the guide on reload. Restart the chapter from settings to clear progress while keeping preferences.
+Preferences, chapter completion, discovered Echoes, mini-game wins and completed Camp Life mornings use versioned browser storage and fall back to default values if storage is unavailable. An unfinished run starts at the guide on reload. After completing the lookout chapter, Play opens free exploration. Restarting the chapter clears lookout progress, Echoes and mini-game wins. Camp Life progress continues from the last completed morning.
 
 ## Out of scope
 Multiplayer, combat, crafting, survival meters and large-scale procedural quest generation.

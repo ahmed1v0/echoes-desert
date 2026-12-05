@@ -180,60 +180,127 @@ def drape(rings, tint, folds=0, segments=20):
     return garment
 
 
+def rounded_form(center, scales, tint):
+    form = t.creation.icosphere(subdivisions=2)
+    form.vertices *= scales
+    form.vertices += center
+    form.vertex_normals
+    return color(form, tint)
+
+
+def sew_strip(points, width, tint):
+    vertices = []
+    faces = []
+    for index, point in enumerate(points):
+        previous = np.array(points[max(0, index - 1)])
+        following = np.array(points[min(len(points) - 1, index + 1)])
+        dx, dy = (following - previous)[:2]
+        across = np.array([dy, -dx, 0]) / max(np.hypot(dx, dy), .001) * width * .5
+        vertices.extend([point - across, point + across])
+        if index:
+            a = 2 * (index - 1)
+            faces.extend([[a, a + 2, a + 1], [a + 1, a + 2, a + 3]])
+    strip = mesh(vertices, faces, tint)
+    strip.visual.material.doubleSided = True
+    return strip
+
+
+def join_details(parts, tint, double_sided=False):
+    vertices, faces, normals = [], [], []
+    offset = 0
+    for part in parts:
+        vertices.extend(part.vertices)
+        faces.extend(part.faces + offset)
+        normals.extend(part.vertex_normals)
+        offset += len(part.vertices)
+    combined = mesh(vertices, faces, tint)
+    combined.vertex_normals = np.array(normals)
+    combined.visual.material.doubleSided = double_sided
+    return combined
+
+
 # Meter-scale characters. The bone hierarchy is animated through glTF node transforms.
 for guide in [False, True]:
  s = scene()
- cloth = [91, 71, 56] if guide else [210, 194, 168]
- lining = [146, 119, 96] if guide else [183, 161, 135]
- scarf, skin, leather = [230, 218, 202], [161, 110, 81], [67, 49, 43]
+ cloth = [151, 90, 62] if guide else [55, 94, 101]
+ lining = [191, 148, 109] if guide else [56, 66, 61]
+ trim = [209, 173, 128] if guide else [170, 141, 98]
+ scarf = [218, 199, 169] if guide else [192, 172, 135]
+ skin = [111, 67, 49] if guide else [139, 91, 66]
+ leather = [79, 52, 39] if guide else [94, 65, 43]
+ features = [43, 31, 26]
  group(s, 'body')
  add(s, drape([
-     (.51, .265, .23, .02), (.63, .265, .205, .01), (.81, .221, .17, 0),
-     (1.02, .188, .126, 0), (1.25, .201, .145, .005), (1.39, .229, .133, 0),
-     (1.47, .184, .103, -.004), (1.49, .08, .075, 0)
- ], cloth, .092, 24), 'thobe', 'body')
+     (.50, .267, .223, .023), (.56, .263, .211, .024), (.68, .249, .194, .01),
+     (.83, .216, .158, 0), (.94, .191, .135, 0), (1.05, .184, .125, -.002),
+     (1.18, .194, .139, .003), (1.29, .214, .146, .002), (1.39, .228, .126, -.001),
+     (1.46, .172, .100, -.007), (1.49, .078, .071, 0)
+ ], cloth, .11, 32), 'thobe', 'body')
  add(s, drape([
-     (.508, .267, .233, .02), (.548, .269, .229, .018), (.566, .268, .227, .017)
- ], lining, .088, 24), 'hem_binding', 'body')
+     (.50, .270, .226, .023), (.528, .270, .223, .023), (.55, .265, .217, .024)
+ ], trim, .107, 32), 'hem_binding', 'body')
  add(s, drape([
-     (1.43, .098, .075, .05), (1.46, .075, .059, .058), (1.51, .071, .058, .012),
-     (1.53, .075, .059, .004)
- ], lining), 'collar', 'body')
- add(s, box([0, 1.32, .148], [.026, .19, .004], lining), 'front_placket', 'body')
- add(s, ball([0, 1.51, .006], [.069, .092, .064], skin), 'neck', 'body')
- head = ball([0, 1.638, .018], [.104, .141, .096], skin)
- head.vertex_normals
- add(s, head, 'head', 'body')
- add(s, ball([0, 1.742, -.006], [.127, .085, .124], scarf), 'headwrap', 'body')
- add(s, cylinder([0, 1.785, -.013], .123, .122, .021, [27, 24, 22], 20), 'agal', 'body')
- add(s, cylinder([0, 1.804, -.013], .119, .118, .016, [34, 30, 27], 20), 'agal_upper', 'body')
- rear = mesh([[-.12,1.746,-.06], [.12,1.746,-.06], [-.145,1.58,-.109], [.136,1.51,-.109],
-              [-.10,1.35,-.128], [.13,1.37,-.126], [.021,1.55,-.15], [-.026,1.35,-.163], [0,1.68,-.127]],
-             [[0,2,8], [0,8,1], [1,8,3], [8,2,6], [8,6,3], [2,4,6], [4,7,6], [7,5,6], [5,3,6]], scarf)
- rear.visual.material.doubleSided = True
- add(s, rear, 'scarf_back', 'body')
- add(s, ball([0, 1.654, .108], [.026, .035, .028], skin), 'nose', 'body')
+     (1.45, .103, .076, .038), (1.482, .077, .073, .011), (1.518, .077, .071, .005)
+ ], trim), 'collar', 'body')
+ add(s, sew_strip([(0, 1.445, .132), (.003, 1.315, .155), (.008, 1.15, .144), (.012, 1.072, .134)],
+                  .032, trim), 'front_seam', 'body')
+ add(s, drape([(.962, .195, .144, .001), (1.002, .193, .143, -.002),
+               (1.039, .188, .137, -.002)], leather, .023, 26), 'travel_belt', 'body')
+ face = [rounded_form([0, 1.51, .008], [.065, .089, .066], skin),
+         rounded_form([0, 1.645, .024], [.099, .135, .099], skin),
+         rounded_form([0, 1.650, .116], [.024, .036, .027], skin)]
+ add(s, join_details(face, skin), 'head_and_neck', 'body')
+ rear = mesh([[-.109,1.754,-.066], [0,1.76,-.121], [.113,1.744,-.068],
+              [-.146,1.62,-.109], [-.067,1.60,-.151], [.051,1.604,-.168], [.145,1.60,-.102],
+              [-.127,1.46,-.138], [-.057,1.48,-.16], [.051,1.466,-.181], [.12,1.452,-.119],
+              [-.076,1.357,-.125], [-.040,1.343,-.153], [.05,1.36,-.174], [.101,1.407,-.132]],
+             [[0,3,4], [0,4,1], [1,4,5], [1,5,2], [2,5,6], [3,7,8], [3,8,4], [4,8,9], [4,9,5],
+              [5,9,10], [5,10,6], [7,11,12], [7,12,8], [8,12,13], [8,13,9], [9,13,14], [9,14,10]], scarf)
+ wraps = [rounded_form([0, 1.752, -.005], [.125, .079, .123], scarf), rear]
+ facial_features = []
  for sign, label in [(-1, 'L'), (1, 'R')]:
-  add(s, ball([sign*.041, 1.682, .106], [.020, .006, .007], [60, 42, 35]), 'eye_'+label, 'body')
-  fold = mesh([[sign*.101,1.757,.070], [sign*.126,1.732,-.045], [sign*.142,1.49,-.077], [sign*.114,1.581,.068]], [[0,1,2],[0,2,3]], scarf)
-  fold.visual.material.doubleSided = True
-  add(s, fold, 'scarf_fold_'+label, 'body')
+  facial_features.extend([ball([sign*.039, 1.679, .116], [.015, .005, .006], features),
+                          ball([sign*.039, 1.696, .112], [.021, .0045, .005], features)])
+  wraps.append(mesh([[sign*.082,1.771,.076], [sign*.129,1.733,-.038], [sign*.143,1.52,-.081],
+                     [sign*.120,1.552,.056], [sign*.116,1.674,.084], [sign*.135,1.641,.008]],
+                    [[0,1,5], [0,5,4], [4,5,3], [5,2,3], [1,2,5]], scarf))
 
   group(s, 'leg_'+label, 'body', (sign*.095, .84, 0))
-  add(s, drape([(-.427,.066,.065,0),(-.31,.076,.076,0),(0,.097,.094,0)], lining), 'trouser_'+label, 'leg_'+label)
+  add(s, drape([(-.428,.063,.065,0),(-.31,.076,.078,0),(-.12,.093,.09,.002),(0,.097,.094,0)], lining, .07), 'trouser_'+label, 'leg_'+label)
   group(s, 'shin_'+label, 'leg_'+label, (0, -.415, .012))
-  add(s, drape([(-.33,.047,.046,0),(-.19,.065,.069,-.012), (0,.067,.067,0)], lining), 'lower_leg_'+label, 'shin_'+label)
-  add(s, ball([0,-.355,.045],[.068,.067,.126],leather), 'boot_'+label, 'shin_'+label)
-  add(s, ball([0,-.385,.047],[.069,.032,.128],[43, 34, 30]), 'sole_'+label, 'shin_'+label)
+  add(s, drape([(-.33,.050,.049,0),(-.23,.054,.059,-.009),(-.10,.067,.071,-.011),(0,.067,.067,0)], lining, .08), 'lower_leg_'+label, 'shin_'+label)
+  add(s, rounded_form([0,-.350,.046],[.068,.066,.125],leather), 'boot_'+label, 'shin_'+label)
+  add(s, rounded_form([0,-.385,.047],[.069,.032,.127],[43, 34, 30]), 'sole_'+label, 'shin_'+label)
 
   group(s, 'arm_'+label, 'body', (sign*.207, 1.414, .007))
-  add(s, drape([(-.26,.061,.062,0),(-.13,.074,.070,0),(0,.084,.080,0),(.058,.047,.052,0)], cloth), 'sleeve_'+label, 'arm_'+label)
+  add(s, drape([(-.26,.060,.063,0),(-.18,.068,.067,-.005),(-.076,.082,.076,-.005),(0,.083,.081,0),(.057,.043,.054,.001)], cloth, .09, 24), 'sleeve_'+label, 'arm_'+label)
   group(s, 'elbow_'+label, 'arm_'+label, (0, -.239, 0))
-  add(s, drape([(-.21,.043,.045,.013),(-.11,.058,.054,.01),(0,.064,.063,0)], cloth), 'forearm_'+label, 'elbow_'+label)
-  add(s, drape([(-.211,.044,.046,.013),(-.183,.049,.05,.012)], lining, .015, 16), 'cuff_'+label, 'elbow_'+label)
-  add(s, ball([0,-.251,.020],[.042,.065,.039],skin), 'hand_'+label, 'elbow_'+label)
+  add(s, drape([(-.21,.043,.045,.013),(-.135,.051,.052,.011),(-.06,.061,.059,.006),(0,.062,.064,0)], cloth, .07), 'forearm_'+label, 'elbow_'+label)
+  add(s, drape([(-.216,.045,.047,.013),(-.186,.050,.050,.012)], trim, .032, 18), 'cuff_'+label, 'elbow_'+label)
+  add(s, rounded_form([0,-.249,.022],[.040,.061,.038],skin), 'hand_'+label, 'elbow_'+label)
+
+ add(s, join_details(wraps, scarf, double_sided=True), 'scarf_wrap', 'body')
+ band = [37, 30, 27] if guide else [73, 63, 49]
+ add(s, drape([(1.783, .116, .112, -.009), (1.791, .121, .117, -.009), (1.800, .117, .114, -.009),
+              (1.808, .119, .113, -.008), (1.816, .114, .107, -.008)], band, .02, 32), 'head_band', 'body')
  if guide:
-  add(s, cylinder([.31,.575,.044],.020,.018,1.16,[100,71,44]), 'staff', 'body')
+  facial_features.append(rounded_form([0, 1.577, .087], [.072, .060, .046], features))
+  add(s, cylinder([.035,-.531,.056],.022,.016,1.12,[111,78,52],14), 'walking_staff', 'elbow_R')
+  add(s, cylinder([.035,-.231,.056],.023,.024,.114,trim,14), 'staff_grip', 'elbow_R')
+ else:
+  add(s, drape([(1.032,.102,.067,-.190),(1.052,.135,.090,-.193),(1.093,.149,.102,-.196),
+                (1.226,.148,.107,-.201),(1.302,.138,.093,-.193),(1.334,.101,.070,-.182),
+                (1.347,.038,.037,-.173),(1.350,.002,.002,-.172)], [109,79,55], .035, 24), 'trail_pack', 'body')
+  add(s, drape([(1.217,.151,.109,-.203),(1.246,.153,.111,-.204),(1.303,.143,.099,-.195),
+                (1.337,.105,.075,-.179),(1.355,.039,.042,-.170),(1.360,.002,.002,-.170)], [170,124,75], .036, 24), 'pack_flap', 'body')
+  straps = [sew_strip([(sign*.115,1.436,-.119),(sign*.138,1.477,.002),(sign*.140,1.416,.112),
+                       (sign*.111,1.267,.136),(sign*.107,1.098,.129)], .036, leather) for sign in [-1, 1]]
+  straps.append(sew_strip([(-.110,1.239,.15),(0,1.217,.17),(.113,1.208,.152)], .025, leather))
+  straps.extend(sew_strip([(sign*.073,1.325,-.269),(sign*.077,1.276,-.304),(sign*.079,1.208,-.305),
+                           (sign*.078,1.125,-.291),(sign*.067,1.068,-.274)], .026, leather) for sign in [-1, 1])
+  add(s, join_details(straps, leather, double_sided=True), 'pack_harness', 'body')
+  add(s, rounded_form([-.182,1.001,-.083],[.062,.086,.057],[166,112,62]), 'trail_flask', 'body')
+ add(s, join_details(facial_features, features), 'facial_features', 'body')
  name='bedouin_guide' if guide else 'bedouin_player';save(s,name)
  # Inject glTF animation channels for articulated node rotations and body bob.
  path=M/(name+'.glb'); raw=path.read_bytes(); jl,jt=struct.unpack_from('<II',raw,12); g=json.loads(raw[20:20+jl]); bl,bt=struct.unpack_from('<II',raw,20+jl); buf=bytearray(raw[28+jl:28+jl+bl]); nodes={n.get('name'):i for i,n in enumerate(g['nodes'])};
@@ -285,11 +352,43 @@ def compressed_texture(image, path):
     path.write_bytes(header + b''.join(levels))
 
 
-for name,base in [('sand',[191,112,67]),('sandstone',[157,77,45]),('woven_cloth',[220,211,190])]:
- n=256; yy,xx=np.mgrid[0:n,0:n]; noise=rng.normal(0,4,(n,n)); wave1=5*np.sin(2*np.pi*(yy/n*8+ .15*np.sin(xx/n*2*np.pi))) if name=='sandstone' else 3*np.sin(xx*2*np.pi/8)*np.sin(yy*2*np.pi/8); a=np.clip(np.array(base)[None,None,:]+(noise+wave1)[:,:,None],0,255).astype('uint8')
- image = Image.fromarray(a)
- image.save(ROOT/'assets/textures'/f'{name}.png')
- compressed_texture(image, ROOT/'assets/textures'/f'{name}.dds')
+def tile_noise(random, size, columns, rows):
+    lattice = random.uniform(-1, 1, (rows, columns))
+    y, x = np.mgrid[0:size, 0:size] / size
+    x *= columns
+    y *= rows
+    left, top = x.astype(int), y.astype(int)
+    right, bottom = (left + 1) % columns, (top + 1) % rows
+    horizontal, vertical = x - left, y - top
+    horizontal = horizontal**2 * (3 - 2 * horizontal)
+    vertical = vertical**2 * (3 - 2 * vertical)
+    a = lattice[top, left] * (1 - horizontal) + lattice[top, right] * horizontal
+    b = lattice[bottom, left] * (1 - horizontal) + lattice[bottom, right] * horizontal
+    return a * (1 - vertical) + b * vertical
+
+
+def sandstone_texture(size):
+    random = np.random.default_rng(87)
+    beds = tile_noise(random, size, 8, 23)
+    grains = tile_noise(random, size, 35, 64)
+    pitting = np.maximum(tile_noise(random, size, 89, 81), .15) - .15
+    flecks = random.uniform(-1, 1, (size, size))
+    mineral = beds * 27 + grains * 15 - pitting * 37 + flecks * 5
+    return np.clip(np.stack([156 + mineral, 100 + mineral * .85, 72 + mineral * .74], axis=-1), 0, 255).astype('uint8')
+
+
+for name, base in [('sand', [191, 112, 67]), ('sandstone', [157, 77, 45]), ('woven_cloth', [220, 211, 190])]:
+    size = 256
+    noise = rng.normal(0, 4, (size, size))
+    if name == 'sandstone':
+        pixels = sandstone_texture(size)
+    else:
+        y, x = np.mgrid[0:size, 0:size]
+        weave = 3 * np.sin(x * 2 * np.pi / 8) * np.sin(y * 2 * np.pi / 8)
+        pixels = np.clip(np.array(base)[None, None, :] + (noise + weave)[:, :, None], 0, 255).astype('uint8')
+    image = Image.fromarray(pixels)
+    image.save(ROOT/'assets/textures'/f'{name}.png')
+    compressed_texture(image, ROOT/'assets/textures'/f'{name}.dds')
 # quiet seamless-ish wind loop, generated audio, no recordings
 sr=22050; n=sr*8; freqs=np.fft.rfftfreq(n,1/sr); spec=(rng.normal(size=len(freqs))+1j*rng.normal(size=len(freqs)))*np.exp(-freqs/550)*np.minimum(freqs/25,1); a=np.fft.irfft(spec,n);a=a/max(abs(a))*.16
 with wave.open(str(ROOT/'assets/audio/desert_wind.wav'),'wb') as w:w.setparams((1,2,sr,0,'NONE','not compressed'));w.writeframes((a*32767).astype('<i2').tobytes())

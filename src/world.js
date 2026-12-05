@@ -30,11 +30,12 @@ export function canStand(x, z, obstacles) {
     (x - cx) ** 2 + (z - cz) ** 2 < (radius + playerRadius) ** 2);
 }
 
-function decorateCharacter(character, scarf) {
+function decorateCharacter(character, wrap, cloth) {
   character.traverse(node => {
     if (!node.isMesh) return;
     node.castShadow = node.receiveShadow = true;
-    if (/^(headwrap|scarf)/.test(node.name)) node.material = scarf;
+    if (node.name === 'scarf_wrap') node.material = wrap;
+    else if (/^(thobe|sleeve_|forearm_)/.test(node.name)) node.material = cloth;
   });
 }
 
@@ -105,7 +106,13 @@ export async function loadWorld(scene, materials) {
         if (!node.isMesh) return;
         node.castShadow = !spec.backdrop;
         node.receiveShadow = true;
-        if (isSandstone) node.material = spec.backdrop ? materials.distantRock : materials.sandstone;
+        if (isSandstone) {
+          if (!node.geometry.hasAttribute('normal')) node.geometry.computeVertexNormals();
+          node.material = spec.backdrop ? materials.distantRock : materials.sandstone;
+        } else if (spec.model === 'trail_tent' && node.name.startsWith('woven_bay_')) {
+          if (!node.geometry.hasAttribute('normal')) node.geometry.computeVertexNormals();
+          node.material = materials.tentCloth;
+        }
         if (level === detail && spec !== world.guide && !spec.backdrop) cameraMeshes.push(node);
       });
     }
@@ -132,7 +139,7 @@ export async function loadWorld(scene, materials) {
       });
     }
     if (spec === world.guide) {
-      decorateCharacter(object, materials.scarf);
+      decorateCharacter(object, materials.guideWrap, materials.guideCloth);
       object.rotation.y = -Math.PI / 4;
       guide = new THREE.AnimationMixer(object);
       guide.clipAction(THREE.AnimationClip.findByName(animations, 'Idle')).play();
@@ -144,7 +151,7 @@ export async function loadWorld(scene, materials) {
   const [x, z] = world.spawn;
   player.position.set(x, groundHeight(x, z), z);
   player.rotation.y = Math.PI;
-  decorateCharacter(player, materials.scarf);
+  decorateCharacter(player, materials.playerWrap, materials.playerCloth);
   scene.add(player);
   scene.updateMatrixWorld(true);
   return { player, animations, guide, guideGreeting, obstacles, cameraMeshes, staticCameraMeshes: true, terrain };

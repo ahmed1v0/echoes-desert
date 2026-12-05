@@ -7,7 +7,7 @@ A quiet exploration story told through the valley, its guide and fragments disco
 The documented first chapter uses a guide NPC to introduce the valley and direct the player toward three landmarks and a lookout.
 
 ## Chapter One Echoes
-Three fictional fragments are associated with red cloth and stones near the camp, the sandstone arch, and the lookout ridge. Press `E` nearby to read a memory and `J` to reopen the journal. The fragments are written in Arabic and English and use a short sound cue. Audio recordings and longer story scenes are future options.
+Three fictional fragments are associated with red cloth and stones near the camp, the sandstone arch, and the lookout ridge. Press `E` nearby to read a memory and `J` to reopen the journal. Each fragment is written in Arabic and English and has a replayable soundscape. The camp plays cloth in a breeze, the arch plays footsteps under sandstone, and the ridge plays stones set down in the wind.
 
 Echoes should be concise, optional and meaningful. Avoid long interruptions to exploration.
 

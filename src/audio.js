@@ -7,6 +7,7 @@ const volumes = {
   valley_score: .23,
   step_sand: .26,
   step_stone: .22,
+  horse_hoof: .31,
   discovery: .28,
   echo_memory: .30,
   lookout_arrival: .44,
@@ -58,8 +59,9 @@ export function createAudio(guidePosition, preferences) {
   const { listener } = context;
   const hasListenerParams = Boolean(listener.positionX && listener.forwardX);
   let stride = 0;
+  let wasMounted = false;
 
-  function play(name, { loop = false, rate = 1, level = 1, destination = effects } = {}) {
+  function play(name, { loop = false, rate = 1, volume = volumes[name], destination = effects } = {}) {
     const buffer = buffers.get(name);
     if (!buffer || context.state !== 'running') return;
     const voice = context.createBufferSource();
@@ -67,19 +69,28 @@ export function createAudio(guidePosition, preferences) {
     voice.loop = loop;
     voice.playbackRate.value = rate;
     const gain = context.createGain();
-    gain.gain.value = volumes[name] * level;
+    gain.gain.value = volume;
     voice.connect(gain);
     gain.connect(destination);
     voice.onended = () => { voice.disconnect(); gain.disconnect(); };
     voice.start();
+    return { voice, gain };
+  }
+
+  async function loadSound(name, signal) {
+    const url = asset(`audio/${name}.wav`);
+    if (!url) return;
+    const response = await fetch(url, { signal });
+    if (!response.ok) return;
+    const buffer = await context.decodeAudioData(await response.arrayBuffer());
+    if (!signal.aborted) buffers.set(name, buffer);
   }
 
   context.resume().then(async () => {
     if (loading.signal.aborted) return;
     await Promise.all(Object.keys(volumes).map(async name => {
       try {
-        const response = await fetch(asset(`audio/${name}.wav`), { signal: loading.signal });
-        if (response.ok) buffers.set(name, await context.decodeAudioData(await response.arrayBuffer()));
+        await loadSound(name, loading.signal);
       } catch (error) {
         if (!loading.signal.aborted) console.warn('تعذّر تحميل أحد أصوات اللعبة.', error);
       }
@@ -90,7 +101,7 @@ export function createAudio(guidePosition, preferences) {
   }).catch(() => {});
 
   return {
-    update(dt, speed, player, camera) {
+    update(dt, speed, player, camera, mounted = false) {
       if (context.state !== 'running') return;
       const time = context.currentTime;
       camera.getWorldDirection(forward);
@@ -106,21 +117,53 @@ export function createAudio(guidePosition, preferences) {
         listener.setPosition?.(camera.position.x, camera.position.y, camera.position.z);
         listener.setOrientation?.(forward.x, forward.y, forward.z, up.x, up.y, up.z);
       }
+      if (mounted !== wasMounted) {
+        stride = .17;
+        wasMounted = mounted;
+      }
       if (speed < .14) {
         stride = .17;
         return;
       }
       stride += speed * dt;
       const pace = MathUtils.clamp((speed - 2.8) / 3.5, 0, 1);
-      const spacing = .81 + .33 * pace;
+      const spacing = mounted ? .76 + speed * .063 : .81 + .33 * pace;
       if (stride < spacing) return;
       stride %= spacing;
-      play(isStoneFooting(player.x, player.z) ? 'step_stone' : 'step_sand', {
-        rate: .92 + Math.random() * .16, level: .75 + .25 * pace
+      const stone = isStoneFooting(player.x, player.z);
+      const sound = mounted ? 'horse_hoof' : stone ? 'step_stone' : 'step_sand';
+      play(sound, {
+        rate: .92 + Math.random() * .16,
+        volume: volumes[sound] * (mounted && !stone ? .72 : .75 + .25 * pace)
       });
     },
     discovery() { play('discovery'); },
     echo() { play('echo_memory', { destination: interfaceEffects }); },
+    async playEchoAudio(name, signal, onEnded) {
+      try {
+        if (context.state !== 'running') await context.resume();
+        if (signal.aborted || loading.signal.aborted) return false;
+        if (!buffers.has(name)) await loadSound(name, signal);
+        if (signal.aborted || loading.signal.aborted) return false;
+
+        const playback = play(name, { volume: .76, destination: interfaceEffects });
+        if (!playback) return false;
+        const { voice, gain } = playback;
+        const stop = () => {
+          const now = context.currentTime;
+          gain.gain.setTargetAtTime(0, now, .008);
+          voice.stop(now + .04);
+        };
+        signal.addEventListener('abort', stop, { once: true });
+        voice.addEventListener('ended', () => {
+          signal.removeEventListener('abort', stop);
+          if (!signal.aborted) onEnded();
+        }, { once: true });
+        return true;
+      } catch {
+        return false;
+      }
+    },
     arrive() { play('lookout_arrival', { destination: interfaceEffects }); },
     panel() { play('panel_open', { destination: interfaceEffects }); },
     guide() { play('guide_cloth', { destination: guide }); },

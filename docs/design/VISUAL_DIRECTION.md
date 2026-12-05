@@ -3,7 +3,7 @@
 ## Desired identity
 A stylized but grounded desert adventure: warm sandstone, readable silhouettes, natural forms and cinematic scale. The environment should feel authored, not like a generic procedural landscape.
 
-Chapter One separates warm close sandstone and cooler shadow from lavender dust and muted distant cliffs. Wind patterns vary the sand at ground level. Weathering bends the strata across the scene, and the woven cloth pattern softens at distance. The player and guide retain their original rigs, with revised drapery and seam details.
+Chapter One is lit by low, warm dawn light with cool shadows and blue haze in the distance. Smooth rock shading, thin strata and wind ripples bring out the relief in the valley. The traveler wears a teal coat and trail pack. The guide wears a copper robe and carries a staff. Both models use the existing articulated rigs and woven material detail. Rust-red cloth marks the Echoes.
 
 ## Art principles
 - Use a coherent palette derived from desert stone, sand, sky and sparse vegetation.

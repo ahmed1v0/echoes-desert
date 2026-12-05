@@ -35,6 +35,15 @@ def step(surface):
     return impact * (filtered_noise(time, 2250) * .56 + tap * .22)
 
 
+def hoof():
+    time = timeline(.19)
+    attack = 1 - np.exp(-time * 370)
+    body = .42 * np.sin(2 * np.pi * 112 * time) * np.exp(-time * 44)
+    rim = .19 * np.sin(2 * np.pi * 336 * time) * np.exp(-time * 98)
+    grit = .38 * filtered_noise(time, 1250) * np.exp(-time * 29)
+    return attack * (body + rim + grit) * np.clip((time[-1] - time) / .024, 0, 1)
+
+
 def chime():
     time = timeline(1.5)
     tone = np.zeros_like(time)
@@ -95,6 +104,45 @@ def panel_open():
     return .13 * envelope * np.sin(phase)
 
 
+def fade_memory(time, samples):
+    return samples * np.minimum(time / .16, 1) * np.clip((time[-1] - time) / .7, 0, 1)
+
+
+def memory_camp_thread():
+    time = timeline(5.2)
+    breeze = .23 * filtered_noise(time, 480) * (.68 + .32 * np.sin(2 * np.pi * .62 * time))
+    flutter = sum(np.exp(-((time - offset) / width)**2) for offset, width in
+                  [(.48, .12), (.72, .08), (1.1, .16), (3.65, .18), (3.93, .10)])
+    cloth = .38 * filtered_noise(time, 1600) * flutter
+    notes = [(1.2, 220, .18), (1.86, 329.63, .13), (2.72, 440, .10), (3.46, 329.63, .08)]
+    return fade_memory(time, breeze + cloth + soft_tones(time, notes, 1.65))
+
+
+def memory_arch_shadow():
+    time = timeline(5.6)
+    steps = np.zeros_like(time)
+    for offset, weight in [(.62, .58), (1.26, .69), (1.93, .64), (2.58, .55), (3.26, .48)]:
+        footfall = step('sand') * weight
+        for delay, level in [(0, 1), (.17, .26), (.31, .11)]:
+            start = round((offset + delay) * RATE)
+            steps[start:start + len(footfall)] += footfall * level
+    shade = .17 * filtered_noise(time, 320) * (.72 + .28 * np.cos(2 * np.pi * .31 * time))
+    notes = [(1.13, 164.81, .13), (2.28, 246.94, .11), (3.46, 293.66, .095), (4.1, 329.63, .07)]
+    return fade_memory(time, steps + shade + soft_tones(time, notes, 1.5))
+
+
+def memory_ridge_stones():
+    time = timeline(6.2)
+    taps = np.zeros_like(time)
+    for offset, pitch, weight in [(.63, 355, .21), (.81, 486, .12), (1.45, 303, .21)]:
+        elapsed = np.maximum(0, time - offset)
+        impact = (1 - np.exp(-elapsed * 190)) * np.exp(-elapsed * 29)
+        taps += weight * impact * (np.sin(2 * np.pi * pitch * elapsed) + .34 * np.sin(2 * np.pi * pitch * 2.6 * elapsed))
+    gust = .34 * filtered_noise(time, 660) * (.24 + .76 * np.exp(-((time - 3.5) / 1.22)**2))
+    notes = [(1.84, 196, .17), (2.43, 293.66, .13), (3.28, 392, .10), (4.19, 587.33, .075)]
+    return fade_memory(time, taps + gust + soft_tones(time, notes, 1.45))
+
+
 if __name__ == '__main__':
     write('step_sand', step('sand'))
     write('step_stone', step('stone'))
@@ -104,3 +152,7 @@ if __name__ == '__main__':
     write('echo_memory', echo_memory())
     write('lookout_arrival', lookout_arrival())
     write('panel_open', panel_open())
+    write('memory_camp_thread', memory_camp_thread())
+    write('memory_arch_shadow', memory_arch_shadow())
+    write('memory_ridge_stones', memory_ridge_stones())
+    write('horse_hoof', hoof())
