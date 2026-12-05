@@ -2,84 +2,98 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="أصداء الصحراء، مغامرة استكشاف ثلاثية الأبعاد في وادٍ خيالي مستوحى من وادي رم.">
+  <meta name="theme-color" content="#211915">
   <link rel="icon" href="data:,">
-  <title>أصداء الصحراء</title>
-  <script type="module" crossorigin src="./assets/index-Cj9usPh2.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-BG5iyuHm.css">
+  <link rel="stylesheet" href="./landing.css">
+  <title>أصداء الصحراء | Echoes of the Desert</title>
 </head>
 <body>
-  <div id="viewport" aria-hidden="true"></div>
-  <main id="launch">
-    <div class="title-block">
-      <p class="location">الأردن · وادي رم</p>
-      <h1><span lang="en" dir="ltr">ECHOES OF THE DESERT</span>أصداء الصحراء</h1>
-      <button id="play" type="button">العب منفردًا</button>
-      <p id="load" role="status"></p>
-    </div>
-  </main>
-  <div id="game" hidden>
-    <aside id="hud">
-      <strong id="objective">تحدّث إلى الدليل</strong>
-      <div id="progress" aria-label="تقدّم المهمة"></div>
-      <button id="clueBtn" type="button" aria-controls="dialog" aria-expanded="false" hidden>
-        عرض وصف الطريق <kbd>Q</kbd>
-      </button>
-      <button id="settingsBtn" type="button" aria-controls="settings" aria-expanded="false">الإعدادات</button>
-    </aside>
-    <div id="message" role="status"></div>
-    <div id="prompt"></div>
-    <div id="controls">
-      الحركة <kbd>W A S D</kbd> <span>·</span>
-      النظر بالفأرة أو الأسهم <span>·</span>
-      <span id="sprintHint"></span> <kbd>Shift</kbd> <span>·</span>
-      الحديث <kbd>E</kbd> <span>·</span>
-      الوصف <kbd>Q</kbd>
-    </div>
-    <nav id="mobileControls" aria-label="عناصر التحكم باللمس">
-      <div class="touch-pad" aria-label="الحركة">
-        <button type="button" class="move up" data-key="KeyW" aria-label="التقدم">▲</button>
-        <button type="button" class="move left" data-key="KeyA" aria-label="التحرك يسارًا">◀</button>
-        <button type="button" class="move down" data-key="KeyS" aria-label="التراجع">▼</button>
-        <button type="button" class="move right" data-key="KeyD" aria-label="التحرك يمينًا">▶</button>
-      </div>
-      <div class="touch-actions">
-        <button type="button" id="touchSprint" data-key="ShiftLeft" aria-pressed="false">ركض</button>
-        <button type="button" id="touchTalk">تحدّث</button>
-      </div>
-      <p>اسحب على المشهد للنظر</p>
+  <header class="masthead">
+    <a class="brand" href="./" aria-label="أصداء الصحراء · Echoes of the Desert">
+      <span lang="ar" data-lang="ar">أصداء الصحراء</span><span lang="en" data-lang="en" hidden>Echoes of the Desert</span>
+    </a>
+    <nav aria-label="اللغة · Language">
+      <button type="button" data-locale="ar" lang="ar" aria-pressed="true">العربية</button>
+      <button type="button" data-locale="en" lang="en" aria-pressed="false">English</button>
     </nav>
-    <button id="look" type="button" hidden>استئناف النظر بالفأرة</button>
-    <section id="dialog" class="game-panel" hidden role="dialog" aria-modal="true" aria-labelledby="missionTitle">
-      <p class="location">حديث الدليل</p>
-      <h2 id="missionTitle"></h2>
-      <p id="intro"></p>
-      <ol id="clues"></ol>
-      <p id="lastClue"></p>
-      <button id="close" type="button">متابعة الاستكشاف <kbd>Q</kbd></button>
-    </section>
-    <section id="settings" class="game-panel" hidden role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
-      <h2 id="settingsTitle">إعدادات التحكم</h2>
-      <div class="settings-fields">
-        <div>
-          <label for="mouseSensitivity">حساسية الفأرة</label>
-          <output id="sensitivityValue" for="mouseSensitivity" aria-hidden="true"></output>
-          <input id="mouseSensitivity" type="range">
+  </header>
+  <main>
+    <section class="hero">
+      <div class="hero-image" aria-hidden="true"></div>
+      <div class="hero-inner">
+        <div data-lang="ar">
+          <p class="eyebrow">الفصل الأول · تجربة قابلة للعب</p>
+          <h1>أصداء<br>الصحراء</h1>
+          <p class="lede">اتبع وصف الدليل واقرأ معالم الوادي. كلّما اقتربت من المطلّ، انكشف أمامك الطريق الذي سلكته.</p>
+          <div class="hero-actions"><a class="play" href="./play/?lang=ar">العب الفصل الأول</a><a href="#trailer">شاهد المقطع</a></div>
+          <p class="platform">لأجهزة الكمبيوتر · لوحة مفاتيح وفأرة · WebGL 2</p>
         </div>
-        <div>
-          <label for="sprintMode">طريقة الركض</label>
-          <select id="sprintMode">
-            <option value="hold">الضغط المطوّل</option>
-            <option value="toggle">الضغط للتبديل</option>
-          </select>
+        <div data-lang="en" hidden>
+          <p class="eyebrow">Chapter One · Playable demo</p>
+          <h1>Echoes of<br>the Desert</h1>
+          <p class="lede">Follow the guide and learn to read the valley. As you approach the lookout, the trail you walked comes into view below.</p>
+          <div class="hero-actions"><a class="play" href="./play/?lang=en">Play Chapter One</a><a href="#trailer">Watch gameplay</a></div>
+          <p class="platform">Desktop · Keyboard and mouse · WebGL 2</p>
         </div>
       </div>
-      <p id="settingsStatus" role="status"></p>
-      <div class="settings-actions">
-        <button id="closeSettings" type="button">متابعة الاستكشاف</button>
-        <button id="resetControls" type="button">استعادة الإعدادات الافتراضية</button>
-      </div>
     </section>
-  </div>
+    <section class="content" aria-labelledby="trailer-heading-ar">
+      <div class="feature" id="trailer">
+        <div data-lang="ar">
+          <p class="eyebrow">لقطات من اللعبة</p>
+          <h2 id="trailer-heading-ar">من المخيّم إلى المطلّ</h2>
+          <p>ابحث عن ثلاث علامات بين الحجر والرمل. وفي الطريق، تكشف قطع القماش الحمراء عن ذكريات قصيرة يمكنك قراءتها في سجلّ الأصداء.</p>
+        </div>
+        <div data-lang="en" hidden>
+          <p class="eyebrow">In-game footage</p>
+          <h2 id="trailer-heading-en">From camp to lookout</h2>
+          <p>Find three landmarks between sandstone and sand. Along the way, red cloth marks short memories you can revisit in the Echoes journal.</p>
+        </div>
+        <video controls playsinline preload="metadata" poster="./media/valley.jpg" aria-label="أصداء الصحراء · Chapter One gameplay">
+          <source src="./media/chapter-one.webm" type="video/webm">
+          <track kind="captions" label="العربية" srclang="ar" src="./media/chapter-one.ar.vtt">
+          <track kind="captions" label="English" srclang="en" src="./media/chapter-one.en.vtt">
+        </video>
+      </div>
+      <div class="gallery">
+        <figure>
+          <img src="./media/arch.jpg" alt="" width="1280" height="720" loading="lazy">
+          <figcaption data-lang="ar">القوس الحجري في قلب الوادي</figcaption>
+          <figcaption data-lang="en" hidden>The sandstone arch in the valley</figcaption>
+        </figure>
+        <figure>
+          <img src="./media/ridge.jpg" alt="" width="1280" height="720" loading="lazy">
+          <figcaption data-lang="ar">الصعود من الصخرة المشقوقة</figcaption>
+          <figcaption data-lang="en" hidden>The climb beyond the split rock</figcaption>
+        </figure>
+      </div>
+      <section class="play-info">
+        <div data-lang="ar">
+          <h2>قبل اللعب</h2>
+          <p>افتح اللعبة على كمبيوتر يدعم WebGL 2. تتحرك بمفاتيح <kbd>W A S D</kbd> وتنظر بالفأرة أو الأسهم. اضغط <kbd>E</kbd> للتفاعل، و<kbd>Q</kbd> للوصف، و<kbd>F</kbd> لمعرفة الاتجاه، و<kbd>J</kbd> للسجلّ، و<kbd>P</kbd> للإيقاف المؤقت.</p>
+          <p>هذه تجربة خيالية مستوحاة من وادي رم. تُحفظ تفضيلاتك وتقدّمك في هذا المتصفّح. لا تجمع اللعبة بيانات استخدام ولا تتطلّب حسابًا.</p>
+        </div>
+        <div data-lang="en" hidden>
+          <h2>Before you play</h2>
+          <p>Open the game on a desktop with WebGL 2. Move with <kbd>W A S D</kbd> and look with the mouse or arrow keys. Press <kbd>E</kbd> to interact, <kbd>Q</kbd> for clues, <kbd>F</kbd> for a bearing, <kbd>J</kbd> for the journal, and <kbd>P</kbd> to pause.</p>
+          <p>This is a fictional adventure inspired by Wadi Rum. Preferences and progress are stored in this browser. The game collects no usage analytics and requires no account.</p>
+        </div>
+        <div class="action-panel">
+          <a class="play" data-lang="ar" href="./play/?lang=ar">العب الفصل الأول</a>
+          <a class="play" data-lang="en" href="./play/?lang=en" hidden>Play Chapter One</a>
+          <p class="version" dir="ltr">Demo v0.6.0</p>
+        </div>
+      </section>
+    </section>
+  </main>
+  <footer>
+    <span data-lang="ar">أصداء الصحراء · الفصل الأول</span>
+    <span data-lang="en" hidden>Echoes of the Desert · Chapter One</span>
+    <a href="./play/THIRD_PARTY_NOTICES.txt" data-lang="ar">تراخيص برمجيات الطرف الثالث</a>
+    <a href="./play/THIRD_PARTY_NOTICES.txt" data-lang="en" hidden>Third-party software notices</a>
+  </footer>
+  <script type="module" src="./landing.js"></script>
 </body>
 </html>
