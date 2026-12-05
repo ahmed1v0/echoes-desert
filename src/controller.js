@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { canStand, groundHeight } from './world.js';
 
 const { clamp, damp } = THREE.MathUtils;
 const moveKeys = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft', 'ShiftRight',
@@ -16,7 +15,7 @@ const ridingPose = [
 ];
 
 export function createController(camera, {
-  player, animations, obstacles, cameraMeshes, staticCameraMeshes = false
+  player, animations, canStand, groundHeight, cameraMeshes, staticCameraMeshes = false
 }, preferences) {
   const mixer = new THREE.AnimationMixer(player);
   const actions = new Map(animations.map(clip => [clip.name, mixer.clipAction(clip)]));
@@ -93,9 +92,9 @@ export function createController(camera, {
     const forwardZ = Math.cos(horseYaw) * .82;
     const sideX = Math.cos(horseYaw) * .20;
     const sideZ = -Math.sin(horseYaw) * .20;
-    return canStand(x, z, obstacles) &&
-      canStand(x + forwardX, z + forwardZ, obstacles) && canStand(x - forwardX, z - forwardZ, obstacles) &&
-      canStand(x + sideX, z + sideZ, obstacles) && canStand(x - sideX, z - sideZ, obstacles);
+    return canStand(x, z) &&
+      canStand(x + forwardX, z + forwardZ) && canStand(x - forwardX, z - forwardZ) &&
+      canStand(x + sideX, z + sideZ) && canStand(x - sideX, z - sideZ);
   }
 
   function seatRider() {
@@ -136,8 +135,8 @@ export function createController(camera, {
     for (const side of [-1, 1]) {
       const landX = x + sideX * side;
       const landZ = z + sideZ * side;
-      if (!canStand(landX, landZ, obstacles) ||
-          !canStand(x + sideX * side * .5, z + sideZ * side * .5, obstacles)) continue;
+      if (!canStand(landX, landZ) ||
+          !canStand(x + sideX * side * .5, z + sideZ * side * .5)) continue;
       stop();
       horse = undefined;
       player.position.set(landX, groundHeight(landX, landZ), landZ);
@@ -196,9 +195,9 @@ export function createController(camera, {
     const nextZ = z + velocity.y * dt;
     const zFirst = Math.abs(velocity.y) > Math.abs(velocity.x);
     // Slide along the free axis with the largest intended travel taking priority.
-    if (zFirst && canStand(x, nextZ, obstacles)) player.position.z = nextZ;
-    if (canStand(nextX, player.position.z, obstacles)) player.position.x = nextX;
-    if (!zFirst && canStand(player.position.x, nextZ, obstacles)) player.position.z = nextZ;
+    if (zFirst && canStand(x, nextZ)) player.position.z = nextZ;
+    if (canStand(nextX, player.position.z)) player.position.x = nextX;
+    if (!zFirst && canStand(player.position.x, nextZ)) player.position.z = nextZ;
     player.position.y = groundHeight(player.position.x, player.position.z);
     const speed = Math.hypot(player.position.x - x, player.position.z - z) / dt;
     if (speed > .12) {
@@ -236,6 +235,10 @@ export function createController(camera, {
     isMounted() { return horse !== undefined; },
     isSprinting,
     viewYaw() { return yaw; },
+    centerView() {
+      yaw = player.rotation.y - Math.PI;
+      pitch = .28;
+    },
     setKey(code, down, source = 'keyboard') {
       if (!moveKeys.includes(code)) return false;
       const pressed = source === 'touch' ? touchKeys : keys;

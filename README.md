@@ -41,6 +41,7 @@ The production output is in `dist/` and can be hosted by any static HTTP server.
 
 - **W A S D** to move. Hold **Shift** to sprint by default, or tap **Shift** to toggle sprint in the optional mode.
 - Move the **mouse** or use the **arrow keys** to look around. Click the scene or select **استئناف النظر بالفأرة** to capture the mouse.
+- Press **C** to center the camera behind the character.
 - Open **Settings** to switch languages, adjust sensitivity, choose a sprint mode, or change master, music and effects volume. The current browser saves these choices.
 - **E** to speak to the guide or open a nearby Echo. Choose its listen button to hear the memory. Echo audio follows the effects volume and mute settings.
 - In either mode, approach the saddled horse beside the camp and press **E** to mount. Ride with **W A S D**, use **Shift** to gallop, and press **E** again to dismount on clear ground.

@@ -807,7 +807,7 @@ function updateResolution(renderer, elapsed) {
 }
 
 function frame(time) {
-  if (panel || rotateDevice.open) return;
+  if (panel || rotateDevice.open || document.hidden) return;
   const elapsed = lastFrame === undefined ? 1 / 60 : (time - lastFrame) / 1000;
   const dt = Math.min(elapsed, .05);
   lastFrame = time;
@@ -889,6 +889,7 @@ async function start(campMode) {
 
 function suspend() {
   if (active) stopInput();
+  lastFrame = undefined;
   stopEchoPlayback();
   audio?.setSuspended(true);
 }
@@ -1042,7 +1043,8 @@ document.addEventListener('keydown', event => {
     return;
   }
   if (!active || event.repeat) return;
-  if (engine.controller.setKey(event.code, true) || ['KeyQ', 'KeyE', 'KeyJ', 'KeyP', 'KeyF'].includes(event.code)) event.preventDefault();
+  if (engine.controller.setKey(event.code, true) || ['KeyQ', 'KeyE', 'KeyJ', 'KeyP', 'KeyF', 'KeyC'].includes(event.code)) event.preventDefault();
+  if (event.code === 'KeyC') engine.controller.centerView();
   if (event.code === 'KeyQ') {
     if (camp) openCampChecklist();
     else openClues();

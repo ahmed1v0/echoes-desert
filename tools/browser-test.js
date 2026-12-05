@@ -1047,13 +1047,15 @@ async function liveMission(browser, suite) {
         if (!id.replaceAll('\\', '/').endsWith('/src/main.js')) return;
         return source.replace('renderer = new THREE.WebGLRenderer({ antialias: true });',
           '$&\n    window.trackTestRenderer?.(renderer);') + `
+          import { canStand as testCanStand } from './world.js';
           window.failStartRender = () => {
             engine.renderer.render = () => { throw new Error('Test gameplay render failure'); };
           };
           window.sampleWorldBounds = () => {
             const player = new THREE.Group();
             const controller = createController(new THREE.PerspectiveCamera(), {
-              player, animations: engine.animations, obstacles: [], cameraMeshes: []
+              player, animations: engine.animations,
+              canStand: (x, z) => testCanStand(x, z, []), groundHeight, cameraMeshes: []
             }, controlDefaults);
             const [left, right, back, front] = world.bounds;
             const midX = (left + right) / 2;
@@ -1077,6 +1079,8 @@ async function liveMission(browser, suite) {
           window.readGameTestState = () => engine && ({
             player: engine.player.position.toArray(),
             camera: engine.camera.position.toArray(),
+            facing: engine.player.rotation.y,
+            viewYaw: engine.controller.viewYaw(),
             horse: horse?.root.position.toArray(),
             mounted: engine.controller.isMounted(),
             grounded: engine.player.position.y === groundHeight(engine.player.position.x, engine.player.position.z),
@@ -1114,7 +1118,7 @@ async function liveMission(browser, suite) {
             const obstacle = new THREE.Mesh(new THREE.BoxGeometry(2, 4, 1), new THREE.MeshBasicMaterial());
             const controller = createController(camera, {
               player, animations: [new THREE.AnimationClip('Idle', 1, [])],
-              obstacles: [], cameraMeshes: [obstacle]
+              cameraMeshes: [obstacle]
             }, controlDefaults);
             const measure = (x, z, dt) => {
               obstacle.position.set(x, 1.42, z);
@@ -1147,7 +1151,7 @@ async function liveMission(browser, suite) {
             };
             const controller = createController(camera, {
               player, animations: [new THREE.AnimationClip('Idle', 1, [])],
-              obstacles: [], cameraMeshes: [obstacle], staticCameraMeshes: true
+              cameraMeshes: [obstacle], staticCameraMeshes: true
             }, controlDefaults);
             controller.positionCamera(.016);
             const blocked = camera.position.distanceTo(focus);
@@ -1224,6 +1228,15 @@ async function liveMission(browser, suite) {
     assert.ok(staticClearance.blocked < 3 && staticClearance.recovering > staticClearance.blocked);
     assert.ok(Math.abs(staticClearance.recovered - 4.8) < .001);
     console.log('Stationary camera rays are reused, and movement, yaw and pitch refresh clearance.');
+    const originalYaw = await page.evaluate(() => window.readGameTestState().viewYaw);
+    await page.keyboard.down('ArrowLeft');
+    await page.waitForFunction(yaw => window.readGameTestState().viewYaw - yaw > .15, originalYaw);
+    await page.keyboard.up('ArrowLeft');
+    await page.keyboard.press('KeyC');
+    await page.waitForFunction(() => {
+      const { viewYaw, facing } = window.readGameTestState();
+      return Math.abs(viewYaw - facing + Math.PI) < .001;
+    });
 
     const progressIs = async count => {
       const progress = (await page.locator('#progress').textContent()).replace(/[\u2066\u2069]/g, '');
@@ -1231,6 +1244,7 @@ async function liveMission(browser, suite) {
     };
 
     await verifyControlEffects(page);
+    if (suite === 'foundation') return;
     await page.keyboard.press('KeyP');
     await page.locator('#pause').waitFor();
     await expectCue(.13);
@@ -1431,7 +1445,8 @@ async function liveMission(browser, suite) {
 }
 
 const suite = process.argv[2] ?? 'all';
-assert.ok(['all', 'production', 'route', 'camp', 'horse'].includes(suite), 'Choose all, production, route, camp, or horse');
+assert.ok(['all', 'production', 'route', 'camp', 'horse', 'foundation'].includes(suite),
+  'Choose all, production, route, camp, horse, or foundation');
 const browser = process.env.ECHOES_BROWSER_ENGINE === 'firefox'
   ? await firefox.launch({ firefoxUserPrefs: { 'webgl.force-enabled': true } })
   : await chromium.launch(browserOptions);

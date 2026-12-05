@@ -154,7 +154,10 @@ export async function loadWorld(scene, materials) {
   decorateCharacter(player, materials.playerWrap, materials.playerCloth);
   scene.add(player);
   scene.updateMatrixWorld(true);
-  return { player, animations, guide, guideGreeting, obstacles, cameraMeshes, staticCameraMeshes: true, terrain };
+  return {
+    player, animations, guide, guideGreeting, obstacles, cameraMeshes, staticCameraMeshes: true, terrain,
+    groundHeight, canStand: (x, z) => canStand(x, z, obstacles)
+  };
 }
 
 export function disposeScene(scene, extraMaterials = []) {
