@@ -4,6 +4,8 @@ A single-player, Arabic-first 3D adventure through a fictional valley inspired b
 
 Chapter One is playable in Arabic and English. Red cloth and stone markers lead to three optional Echoes, which can be reread or heard in the journal. The camp and ridge Echoes unlock their own mini-games. The lookout ends the chapter and offers free exploration.
 
+Open **World map** from the pause menu to travel between the valley and Petra. Follow the Siq to discover the Treasury, then help the surveyor read three marks, align the survey board, and find the pottery replica. **Q** recalls the survey clues. Petra uses a compressed fictional route based on the [Siq](https://www.visitpetra.jo/en/Location/25) and [Treasury](https://visitpetra.jo/en/Location/2). The survey and its replica are original game content.
+
 Choose **Camp Life** from the title screen to play a morning at the camp. Speak to the campkeeper, find the missing waterskin and provisions chest, and walk with the loose goat to its trough. Feed the goat and return the supplies to finish the morning. Each new morning moves the supply caches. The game saves the number of mornings completed in this browser.
 
 ## Play Chapter One

@@ -14,9 +14,7 @@ const ridingPose = [
   ['elbow_L', -.37, .15], ['elbow_R', -.37, -.15]
 ];
 
-export function createController(camera, {
-  player, animations, canStand, groundHeight, cameraMeshes, staticCameraMeshes = false
-}, preferences) {
+export function createController(camera, { player, animations, ...navigation }, preferences) {
   const mixer = new THREE.AnimationMixer(player);
   const actions = new Map(animations.map(clip => [clip.name, mixer.clipAction(clip)]));
   const keys = new Set();
@@ -60,13 +58,14 @@ export function createController(camera, {
     const targetDistance = horse ? ridingDistance : followDistance;
     focus.copy(player.position);
     focus.y += horse ? 1.12 : 1.42;
-    if (!staticCameraMeshes || targetDistance !== previousFollowDistance || yaw !== previousYaw ||
+    if (!navigation.staticCameraMeshes || targetDistance !== previousFollowDistance || yaw !== previousYaw ||
         pitch !== previousPitch || !focus.equals(previousFocus)) {
       const horizontal = Math.cos(pitch);
       cameraDirection.set(Math.sin(yaw) * horizontal, Math.sin(pitch), Math.cos(yaw) * horizontal);
       ray.set(focus, cameraDirection);
       ray.far = targetDistance + wallPadding;
       hits.length = 0;
+      const { cameraMeshes } = navigation;
       ray.intersectObjects(cameraMeshes, false, hits);
       clearance = hits.length ? clamp(hits[0].distance - wallPadding, .22, targetDistance) : targetDistance;
       previousFocus.copy(focus);
@@ -88,6 +87,7 @@ export function createController(camera, {
   }
 
   function canRideAt(x, z, horseYaw) {
+    const { canStand } = navigation;
     const forwardX = Math.sin(horseYaw) * .82;
     const forwardZ = Math.cos(horseYaw) * .82;
     const sideX = Math.cos(horseYaw) * .20;
@@ -129,6 +129,7 @@ export function createController(camera, {
 
   function dismount() {
     if (!horse) return false;
+    const { canStand, groundHeight } = navigation;
     const { x, z } = horse.position;
     const sideX = Math.cos(horse.rotation.y);
     const sideZ = -Math.sin(horse.rotation.y);
@@ -168,7 +169,7 @@ export function createController(camera, {
       const nextYaw = currentYaw + Math.atan2(Math.sin(angle), Math.cos(angle)) * (1 - Math.exp(-dt * 9));
       if (canRideAt(horse.position.x, horse.position.z, nextYaw)) horse.rotation.y = nextYaw;
     }
-    horse.position.y = groundHeight(horse.position.x, horse.position.z);
+    horse.position.y = navigation.groundHeight(horse.position.x, horse.position.z);
     seatRider();
     positionCamera(dt);
     return speed;
@@ -190,6 +191,7 @@ export function createController(camera, {
 
     if (horse) return stepHorse(dt);
 
+    const { canStand, groundHeight } = navigation;
     const { x, z } = player.position;
     const nextX = x + velocity.x * dt;
     const nextZ = z + velocity.y * dt;
@@ -235,6 +237,13 @@ export function createController(camera, {
     isMounted() { return horse !== undefined; },
     isSprinting,
     viewYaw() { return yaw; },
+    setNavigation(next) {
+      navigation = next;
+      previousFollowDistance = undefined;
+      distance = followDistance;
+      recoveryRemaining = 0;
+      stop();
+    },
     centerView() {
       yaw = player.rotation.y - Math.PI;
       pitch = .28;

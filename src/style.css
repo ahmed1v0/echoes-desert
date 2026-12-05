@@ -309,6 +309,25 @@ body[data-panel="challenge"] #viewport::after, body[data-panel="controls"] #view
 }
 #pause, #controls { inset-inline: 0; margin-inline: auto; }
 #pause .settings-actions { margin-top: 18px; }
+#expedition {
+  width: min(470px, calc(100vw - 40px));
+  border-color: #d4a77d80;
+}
+#expedition .location { margin: 0 0 7px; }
+#expeditionDestinations { display: grid; gap: 9px; }
+#expeditionDestinations button {
+  display: grid;
+  gap: 3px;
+  text-align: start;
+  background: #253530;
+  border-inline-start: 3px solid var(--sand);
+  padding: 10px 13px;
+}
+#expeditionDestinations button:disabled { opacity: .72; cursor: default; }
+#expeditionDestinations button:not(:disabled):hover { background: #3d4b48; }
+#expeditionDestinations span { font-weight: normal; }
+#expeditionDestinations small, #expeditionStatus { color: var(--sand); }
+#expeditionStatus:empty { display: none; }
 body[data-panel="ending"] #message { visibility: hidden; }
 #dialog, #journal, #challenge, #camp { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
 .clue-content, .journal-content, .challenge-content, .camp-content { min-height: 0; overflow: auto; overscroll-behavior: contain; }

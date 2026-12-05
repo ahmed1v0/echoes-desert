@@ -630,7 +630,8 @@ async function productionSmoke(browser) {
 }
 
 async function walk(page, x, z, finishOnEnding = false) {
-  await page.evaluate(async ({ x, z, finishOnEnding }) => {
+  const stopPanel = finishOnEnding === true ? '#ending' : finishOnEnding;
+  await page.evaluate(async ({ x, z, stopPanel }) => {
     const keys = new Set();
     const send = (type, code) => document.dispatchEvent(new KeyboardEvent(type, { code }));
     const start = performance.now();
@@ -662,7 +663,7 @@ async function walk(page, x, z, finishOnEnding = false) {
     try {
       while (true) {
         const point = window.readGameTestState().player;
-        if (finishOnEnding && !document.querySelector('#ending').hidden) break;
+        if (stopPanel && !document.querySelector(stopPanel).hidden) break;
         if (Math.hypot(x - point[0], z - point[2]) < .58) break;
         if (performance.now() - start > 30000) throw new Error(`Unable to walk to ${x}, ${z}. At ${point}.`);
         await new Promise(resolve => requestAnimationFrame(resolve));
@@ -672,11 +673,72 @@ async function walk(page, x, z, finishOnEnding = false) {
       for (const key of keys) send('keyup', key);
     }
     await new Promise(resolve => setTimeout(resolve, 240));
-  }, { x, z, finishOnEnding });
+  }, { x, z, stopPanel });
 }
 
 async function traverse(page, points) {
   for (const point of points) await walk(page, ...point);
+}
+
+async function verifyPetra(browser, address) {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  const errors = collectErrors(page);
+  try {
+    await page.goto(`${address}?lang=en`);
+    await page.locator('#play').click();
+    const before = await page.evaluate(() => window.readGameTestState().player);
+    async function travelTo(button) {
+      await page.keyboard.press('KeyP');
+      await page.locator('#pauseExpedition').click();
+      await assertPanelFits(page, '#expedition');
+      await page.locator(button).click();
+    }
+    await travelTo('#travelPetra');
+    await page.waitForFunction(() => document.querySelector('#nextLandmark').textContent === 'Petra');
+    await walk(page, 1, 12);
+    await page.keyboard.press('KeyE');
+    await page.locator('#beginSurvey').click();
+    await walk(page, -2.1, 4);
+    await page.keyboard.press('KeyE');
+    await walk(page, -2, -12);
+    await page.keyboard.press('KeyE');
+    await walk(page, .9, -14);
+    await walk(page, 0, -24);
+    await walk(page, 0, -30, '#expedition');
+    assert.match(await page.locator('#expeditionTitle').textContent(), /Treasury/);
+    await screenshot(page, 'petra-discovery');
+    await page.locator('#closeExpedition').click();
+    await walk(page, 7.8, -29);
+    await page.keyboard.press('KeyE');
+    assert.match(await page.locator('#progress').textContent(), /3 \/ 3/);
+    await walk(page, 10, -30.4);
+    await page.keyboard.press('KeyE');
+    await page.locator('[data-dial="stone"]').click();
+    assert.match(await page.locator('#expeditionStatus').textContent(), /Try the sequence/);
+    for (const mark of ['water', 'stone', 'sun']) await page.locator(`[data-dial="${mark}"]`).click();
+    await page.locator('#closeExpedition').click();
+    await walk(page, 14.3, -34.8);
+    await page.keyboard.press('KeyE');
+    assert.equal(await page.locator('#objective').textContent(), 'Survey complete');
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('echoes-desert.profile')).surveyComplete), true);
+    const metrics = await page.evaluate(() => {
+      const { calls, triangles } = window.readGameTestState();
+      return { calls, triangles };
+    });
+    assert.ok(metrics.calls < 150 && metrics.triangles < 80000, JSON.stringify(metrics));
+    console.log(`Petra survey completed in Edge. Survey court drew ${metrics.calls} calls and ${metrics.triangles} triangles.`);
+    await travelTo('#travelValley');
+    assert.deepEqual(await page.evaluate(() => window.readGameTestState().player), before);
+    await travelTo('#travelPetra');
+    await walk(page, 1, 12);
+    await page.keyboard.press('KeyE');
+    assert.equal(await page.locator('#beginSurvey').textContent(), 'Survey again');
+    await page.locator('#beginSurvey').click();
+    assert.match(await page.locator('#progress').textContent(), /0 \/ 3/);
+    assert.deepEqual(errors, []);
+  } finally {
+    await page.close();
+  }
 }
 
 async function mouseTurn(page, movementX) {
@@ -1179,6 +1241,8 @@ async function liveMission(browser, suite) {
   });
   try {
     await server.listen();
+    if (suite === 'all' || suite === 'petra') await verifyPetra(browser, url(server.httpServer));
+    if (suite === 'petra') return;
     if (suite === 'all' || suite === 'camp') await verifyCampDay(browser, url(server.httpServer));
     if (suite === 'all' || suite === 'horse') await verifyHorseRide(browser, url(server.httpServer));
     if (suite === 'camp' || suite === 'horse') return;
@@ -1445,8 +1509,8 @@ async function liveMission(browser, suite) {
 }
 
 const suite = process.argv[2] ?? 'all';
-assert.ok(['all', 'production', 'route', 'camp', 'horse', 'foundation'].includes(suite),
-  'Choose all, production, route, camp, horse, or foundation');
+assert.ok(['all', 'production', 'route', 'camp', 'horse', 'foundation', 'petra'].includes(suite),
+  'Choose all, production, route, camp, horse, foundation, or petra');
 const browser = process.env.ECHOES_BROWSER_ENGINE === 'firefox'
   ? await firefox.launch({ firefoxUserPrefs: { 'webgl.force-enabled': true } })
   : await chromium.launch(browserOptions);

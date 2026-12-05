@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "build": "vite build",
-    "test": "node --test tools/mission.test.js tools/profile.test.js tools/challenges.test.js tools/camp.test.js",
+    "test": "node --test tools/*.test.js",
     "preview": "vite preview --host 127.0.0.1",
     "test:browser": "node tools/browser-test.js"
   },

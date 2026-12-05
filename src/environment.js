@@ -67,15 +67,22 @@ export function makeLighting(scene) {
 
   const target = new THREE.Vector3(Infinity, Infinity, Infinity);
   const next = new THREE.Vector3();
+  let direction = sunDirection;
   function follow(position) {
     // Keep the shadow projection stable between small camera and player movements.
     next.copy(position).multiplyScalar(4).round().multiplyScalar(.25);
     if (target.equals(next)) return;
     target.copy(next);
     sun.target.position.copy(target);
-    sun.position.copy(target).addScaledVector(sunDirection, 64);
+    sun.position.copy(target).addScaledVector(direction, 64);
   }
-  return { follow };
+  return {
+    follow,
+    setDirection(nextDirection = sunDirection) {
+      direction = nextDirection;
+      target.setScalar(Infinity);
+    }
+  };
 }
 
 export function addSky(scene) {

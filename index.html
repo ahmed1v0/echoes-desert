@@ -85,8 +85,26 @@
         <button id="resume" type="button" data-copy="resume">متابعة الاستكشاف</button>
         <button id="pauseControls" type="button" aria-controls="controls" aria-expanded="false" data-copy="camera">التحكم</button>
         <button id="pauseSettings" type="button" aria-controls="settings" aria-expanded="false" data-copy="settings">الإعدادات</button>
+        <button id="pauseExpedition" type="button" aria-controls="expedition" aria-expanded="false">خريطة العالم</button>
         <button id="pauseJournal" class="mobile-only" type="button" aria-controls="journal" aria-expanded="false" data-copy="journal">سجلّ الأصداء</button>
         <button id="returnToTitle" type="button" hidden>العودة إلى شاشة البداية</button>
+      </div>
+    </section>
+    <section id="expedition" class="game-panel" hidden role="dialog" aria-modal="true" aria-labelledby="expeditionTitle">
+      <p class="location" id="expeditionLocation"></p>
+      <h2 id="expeditionTitle" tabindex="-1"></h2>
+      <p id="expeditionCopy"></p>
+      <div id="expeditionDestinations">
+        <button id="travelValley" type="button"><strong></strong><span></span><small></small></button>
+        <button id="travelPetra" type="button"><strong></strong><span></span><small></small></button>
+      </div>
+      <p id="expeditionStatus" role="status"></p>
+      <div class="settings-actions">
+        <button id="beginSurvey" type="button" hidden></button>
+        <button type="button" data-dial="sun" hidden></button>
+        <button type="button" data-dial="water" hidden></button>
+        <button type="button" data-dial="stone" hidden></button>
+        <button id="closeExpedition" type="button"></button>
       </div>
     </section>
     <section id="ending" class="game-panel" hidden role="dialog" aria-modal="true" aria-labelledby="endingTitle">

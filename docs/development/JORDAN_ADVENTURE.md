@@ -26,3 +26,9 @@ Existing performance reports cover one laptop on integrated and discrete graphic
 A single contiguous map would require relocating the valley, replacing its terrain function, and increasing the visible asset footprint. Start with connected destinations and preserve the current static Vite build. The tracked origin/main has a GitHub Pages workflow and the gh-pages remote-tracking branch contains historical deploys. The active development branch has relative asset paths. This audit does not establish the current public deployment setting.
 
 Run the Node suite, production build, and browser route after each phase, plus deterministic tests for new rules. Preserve legacy saves, check bilingual and landscape touch flows, and test nested static paths. Documentation and a separate Git commit belong with each verified phase.
+
+## Verification
+
+- The baseline Edge suite completed the Chapter One route, puzzles, Camp Life, horse riding, mobile controls, and production recovery. At the lookout it measured 139 draw calls and 72,854 triangles.
+- The foundation Edge checks covered valley bounds, stationary camera collision caching, camera recovery, the recenter shortcut, and both sprint modes.
+- The Petra Edge route covers travel, the Treasury discovery, a wrong dial sequence, cache recovery, return to the same valley position, and replay. The first survey court sample drew 37 calls and 16,893 triangles at 1280 × 800. These are scene-complexity samples.

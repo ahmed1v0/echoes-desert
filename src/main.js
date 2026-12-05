@@ -13,11 +13,17 @@ import { loadProfile, profileDefaults, saveProfile } from './profile.js';
 import { relativeBearing } from './bearing.js';
 import { campSupplyIds, campTask, campTrough, doCampAction, startCampDay } from './camp.js';
 import { createHorseModel } from './horse-model.js';
+import { createPetraWorld } from './petra-world.js';
+import {
+  claimSurveyCache, newSurvey, petraCopy, petraSpawn, readMark, surveyCache,
+  surveyMarks, surveyor, surveyTable, turnSurveyDial
+} from './petra.js';
 
 const $ = id => document.getElementById(id);
 const state = newMission();
 const clueOrder = languages.ar.mission.clues.map(clue => clue.id);
 const routeSegments = Array.from({ length: clueOrder.length + 1 }, () => document.createElement('span'));
+const petraSun = new THREE.Vector3(-.26, .79, .55).normalize();
 $('routeProgress').append(...routeSegments);
 const landmarkPositions = new Map(world.landmarks.map(landmark => [landmark.id, landmark.position]));
 const inside = new Set();
@@ -28,6 +34,7 @@ const panels = {
   controls: { focus: 'closeControls' },
   settings: { focus: 'mouseSensitivity' },
   pause: { trigger: 'pauseBtn', focus: 'resume' },
+  expedition: { focus: 'expeditionTitle' },
   ending: { focus: 'continueExploring' },
   journal: { focus: 'closeJournal' },
   challenge: { focus: 'challengeTitle' },
@@ -77,6 +84,12 @@ let challengeLoadingButton;
 let camp;
 let campWorld;
 let horse;
+let region = 'valley';
+let petraWorld;
+let valleyPose;
+let survey = newSurvey();
+let expeditionView = 'map';
+let dialStatus = '';
 
 function resize({ camera, renderer }) {
   camera.aspect = innerWidth / innerHeight;
@@ -99,6 +112,7 @@ function disposeEngine() {
   camp = undefined;
   campWorld = undefined;
   horse = undefined;
+  petraWorld = undefined;
   disposeRendering(previous);
 }
 
@@ -125,6 +139,7 @@ async function setup() {
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     const lighting = makeLighting(scene);
     addSky(scene);
+    const sceneryStart = scene.children.length;
     materials = await loadSurfaceMaterials(renderer);
     if (lifetime.signal.aborted) return;
     const landscape = await loadWorld(scene, materials);
@@ -138,7 +153,10 @@ async function setup() {
     mount.root.position.set(horseX, groundHeight(horseX, horseZ), horseZ);
     mount.root.rotation.y = world.horse.rotation;
     scene.add(mount.root);
-    const prepared = { scene, camera, renderer, controller, lighting, materials, updateWind, guideNearby: false, ...landscape };
+    const valleyObjects = scene.children.slice(sceneryStart).filter(object => object !== landscape.player);
+    const prepared = {
+      scene, camera, renderer, controller, lighting, materials, updateWind, valleyObjects, guideNearby: false, ...landscape
+    };
     resize(prepared);
     renderOpening(prepared);
     $('viewport').append(renderer.domElement);
@@ -252,9 +270,22 @@ function updateHud() {
   $('touchInteract').textContent = mounted ? copy.dismount : copy.talk;
   renderSpeedHint(mounted);
   $('campBtn').hidden = !camp;
+  $('pauseExpedition').hidden = Boolean(camp);
   $('returnToTitle').hidden = !camp;
   $('controlsNotes').textContent = camp ? copy.camp.log : copy.clues;
   $('progress').setAttribute('aria-label', camp ? copy.camp.inventory : copy.progressLabel);
+  if (region === 'petra') {
+    const text = petraCopy[profile.locale];
+    $('objective').textContent = survey.complete ? text.complete : !survey.started ? text.guide :
+      survey.opened ? text.cacheObjective : survey.marks.size === surveyMarks.length ? text.tableObjective : text.findMarks;
+    $('nextLandmark').textContent = text.petra;
+    $('progress').textContent = survey.started ? text.marks(survey.marks.size) : '';
+    $('routeProgress').hidden = true;
+    $('clueBtn').hidden = true;
+    $('bearingBtn').hidden = true;
+    $('resetProgress').hidden = true;
+    return;
+  }
   if (camp) {
     $('objective').textContent = copy.camp.task[campTask(camp)];
     $('nextLandmark').textContent = copy.camp.day(camp.day);
@@ -332,6 +363,7 @@ function setPanel(next, focusId = panels[next]?.focus) {
 }
 
 function panelTrigger(id) {
+  if (id === 'expedition') return expeditionView === 'map' ? $('pauseExpedition') : null;
   if (id === 'controls') return $(active ? 'pauseControls' : 'launchControls');
   if (id === 'journal') return $(journalFromPause ? 'pauseJournal' : 'journalBtn');
   const trigger = id === 'settings' ? settingsTrigger : panels[id].trigger;
@@ -345,6 +377,10 @@ function openSettings(event) {
 }
 
 function closePanel() {
+  if (panel === 'expedition' && expeditionView === 'map') {
+    setPanel('pause', 'pauseExpedition');
+    return;
+  }
   if (panel === 'journal' && journalFromPause) {
     setPanel('pause', 'pauseJournal');
     return;
@@ -482,7 +518,8 @@ async function toggleEchoPlayback(name, button) {
 }
 
 function keepFocusInPanel(event) {
-  const elements = $(panel).querySelectorAll('input, select, button:not([hidden]), [tabindex="0"]');
+  const elements = [...$(panel).querySelectorAll('input, select, button, [tabindex="0"]')]
+    .filter(element => !element.disabled && !element.closest('[hidden]'));
   const first = elements[0];
   const last = elements[elements.length - 1];
   if (document.activeElement !== (event.shiftKey ? first : last) &&
@@ -542,6 +579,8 @@ function renderLanguage() {
   $('campBtnLabel').textContent = copy.camp.log;
   $('returnToTitle').textContent = copy.camp.title;
   $('nextCampMorning').textContent = copy.camp.next;
+  $('pauseExpedition').textContent = petraCopy[profile.locale].expedition;
+  if (panel === 'expedition') renderExpedition();
   showLoadStatus(loadStatus);
   updateHud();
   renderClues();
@@ -582,6 +621,104 @@ function restartChapter() {
 
 function distanceTo([x, z]) {
   return Math.hypot(engine.player.position.x - x, engine.player.position.z - z);
+}
+
+function renderExpedition() {
+  const text = petraCopy[profile.locale];
+  const map = expeditionView === 'map';
+  const briefing = expeditionView === 'survey' || expeditionView === 'surveyNotes';
+  const puzzle = expeditionView === 'dials';
+  const discovery = expeditionView === 'discovery';
+  $('expeditionLocation').textContent = map ? '' : text.petra;
+  $('expeditionTitle').textContent = map ? text.expedition : discovery ? text.treasury : text.survey;
+  $('expeditionCopy').textContent = map ? text.travel : discovery ? text.history :
+    briefing ? `${text.intro} ${text.order}` : survey.opened ? text.unlocked :
+      survey.marks.size < surveyMarks.length ? text.needMarks : text.dialHint;
+  $('expeditionDestinations').hidden = !map;
+  for (const [id, destination, summary] of [
+    ['travelValley', 'valley', text.valleySummary], ['travelPetra', 'petra', text.petraSummary]
+  ]) {
+    const button = $(id);
+    const [name, detail, status] = button.children;
+    name.textContent = text[destination];
+    detail.textContent = summary;
+    status.textContent = destination === region ? text.current : text.visit;
+    button.disabled = destination === region || engine.controller.isMounted();
+  }
+  $('beginSurvey').hidden = expeditionView !== 'survey' || (survey.started && !survey.complete);
+  $('beginSurvey').textContent = survey.complete ? text.replay : text.start;
+  const dialsAvailable = puzzle && survey.marks.size === surveyMarks.length && !survey.opened;
+  for (const button of $('expedition').querySelectorAll('[data-dial]')) {
+    button.hidden = !dialsAvailable;
+    button.textContent = text.names[button.dataset.dial];
+  }
+  $('expeditionStatus').textContent = map && engine.controller.isMounted() ? text.dismount :
+    discovery ? text.discovery : dialsAvailable ? (dialStatus === 'reset' ? text.wrong : text.dialStep(survey.sequence)) : '';
+  $('closeExpedition').textContent = map ? text.back : text.keepExploring;
+}
+
+function openExpedition(view) {
+  expeditionView = view;
+  dialStatus = '';
+  renderExpedition();
+  setPanel('expedition', view === 'discovery' ? 'closeExpedition' : 'expeditionTitle');
+}
+
+function travel(destination) {
+  if (region === destination || engine.controller.isMounted()) return;
+  const { controller, player, scene, materials, guide, valleyObjects } = engine;
+  if (destination === 'petra') {
+    petraWorld ??= createPetraWorld(scene, materials, guide.getRoot());
+    valleyPose = { position: player.position.clone(), facing: player.rotation.y };
+    player.position.set(petraSpawn[0], petraWorld.groundHeight(...petraSpawn), petraSpawn[1]);
+    player.rotation.y = Math.PI;
+    petraWorld.update(survey);
+  } else {
+    player.position.copy(valleyPose.position);
+    player.rotation.y = valleyPose.facing;
+  }
+  region = destination;
+  const visitingPetra = region === 'petra';
+  for (const object of valleyObjects) object.visible = !visitingPetra;
+  petraWorld.root.visible = visitingPetra;
+  engine.lighting.setDirection(visitingPetra ? petraSun : undefined);
+  controller.setNavigation(visitingPetra ? petraWorld : engine);
+  controller.centerView();
+  noticeText = undefined;
+  noticeUntil = 0;
+  $('message').textContent = '';
+  updateHud();
+  setPanel(null);
+  $('pauseBtn').focus();
+}
+
+function petraContact() {
+  if (distanceTo(surveyor) < 2.5) return { type: 'guide' };
+  if (!survey.started || survey.complete) return;
+  if (survey.opened && distanceTo(surveyCache) < 2.1) return { type: 'cache' };
+  if (distanceTo(surveyTable) < 2.1) return { type: 'table' };
+  const mark = surveyMarks.find(({ id, position }) => !survey.marks.has(id) && distanceTo(position) < 1.55);
+  if (mark) return { type: 'mark', id: mark.id };
+}
+
+function interactPetra(contact) {
+  if (!contact) return;
+  if (contact.type === 'guide') openExpedition('survey');
+  if (contact.type === 'table') openExpedition('dials');
+  if (contact.type === 'mark' && readMark(survey, contact.id)) {
+    notify(() => petraCopy[profile.locale].marker[contact.id], 4800);
+    audio?.discovery();
+  }
+  if (contact.type === 'cache' && claimSurveyCache(survey)) {
+    const first = !profile.surveyComplete;
+    const saved = applyProfile({ surveyComplete: true, treasuryDiscovered: true });
+    notify(({ copy }) => first
+      ? `${petraCopy[profile.locale].cache} ${saved ? petraCopy[profile.locale].souvenir : copy.saveFailed}`
+      : petraCopy[profile.locale].cache, 6200);
+    audio?.arrive();
+  }
+  petraWorld.update(survey);
+  updateHud();
 }
 
 function horseIsNearby() {
@@ -702,6 +839,10 @@ function updateBearing(time) {
 }
 
 function interact() {
+  if (region === 'petra') {
+    interactPetra(petraContact());
+    return;
+  }
   if (engine.controller.isMounted()) {
     dismountHorse();
     return;
@@ -816,14 +957,18 @@ function frame(time) {
   const speed = controller.step(dt);
   const mounted = controller.isMounted();
   horse.animate(dt, mounted ? speed : 0, reducedMotion.matches);
-  updateGuide(player, dt);
-  if (!reducedMotion.matches) updateWind(dt);
+  if (region === 'valley') {
+    updateGuide(player, dt);
+    if (!reducedMotion.matches) updateWind(dt);
+  }
   if (camp && campWorld.update(camp, player.position, dt, !reducedMotion.matches)) interactWithCamp('arrive');
   lighting.follow(player.position);
   audio?.update(dt, speed, player.position, camera, mounted);
   const { copy } = language;
-  const prompt = mounted ? '' : interactionPrompt(player, copy)
-    .replace('{input}', touchDevice.matches ? copy.touchInteract : copy.keyboardInteract);
+  const contact = region === 'petra' ? petraContact() : undefined;
+  const hint = region === 'petra' ? petraCopy[profile.locale][`${contact?.type}Prompt`] ?? '' :
+    mounted ? '' : interactionPrompt(player, copy);
+  const prompt = hint.replace('{input}', touchDevice.matches ? copy.touchInteract : copy.keyboardInteract);
   if ($('prompt').textContent !== prompt) $('prompt').textContent = prompt;
   if (!touchControls.hidden) {
     const sprinting = String(controller.isSprinting());
@@ -834,7 +979,15 @@ function frame(time) {
     noticeText = undefined;
     noticeUntil = 0;
   }
-  if (!camp) updateMission();
+  if (region === 'petra') {
+    if (!profile.treasuryDiscovered && player.position.z < -27) {
+      applyProfile({ treasuryDiscovered: true });
+      audio?.discovery();
+      openExpedition('discovery');
+      camera.position.set(0, 4.3, -12);
+      camera.lookAt(5, 11.8, -44.5);
+    }
+  } else if (!camp) updateMission();
   if (!panel && bearingUntil) {
     updateBearing(time);
     if (time >= bearingUntil || (camp ? camp.complete : state.complete)) bearingUntil = 0;
@@ -960,6 +1113,29 @@ $('pauseJournal').addEventListener('click', () => openJournal(), listenerOptions
 $('closeJournal').addEventListener('click', closePanel, listenerOptions);
 $('closeChallenge').addEventListener('click', closePanel, listenerOptions);
 $('pauseBtn').addEventListener('click', () => setPanel('pause'), listenerOptions);
+$('pauseExpedition').addEventListener('click', () => openExpedition('map'), listenerOptions);
+$('closeExpedition').addEventListener('click', closePanel, listenerOptions);
+$('travelPetra').addEventListener('click', () => travel('petra'), listenerOptions);
+$('travelValley').addEventListener('click', () => travel('valley'), listenerOptions);
+$('beginSurvey').addEventListener('click', () => {
+  survey = newSurvey();
+  survey.started = true;
+  petraWorld.update(survey);
+  updateHud();
+  closePanel();
+}, listenerOptions);
+for (const button of $('expedition').querySelectorAll('[data-dial]')) {
+  button.addEventListener('click', () => {
+    dialStatus = turnSurveyDial(survey, button.dataset.dial);
+    petraWorld.update(survey);
+    updateHud();
+    renderExpedition();
+    if (survey.opened) {
+      audio?.discovery();
+      $('closeExpedition').focus();
+    }
+  }, listenerOptions);
+}
 for (const id of ['launchControls', 'pauseControls']) {
   $(id).addEventListener('click', () => setPanel('controls'), listenerOptions);
 }
@@ -1047,12 +1223,13 @@ document.addEventListener('keydown', event => {
   if (event.code === 'KeyC') engine.controller.centerView();
   if (event.code === 'KeyQ') {
     if (camp) openCampChecklist();
+    else if (region === 'petra') openExpedition('surveyNotes');
     else openClues();
   }
   if (event.code === 'KeyP') setPanel('pause');
   if (event.code === 'KeyJ') openJournal();
   if (event.code === 'KeyE') interact();
-  if (event.code === 'KeyF') requestBearing();
+  if (event.code === 'KeyF' && region === 'valley') requestBearing();
 }, listenerOptions);
 document.addEventListener('keyup', event => engine?.controller.setKey(event.code, false), listenerOptions);
 
