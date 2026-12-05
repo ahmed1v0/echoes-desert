@@ -27,25 +27,27 @@
   <div id="game" hidden>
     <aside id="hud">
       <div class="objective-card">
-        <strong id="objective">تحدّث إلى الدليل</strong>
-        <div id="nextLandmark"></div>
-        <div id="routeProgress" aria-hidden="true" hidden></div>
-        <div id="progress" aria-label="تقدّم المهمة"></div>
+        <div class="objective-summary">
+          <strong id="objective">تحدّث إلى الدليل</strong>
+          <div id="nextLandmark"></div>
+          <div id="routeProgress" aria-hidden="true" hidden></div>
+          <div id="progress" aria-label="تقدّم المهمة"></div>
+        </div>
         <div class="objective-tools">
           <button id="clueBtn" type="button" aria-controls="dialog" aria-expanded="false" hidden>
-            <span data-copy="clueButton">عرض وصف الطريق</span> <kbd>Q</kbd>
+            <span class="wide-label" data-copy="clueButton">عرض وصف الطريق</span><span class="compact-label" data-copy="clues">الوصف</span> <kbd>Q</kbd>
           </button>
           <button id="campBtn" type="button" aria-controls="camp" aria-expanded="false" hidden>
-            <span id="campBtnLabel">مهامّ المخيّم</span> <kbd>Q</kbd>
+            <span id="campBtnLabel" class="wide-label">مهامّ المخيّم</span><span class="compact-label" data-copy="campTasks">المهامّ</span> <kbd>Q</kbd>
           </button>
-          <button id="bearingBtn" type="button"><span data-copy="bearing">الاتجاه</span> <kbd>F</kbd></button>
+          <button id="bearingBtn" type="button"><span class="wide-label" data-copy="bearing">الاتجاه</span><span class="compact-label" data-copy="compass">الاتجاه</span> <kbd>F</kbd></button>
         </div>
       </div>
       <div class="hud-tools">
         <button id="dismount" type="button" hidden><span data-copy="dismount">انزل عن الحصان</span> <kbd>E</kbd></button>
         <button id="journalBtn" type="button" aria-controls="journal" aria-expanded="false"><span data-copy="journal">سجلّ الأصداء</span> <kbd>J</kbd></button>
         <button id="settingsBtn" type="button" aria-controls="settings" aria-expanded="false" data-copy="settings">الإعدادات</button>
-        <button id="pauseBtn" type="button" aria-controls="pause" aria-expanded="false"><span data-copy="pause">إيقاف مؤقت</span> <kbd>P</kbd></button>
+        <button id="pauseBtn" type="button" aria-controls="pause" aria-expanded="false"><span class="wide-label" data-copy="pause">إيقاف مؤقت</span><span class="compact-label" data-copy="menu">القائمة</span> <kbd>P</kbd></button>
       </div>
       <div id="message" role="status"></div>
     </aside>
@@ -59,8 +61,8 @@
         <button type="button" data-key="KeyD" data-copy-label="moveRight" aria-label="تحرّك يمينًا">▶</button>
       </div>
       <div class="touch-actions">
-        <button id="touchSprint" type="button" data-key="ShiftLeft" aria-pressed="false">ركض</button>
-        <button id="touchInteract" type="button" data-copy="talk">التفاعل</button>
+        <button id="touchSprint" type="button" dir="auto" data-key="ShiftLeft" aria-pressed="false">ركض</button>
+        <button id="touchInteract" type="button" dir="auto">التفاعل</button>
       </div>
     </div>
     <button id="look" type="button" data-copy="mouseLook" hidden>استئناف النظر بالفأرة</button>
@@ -83,6 +85,7 @@
         <button id="resume" type="button" data-copy="resume">متابعة الاستكشاف</button>
         <button id="pauseControls" type="button" aria-controls="controls" aria-expanded="false" data-copy="camera">التحكم</button>
         <button id="pauseSettings" type="button" aria-controls="settings" aria-expanded="false" data-copy="settings">الإعدادات</button>
+        <button id="pauseJournal" class="mobile-only" type="button" aria-controls="journal" aria-expanded="false" data-copy="journal">سجلّ الأصداء</button>
         <button id="returnToTitle" type="button" hidden>العودة إلى شاشة البداية</button>
       </div>
     </section>
@@ -103,7 +106,7 @@
       </div>
       <div class="journal-actions">
         <p id="journalStatus" role="status"></p>
-        <button id="closeJournal" type="button"><span data-copy="resume">متابعة الاستكشاف</span> <kbd>J</kbd></button>
+        <button id="closeJournal" type="button"><span id="closeJournalLabel">متابعة الاستكشاف</span> <kbd>J</kbd></button>
       </div>
     </section>
     <section id="challenge" class="game-panel" hidden role="dialog" aria-modal="true" aria-labelledby="challengeTitle">

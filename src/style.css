@@ -148,6 +148,7 @@ kbd {
 #hud button { padding: 7px 9px; font-size: .79rem; }
 .hud-tools button { background: #1b2b30ed; }
 .hud-tools button:hover { background: #3d4b48; }
+.compact-label, .mobile-only { display: none; }
 
 #prompt, #bearing {
   left: 50%;
@@ -179,7 +180,7 @@ kbd {
 
 #touchControls {
   position: absolute;
-  inset: auto 12px 12px;
+  inset: auto 10px 10px;
   display: flex;
   justify-content: space-between;
   align-items: end;
@@ -187,36 +188,103 @@ kbd {
 }
 .touch-pad {
   display: grid;
-  grid-template-columns: repeat(3, 46px);
+  grid-template-columns: repeat(3, 44px);
   grid-template-areas: '. forward .' 'left back right';
-  gap: 5px;
+  gap: 4px;
 }
 .touch-pad [data-key="KeyW"] { grid-area: forward; }
 .touch-pad [data-key="KeyA"] { grid-area: left; }
 .touch-pad [data-key="KeyS"] { grid-area: back; }
 .touch-pad [data-key="KeyD"] { grid-area: right; }
-.touch-actions { display: flex; gap: 6px; }
+.touch-actions { display: flex; gap: 6px; align-items: end; }
 #touchControls button {
-  min-width: 46px;
-  min-height: 46px;
-  padding-inline: 8px;
+  min-width: 44px;
+  min-height: 44px;
+  padding-inline: 9px;
   touch-action: none;
   user-select: none;
-  background: #1b2b30ed;
+  border-radius: 10px;
+  background: #17252bd9;
+  box-shadow: 0 2px 8px #12191e40;
+}
+#touchControls .touch-actions button { font-size: .79rem; }
+#touchControls #touchInteract { min-width: 66px; min-height: 48px; }
+#game:is(.mounted, :has(#prompt:not(:empty))) #touchInteract {
+  background: #edbc8b;
+  color: #251b13;
+  border-color: #ffd7af;
 }
 #touchControls button:active, #touchControls button[aria-pressed="true"] {
   color: var(--coal);
   background: var(--sand);
 }
 .touch-device #launch { padding: 18px; }
-.touch-device .keyboard-help, .touch-device kbd { display: none; }
+.touch-device .keyboard-help, .touch-device kbd, .touch-device .wide-label,
+.touch-device #journalBtn, .touch-device #settingsBtn, .touch-device #dismount { display: none; }
+.touch-device .compact-label, .touch-device .mobile-only { display: inline; }
 .touch-help { margin: 0 0 12px; }
 .touch-device #viewport canvas { touch-action: none; }
-.touch-device #hud { inset: 10px auto auto 10px; width: min(310px, 55vw); }
-.touch-device #hud button { min-height: 44px; padding: 5px 8px; }
-.touch-device .objective-card { padding: 7px 10px; }
-.touch-device #prompt { bottom: 72px; max-width: 52vw; }
-.touch-device #bearing { bottom: 122px; max-width: 52vw; }
+.touch-device #hud {
+  inset: 8px 10px auto;
+  width: auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 6px;
+  align-items: start;
+}
+.touch-device .objective-card { display: contents; }
+.touch-device .objective-summary {
+  grid-column: 1;
+  grid-row: 1;
+  display: grid;
+  grid-template-columns: minmax(32px, 1fr) auto;
+  align-items: center;
+  gap: 3px 7px;
+  width: min(240px, 100%);
+  padding: 6px 9px;
+  border: 1px solid var(--edge);
+  border-inline-start: 2px solid var(--sand);
+  border-radius: 8px;
+  background: #17252bd9;
+}
+.touch-device #objective, .touch-device #nextLandmark { grid-column: 1 / -1; margin: 0; font-size: .83rem; }
+.touch-device .objective-summary:has(#routeProgress:not([hidden])):has(#nextLandmark:not(:empty)) #objective {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+.touch-device #routeProgress { grid-column: 1; margin: 0; }
+.touch-device #progress { grid-column: 2; margin: 0; font-size: .68rem; white-space: nowrap; }
+.touch-device .objective-summary:not(:has(#routeProgress:not([hidden]))) #progress { grid-column: 1 / -1; }
+.touch-device .objective-tools { grid-column: 2; }
+.touch-device .hud-tools { grid-column: 3; }
+.touch-device :is(.objective-tools, .hud-tools) { grid-row: 1; flex-wrap: nowrap; margin: 0; gap: 5px; }
+.touch-device #hud button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 4px 9px;
+  font-size: .75rem;
+  background: #17252bd9;
+}
+.touch-device #message {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  justify-self: center;
+  margin: 0;
+  max-width: 55vw;
+  font-size: .75rem;
+}
+.touch-device #prompt {
+  left: auto;
+  right: 10px;
+  bottom: 64px;
+  max-width: 44vw;
+  transform: none;
+}
+.touch-device #bearing { bottom: 106px; max-width: 44vw; }
+.touch-device :is(#prompt, #bearing) { padding: 4px 10px; font-size: .76rem; background: #17252bd9; }
 .touch-device .game-panel { max-height: calc(100dvh - 24px); }
 
 .game-panel {

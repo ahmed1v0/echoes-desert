@@ -29,7 +29,7 @@ const panels = {
   settings: { focus: 'mouseSensitivity' },
   pause: { trigger: 'pauseBtn', focus: 'resume' },
   ending: { focus: 'continueExploring' },
-  journal: { trigger: 'journalBtn', focus: 'closeJournal' },
+  journal: { focus: 'closeJournal' },
   challenge: { focus: 'challengeTitle' },
   camp: { trigger: 'campBtn', focus: 'closeCamp' }
 };
@@ -71,6 +71,7 @@ let noticeText;
 let noticeUntil = 0;
 let bearingUntil = 0;
 let echoPlayback;
+let journalFromPause = false;
 let challengeEchoId;
 let challengeLoadingButton;
 let camp;
@@ -248,6 +249,7 @@ function updateHud() {
   $('game').classList.toggle('mounted', mounted);
   $('dismount').hidden = !mounted;
   $('interactionHint').textContent = mounted ? copy.dismount : copy.talk;
+  $('touchInteract').textContent = mounted ? copy.dismount : copy.talk;
   renderSpeedHint(mounted);
   $('campBtn').hidden = !camp;
   $('returnToTitle').hidden = !camp;
@@ -331,6 +333,7 @@ function setPanel(next, focusId = panels[next]?.focus) {
 
 function panelTrigger(id) {
   if (id === 'controls') return $(active ? 'pauseControls' : 'launchControls');
+  if (id === 'journal') return $(journalFromPause ? 'pauseJournal' : 'journalBtn');
   const trigger = id === 'settings' ? settingsTrigger : panels[id].trigger;
   return trigger ? $(trigger) : null;
 }
@@ -342,6 +345,10 @@ function openSettings(event) {
 }
 
 function closePanel() {
+  if (panel === 'journal' && journalFromPause) {
+    setPanel('pause', 'pauseJournal');
+    return;
+  }
   if (panel === 'controls' && active) {
     setPanel('pause', 'pauseControls');
     return;
@@ -403,12 +410,18 @@ function renderJournal() {
 }
 
 function openJournal(echoId, focus = 'audio') {
+  if (panel !== 'challenge') journalFromPause = panel === 'pause';
   renderJournal();
+  renderJournalClose();
   $('journalStatus').textContent = '';
   const button = echoId ? $(`echo-${focus}-${echoId}`) : null;
   setPanel('journal', button?.id);
   if (button) button.closest('article').scrollIntoView({ block: 'nearest' });
   else $('journalContent').scrollTop = 0;
+}
+
+function renderJournalClose() {
+  $('closeJournalLabel').textContent = journalFromPause ? language.copy.back : language.copy.resume;
 }
 
 async function openChallenge(site) {
@@ -533,6 +546,7 @@ function renderLanguage() {
   updateHud();
   renderClues();
   renderJournal();
+  renderJournalClose();
   renderControlPreferences();
   renderAudioSettings();
   if (noticeText) $('message').textContent = noticeText(language);
@@ -941,6 +955,7 @@ $('bearingBtn').addEventListener('click', requestBearing, listenerOptions);
 $('dismount').addEventListener('click', dismountHorse, listenerOptions);
 $('close').addEventListener('click', closePanel, listenerOptions);
 $('journalBtn').addEventListener('click', () => openJournal(), listenerOptions);
+$('pauseJournal').addEventListener('click', () => openJournal(), listenerOptions);
 $('closeJournal').addEventListener('click', closePanel, listenerOptions);
 $('closeChallenge').addEventListener('click', closePanel, listenerOptions);
 $('pauseBtn').addEventListener('click', () => setPanel('pause'), listenerOptions);

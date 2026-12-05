@@ -511,8 +511,41 @@ async function verifyMobileControls(browser, address) {
     await page.getByRole('button', { name: 'Interact', exact: true }).tap();
     await page.getByRole('heading', { name: 'The Road to the Lookout' }).waitFor();
     assert.ok(await page.locator('#touchControls').isHidden());
+
+    await page.locator('#close').tap();
+    await page.setViewportSize({ width: 740, height: 270 });
+    await page.locator('#routeProgress').waitFor();
+    await page.locator('#prompt').waitFor();
+    for (const direction of ['ltr', 'rtl']) {
+      if (direction === 'rtl') {
+        await page.locator('#pauseBtn').tap();
+        await page.locator('#pauseSettings').tap();
+        await page.locator('#language').selectOption('ar');
+        await page.locator('#closeSettings').tap();
+        await page.locator('#resume').tap();
+        await page.locator('#prompt').waitFor();
+      }
+      assert.equal(await page.locator('html').getAttribute('dir'), direction);
+      const summary = await page.locator('.objective-summary').boundingBox();
+      const menu = await page.locator('#pauseBtn').boundingBox();
+      const movement = await page.locator('.touch-pad').boundingBox();
+      const actions = await page.locator('.touch-actions').boundingBox();
+      const prompt = await page.locator('#prompt').boundingBox();
+      assert.ok(summary.height < 75, 'the route overview stays compact in a short landscape viewport');
+      assert.ok(Math.max(summary.y + summary.height, menu.y + menu.height) < movement.y);
+      assert.ok(movement.x + movement.width < prompt.x);
+      assert.ok(prompt.y + prompt.height < actions.y);
+      await screenshot(page, `mobile-hud-${direction}`);
+    }
+    await page.locator('#pauseBtn').tap();
+    await page.locator('#pauseJournal').tap();
+    await page.locator('#journalTitle').waitFor();
+    await page.locator('#closeJournal').tap();
+    await page.locator('#pause').waitFor();
+    await page.locator('#resume').tap();
+    await page.locator('#touchControls').waitFor();
     assert.deepEqual(errors, []);
-    console.log('Mobile rotation, multitouch movement, camera drag, sprint reset and interaction passed.');
+    console.log('Mobile controls, compact landscape layout, and pause-menu journal passed.');
   } finally {
     await page.close();
   }
