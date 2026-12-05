@@ -83,7 +83,8 @@ function prepare() {
 }
 
 function lockMouse() {
-  if (!active || panel || document.pointerLockElement === engine.renderer.domElement) return;
+  if (!active || panel || matchMedia('(pointer: coarse)').matches ||
+      document.pointerLockElement === engine.renderer.domElement) return;
   try {
     engine.renderer.domElement.requestPointerLock?.()?.catch(() => {});
   } catch {
@@ -185,6 +186,14 @@ function distanceTo([x, z]) {
   return Math.hypot(engine.player.position.x - x, engine.player.position.z - z);
 }
 
+function talkToGuide() {
+  if (panel || distanceTo(world.guide.position) >= 3.6) return;
+  state.started = true;
+  audio?.guide();
+  updateHud();
+  openClues();
+}
+
 function updateMission() {
   for (const landmark of world.landmarks) {
     if (distanceTo(landmark.position) > landmark.radius) {
@@ -236,7 +245,8 @@ function frame(time) {
   guide.update(dt);
   lighting.follow(player.position);
   audio?.update(dt, speed, player.position, camera);
-  const prompt = !panel && distanceTo(world.guide.position) < 3.6 ? 'اضغط E للتحدّث إلى الدليل' : '';
+  const prompt = !panel && distanceTo(world.guide.position) < 3.6 ?
+    (matchMedia('(pointer: coarse)').matches ? 'اضغط «تحدّث» للتحدّث إلى الدليل' : 'اضغط E للتحدّث إلى الدليل') : '';
   if ($('prompt').textContent !== prompt) $('prompt').textContent = prompt;
   if (noticeUntil && time > noticeUntil) {
     $('message').textContent = '';
@@ -287,6 +297,53 @@ function resume() {
 }
 
 $('play').addEventListener('click', start);
+const touchSprint = $('touchSprint');
+function releaseTouchKey(button) {
+  if (!button?.dataset.key) return;
+  engine?.controller.setKey(button.dataset.key, false);
+  button.classList.remove('pressed');
+  if (button === touchSprint) button.setAttribute('aria-pressed', 'false');
+}
+document.querySelectorAll('#mobileControls [data-key]').forEach(button => {
+  button.addEventListener('pointerdown', event => {
+    if (!active || panel) return;
+    event.preventDefault();
+    button.setPointerCapture?.(event.pointerId);
+    engine.controller.setKey(button.dataset.key, true);
+    button.classList.add('pressed');
+    if (button === touchSprint) button.setAttribute('aria-pressed', 'true');
+  });
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+    button.addEventListener(type, () => releaseTouchKey(button));
+  }
+});
+$('touchTalk').addEventListener('pointerdown', event => {
+  event.preventDefault();
+  talkToGuide();
+});
+let touchLookPointer = null;
+let touchLookX = 0;
+let touchLookY = 0;
+$('viewport').addEventListener('pointerdown', event => {
+  if (!active || panel || event.pointerType !== 'touch' || event.target !== engine?.renderer.domElement) return;
+  touchLookPointer = event.pointerId;
+  touchLookX = event.clientX;
+  touchLookY = event.clientY;
+  event.target.setPointerCapture?.(event.pointerId);
+});
+$('viewport').addEventListener('pointermove', event => {
+  if (event.pointerId !== touchLookPointer || !active || panel) return;
+  const dx = event.clientX - touchLookX;
+  const dy = event.clientY - touchLookY;
+  touchLookX = event.clientX;
+  touchLookY = event.clientY;
+  engine.controller.look(dx * 1.35, dy * 1.35);
+});
+function endTouchLook(event) {
+  if (event.pointerId === touchLookPointer) touchLookPointer = null;
+}
+$('viewport').addEventListener('pointerup', endTouchLook);
+$('viewport').addEventListener('pointercancel', endTouchLook);
 $('look').addEventListener('click', lockMouse);
 $('viewport').addEventListener('click', lockMouse);
 $('clueBtn').addEventListener('click', openClues);
@@ -352,12 +409,7 @@ document.addEventListener('keydown', event => {
   if (event.repeat) return;
   if (engine.controller.setKey(event.code, true) || ['KeyQ', 'KeyE'].includes(event.code)) event.preventDefault();
   if (event.code === 'KeyQ') openClues();
-  if (event.code === 'KeyE' && distanceTo(world.guide.position) < 3.6) {
-    state.started = true;
-    audio?.guide();
-    updateHud();
-    openClues();
-  }
+  if (event.code === 'KeyE') talkToGuide();
 });
 document.addEventListener('keyup', event => engine?.controller.setKey(event.code, false));
 
