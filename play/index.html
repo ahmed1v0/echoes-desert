@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <link rel="icon" href="data:,">
+  <title>أصداء الصحراء</title>
+  <script type="module" crossorigin src="./assets/index-BJapEyav.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-xiKidoiU.css">
+</head>
+<body>
+  <div id="viewport" aria-hidden="true"></div>
+  <main id="launch">
+    <div class="title-block">
+      <p class="location" data-copy="location">وادي مستوحى من وادي رم، الأردن</p>
+      <h1 data-copy="title">أصداء الصحراء</h1>
+      <p class="alternate-title" id="alternateTitle" lang="en" dir="ltr" data-copy="subtitle">Echoes of the Desert</p>
+      <p class="tagline" data-copy="tagline">اتبع وصف الدليل واقرأ معالم الوادي حتى تصل إلى المطلّ.</p>
+      <div class="launch-actions">
+        <button id="play" type="button">العب منفردًا</button>
+        <button id="launchSettings" type="button" aria-controls="settings" aria-expanded="false" data-copy="settings">الإعدادات</button>
+      </div>
+      <p id="load" role="status"></p>
+    </div>
+    <aside class="launch-controls" aria-labelledby="keyboardHelp">
+      <strong id="keyboardHelp" data-copy="keyboardHelp">لوحة مفاتيح وفأرة</strong>
+      <dl>
+        <div><dt data-copy="move">الحركة</dt><dd><kbd>W A S D</kbd></dd></div>
+        <div><dt data-copy="look">النظر بالفأرة أو الأسهم</dt><dd><kbd>↑ ← ↓ →</kbd></dd></div>
+        <div><dt data-copy="talk">الحديث</dt><dd><kbd>E</kbd></dd></div>
+        <div><dt data-copy="clues">الوصف</dt><dd><kbd>Q</kbd></dd></div>
+        <div><dt data-copy="bearing">الاتجاه</dt><dd><kbd>F</kbd></dd></div>
+        <div><dt data-copy="journal">سجلّ الأصداء</dt><dd><kbd>J</kbd></dd></div>
+      </dl>
+    </aside>
+  </main>
+  <div id="game" hidden>
+    <aside id="hud">
+      <div class="objective-card">
+        <strong id="objective">تحدّث إلى الدليل</strong>
+        <div id="nextLandmark"></div>
+        <div id="routeProgress" aria-hidden="true" hidden></div>
+        <div id="progress" aria-label="تقدّم المهمة"></div>
+        <div class="objective-tools">
+          <button id="clueBtn" type="button" aria-controls="dialog" aria-expanded="false" hidden>
+            <span data-copy="clueButton">عرض وصف الطريق</span> <kbd>Q</kbd>
+          </button>
+          <button id="bearingBtn" type="button"><span data-copy="bearing">الاتجاه</span> <kbd>F</kbd></button>
+        </div>
+      </div>
+      <div class="hud-tools">
+        <button id="journalBtn" type="button" aria-controls="journal" aria-expanded="false"><span data-copy="journal">سجلّ الأصداء</span> <kbd>J</kbd></button>
+        <button id="settingsBtn" type="button" aria-controls="settings" aria-expanded="false" data-copy="settings">الإعدادات</button>
+        <button id="pauseBtn" type="button" aria-controls="pause" aria-expanded="false"><span data-copy="pause">إيقاف مؤقت</span> <kbd>P</kbd></button>
+      </div>
+      <div id="message" role="status"></div>
+    </aside>
+    <div id="bearing" role="status" hidden></div>
+    <div id="prompt"></div>
+    <div id="controls">
+      <span data-copy="move">الحركة</span> <kbd>W A S D</kbd> <span>·</span>
+      <span data-copy="look">النظر بالفأرة أو الأسهم</span> <span>·</span>
+      <span id="sprintHint"></span> <kbd>Shift</kbd> <span>·</span>
+      <span data-copy="talk">الحديث</span> <kbd>E</kbd> <span>·</span>
+      <span data-copy="clues">الوصف</span> <kbd>Q</kbd>
+    </div>
+    <button id="look" type="button" data-copy="mouseLook" hidden>استئناف النظر بالفأرة</button>
+    <section id="dialog" class="game-panel" hidden role="dialog" aria-modal="true" aria-labelledby="missionTitle">
+      <div class="clue-content" tabindex="0" role="region" aria-labelledby="missionTitle">
+        <p class="location" data-copy="guideDialogue">حديث الدليل</p>
+        <h2 id="missionTitle"></h2>
+        <p id="intro"></p>
+        <ol id="clues"></ol>
+        <p id="lastClue"></p>
+      </div>
+      <div class="clue-actions">
+        <button id="close" type="button"><span data-copy="resume">متابعة الاستكشاف</span> <kbd>Q</kbd></button>
+      </div>
+    </section>
+    <section id="pause" class="game-panel" hidden role="dialog" aria-modal="true" aria-labelledby="pauseTitle">
+      <h2 id="pauseTitle" data-copy="pause">إيقاف مؤقت</h2>
+      <p data-copy="pauseHint">توقّفت الحركة. استأنف الاستكشاف عندما تكون جاهزًا.</p>
+      <div class="settings-actions">
+        <button id="resume" type="button" data-copy="resume">متابعة الاستكشاف</button>
+        <button id="pauseSettings" type="button" aria-controls="settings" aria-expanded="false" data-copy="settings">الإعدادات</button>
+      </div>
+    </section>
+    <section id="ending" class="game-panel" hidden role="dialog" aria-modal="true" aria-labelledby="endingTitle">
+      <p class="location" data-copy="completed">اكتمل الفصل الأول</p>
+      <h2 id="endingTitle" data-copy="endingTitle">الوادي من المطلّ</h2>
+      <p data-copy="endingBody">من هنا ترى الطريق الذي سلكته بين الصخور.</p>
+      <div class="settings-actions"><button id="continueExploring" type="button" data-copy="resume">متابعة الاستكشاف</button></div>
+    </section>
+    <section id="journal" class="game-panel" hidden role="dialog" aria-modal="true" aria-labelledby="journalTitle">
+      <p class="location" id="echoProgress"></p>
+      <h2 id="journalTitle" data-copy="journal">سجلّ الأصداء</h2>
+      <p id="noEchoes" data-copy="noEchoes"></p>
+      <div id="echoEntries"></div>
+      <div class="settings-actions"><button id="closeJournal" type="button"><span data-copy="resume">متابعة الاستكشاف</span> <kbd>J</kbd></button></div>
+    </section>
+  </div>
+  <section id="settings" class="game-panel" hidden role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+    <h2 id="settingsTitle" data-copy="settings">الإعدادات</h2>
+    <div class="settings-fields">
+      <div class="locale-field">
+        <label for="language" data-copy="language">اللغة</label>
+        <select id="language"><option value="ar" lang="ar">العربية</option><option value="en" lang="en">English</option></select>
+      </div>
+      <fieldset>
+        <legend data-copy="camera">التحكم</legend>
+        <label for="mouseSensitivity" data-copy="sensitivity">حساسية الفأرة</label>
+        <output id="sensitivityValue" for="mouseSensitivity" aria-hidden="true"></output>
+        <input id="mouseSensitivity" type="range">
+        <label for="sprintMode" data-copy="sprint">طريقة الركض</label>
+        <select id="sprintMode">
+          <option value="hold" data-copy="hold">الضغط المطوّل</option>
+          <option value="toggle" data-copy="toggle">الضغط للتبديل</option>
+        </select>
+      </fieldset>
+      <fieldset>
+        <legend data-copy="audio">الصوت</legend>
+        <label for="master" data-copy="master">مستوى الصوت العام</label>
+        <output id="masterValue" for="master" aria-hidden="true"></output>
+        <input id="master" type="range" min="0" max="100">
+        <label for="music" data-copy="music">الموسيقى</label>
+        <output id="musicValue" for="music" aria-hidden="true"></output>
+        <input id="music" type="range" min="0" max="100">
+        <label for="effects" data-copy="effects">المؤثرات الصوتية</label>
+        <output id="effectsValue" for="effects" aria-hidden="true"></output>
+        <input id="effects" type="range" min="0" max="100">
+        <label class="check-field"><input id="muted" type="checkbox"> <span data-copy="mute">كتم الصوت</span></label>
+      </fieldset>
+    </div>
+    <p id="settingsStatus" role="status"></p>
+    <div class="settings-actions">
+      <button id="closeSettings" type="button" data-copy="back">رجوع</button>
+      <button id="resetControls" type="button" data-copy="defaults">استعادة الإعدادات الافتراضية</button>
+      <button id="resetProgress" type="button" data-copy="resetProgress" hidden>إعادة بدء الفصل</button>
+    </div>
+  </section>
+</body>
+</html>
