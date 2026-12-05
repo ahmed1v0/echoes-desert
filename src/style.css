@@ -142,6 +142,8 @@ kbd {
 #hud strong { display: block; font-size: 1.06rem; }
 #progress { margin-top: 5px; color: var(--sand); font-size: .79rem; }
 #progress:empty { display: none; }
+#playerStats { margin-top: 6px; color: #d7c8ab; font-size: .76rem; }
+.touch-device #playerStats { display: none; }
 #nextLandmark { color: var(--sand); font-size: .85rem; margin-top: .4rem; }
 #nextLandmark:empty { display: none; }
 #routeProgress { display: flex; gap: 5px; margin-top: 12px; }
@@ -322,6 +324,25 @@ body[data-panel="challenge"] #viewport::after, body[data-panel="controls"] #view
 #expeditionDestinations span { font-weight: normal; }
 #expeditionDestinations small, #expeditionStatus { color: var(--sand); }
 #expeditionStatus:empty { display: none; }
+#profilePanel { inset-inline: 0; margin-inline: auto; }
+#profileStats { color: var(--sand); font-weight: 700; margin-block-end: 0; }
+#profileOverview { margin-block-start: 4px; }
+#profilePanel select {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  padding: 8px;
+  background: #28383c;
+  color: inherit;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  font: inherit;
+}
+#profilePanel h3 { margin: 14px 0 4px; font-size: 1rem; }
+#achievementList { list-style: none; padding: 0; margin: 0 0 12px; }
+#achievementList li { display: grid; padding: 5px 0; border-top: 1px solid var(--edge); }
+#achievementList li span { font-size: .84rem; color: #d7c8ab; }
+#achievementList [data-earned="true"] span { color: var(--completed); }
 body[data-panel="ending"] #message { visibility: hidden; }
 #dialog, #journal, #challenge, #camp { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
 .clue-content, .journal-content, .challenge-content, .camp-content { min-height: 0; overflow: auto; overscroll-behavior: contain; }

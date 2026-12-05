@@ -16,6 +16,7 @@ import { createHorseModel } from './horse-model.js';
 import { createPetraWorld } from './petra-world.js';
 import { advanceRace, newRace, raceCopy, raceGates, raceLimitMs, raceObstacles, raceSpawn } from './race.js';
 import { createRaceWorld } from './race-world.js';
+import { expeditionProgress, hasOutfit, outfits, progressCopy } from './progression.js';
 import {
   claimSurveyCache, newSurvey, petraCopy, petraSpawn, readMark, surveyCache,
   surveyMarks, surveyor, surveyTable, turnSurveyDial
@@ -38,6 +39,7 @@ const panels = {
   pause: { trigger: 'pauseBtn', focus: 'resume' },
   expedition: { focus: 'expeditionTitle' },
   racePanel: { trigger: 'pauseRace', focus: 'raceTitle' },
+  profilePanel: { focus: 'profileTitle' },
   ending: { focus: 'continueExploring' },
   journal: { focus: 'closeJournal' },
   challenge: { focus: 'challengeTitle' },
@@ -74,6 +76,7 @@ let loading;
 let active = false;
 let panel = null;
 let settingsTrigger = 'launchSettings';
+let profileTrigger = 'launchProfile';
 let panelRequestedUnlock = false;
 let loadStatus = '';
 let noticeText;
@@ -152,6 +155,7 @@ async function setup() {
     const sceneryStart = scene.children.length;
     materials = await loadSurfaceMaterials(renderer);
     if (lifetime.signal.aborted) return;
+    applyOutfit(materials);
     const landscape = await loadWorld(scene, materials);
     if (lifetime.signal.aborted) return;
     scatterScrub(scene, landscape.obstacles);
@@ -375,6 +379,7 @@ function setPanel(next, focusId = panels[next]?.focus) {
 function panelTrigger(id) {
   if (id === 'expedition') return expeditionView === 'map' ? $('pauseExpedition') : null;
   if (id === 'racePanel' && !raceFromPause) return null;
+  if (id === 'profilePanel') return $(profileTrigger);
   if (id === 'controls') return $(active ? 'pauseControls' : 'launchControls');
   if (id === 'journal') return $(journalFromPause ? 'pauseJournal' : 'journalBtn');
   const trigger = id === 'settings' ? settingsTrigger : panels[id].trigger;
@@ -388,6 +393,10 @@ function openSettings(event) {
 }
 
 function closePanel() {
+  if (panel === 'profilePanel' && profileTrigger === 'pauseProfile') {
+    setPanel('pause', 'pauseProfile');
+    return;
+  }
   if (panel === 'racePanel' && raceFromPause) {
     setPanel('pause', 'pauseRace');
     return;
@@ -578,6 +587,49 @@ function renderAudioSettings() {
   $('muted').checked = profile.muted;
 }
 
+function applyOutfit(materials) {
+  const outfit = outfits[profile.outfit];
+  materials.playerWrap.color.set(outfit.wrap);
+  materials.playerCloth.color.set(outfit.cloth);
+}
+
+function renderProgress() {
+  const text = progressCopy[profile.locale];
+  const progress = expeditionProgress(profile);
+  const number = new Intl.NumberFormat(profile.locale);
+  const format = value => number.format(value);
+  const stats = text.stats(format(progress.level), format(progress.xp), format(progress.coins));
+  $('playerStats').textContent = stats;
+  if (panel !== 'profilePanel') return;
+
+  $('profileTitle').textContent = text.title;
+  $('profileStats').textContent = stats;
+  const discovered = profile.valleyLandmarks.length + Number(profile.treasuryDiscovered);
+  const completed = Number(profile.complete) + Number(profile.surveyComplete) + Number(profile.raceBestMs !== null);
+  $('profileOverview').textContent = `${text.discoveries(format(progress.regions), format(discovered))} · ${text.missions(format(completed))}`;
+  $('outfitLabel').textContent = text.outfit;
+  $('outfitSelect').replaceChildren(...Object.keys(outfits).map(id => {
+    const unlocked = hasOutfit(id, profile);
+    const option = document.createElement('option');
+    option.value = id;
+    option.textContent = unlocked ? text.options[id] : `${text.options[id]} · ${text.unlock[id]}`;
+    option.disabled = !unlocked;
+    return option;
+  }));
+  $('outfitSelect').value = profile.outfit;
+  $('achievementsTitle').textContent = text.achievements;
+  $('achievementList').replaceChildren(...Object.entries(progress.achievements).map(([id, earned]) => {
+    const item = document.createElement('li');
+    const title = document.createElement('strong');
+    title.textContent = text.names[id];
+    const description = document.createElement('span');
+    description.textContent = earned ? text.earned : text.goals[id];
+    item.dataset.earned = String(earned);
+    item.append(title, description);
+    return item;
+  }));
+}
+
 function renderLanguage() {
   const { copy, direction } = language;
   document.documentElement.lang = profile.locale;
@@ -596,6 +648,10 @@ function renderLanguage() {
   $('nextCampMorning').textContent = copy.camp.next;
   $('pauseExpedition').textContent = petraCopy[profile.locale].expedition;
   $('pauseRace').textContent = raceCopy[profile.locale].name;
+  const progress = progressCopy[profile.locale];
+  $('launchExplore').textContent = progress.explore;
+  $('launchProfile').textContent = progress.title;
+  $('pauseProfile').textContent = progress.title;
   if (panel === 'expedition') renderExpedition();
   if (panel === 'racePanel') renderRacePanel();
   showLoadStatus(loadStatus);
@@ -605,6 +661,7 @@ function renderLanguage() {
   renderJournalClose();
   renderControlPreferences();
   renderAudioSettings();
+  renderProgress();
   if (noticeText) $('message').textContent = noticeText(language);
 }
 
@@ -617,6 +674,8 @@ function applyProfile(changes) {
   } else {
     renderAudioSettings();
     audio?.setMix(profile);
+    if (changes.outfit && engine) applyOutfit(engine.materials);
+    renderProgress();
   }
   const saved = saveProfile(profile);
   $('settingsStatus').textContent = saved ? '' : language.copy.saveFailed;
@@ -625,7 +684,7 @@ function applyProfile(changes) {
 
 function restartChapter() {
   if (!confirm(language.copy.confirmReset)) return;
-  if (applyProfile({ complete: false, echoes: [], completedChallenges: [] })) {
+  if (applyProfile({ complete: false, valleyLandmarks: [], echoes: [], completedChallenges: [] })) {
     location.reload();
     return;
   }
@@ -659,7 +718,9 @@ function renderExpedition() {
     const [name, detail, status] = button.children;
     name.textContent = text[destination];
     detail.textContent = summary;
-    status.textContent = destination === region ? text.current : text.visit;
+    const discovered = destination === 'valley' ? profile.valleyLandmarks.length > 0 : profile.treasuryDiscovered;
+    const progress = progressCopy[profile.locale];
+    status.textContent = `${destination === region ? text.current : text.visit} · ${discovered ? progress.found : progress.unknown}`;
     button.disabled = destination === region || engine.controller.isMounted();
   }
   $('beginSurvey').hidden = expeditionView !== 'survey' || (survey.started && !survey.complete);
@@ -670,7 +731,8 @@ function renderExpedition() {
     button.textContent = text.names[button.dataset.dial];
   }
   $('expeditionStatus').textContent = map && engine.controller.isMounted() ? text.dismount :
-    discovery ? text.discovery : dialsAvailable ? (dialStatus === 'reset' ? text.wrong : text.dialStep(survey.sequence)) : '';
+    discovery ? progressCopy[profile.locale].reward(45, 15) :
+      dialsAvailable ? (dialStatus === 'reset' ? text.wrong : text.dialStep(survey.sequence)) : '';
   $('closeExpedition').textContent = map ? text.back : text.keepExploring;
 }
 
@@ -730,7 +792,7 @@ function interactPetra(contact) {
     const first = !profile.surveyComplete;
     const saved = applyProfile({ surveyComplete: true, treasuryDiscovered: true });
     notify(({ copy }) => first
-      ? `${petraCopy[profile.locale].cache} ${saved ? petraCopy[profile.locale].souvenir : copy.saveFailed}`
+      ? `${petraCopy[profile.locale].cache} ${saved ? progressCopy[profile.locale].reward(70, 25) : copy.saveFailed}`
       : petraCopy[profile.locale].cache, 6200);
     audio?.arrive();
   }
@@ -1015,6 +1077,9 @@ function updateMission() {
     inside.add(landmark.id);
     const result = visit(state, landmark.id, clueOrder);
     if (result === 'found') {
+      if (!profile.valleyLandmarks.includes(landmark.id)) {
+        applyProfile({ valleyLandmarks: [...profile.valleyLandmarks, landmark.id] });
+      }
       notify(({ mission }) => mission.clues.find(clue => clue.id === landmark.id).success, 4600);
       audio?.discovery();
     }
@@ -1023,7 +1088,7 @@ function updateMission() {
     if (result === 'complete') {
       notify(({ mission }) => mission.complete, 6500);
       audio?.arrive();
-      applyProfile({ complete: true });
+      applyProfile({ complete: true, valleyLandmarks: [...new Set([...profile.valleyLandmarks, landmark.id])] });
       setPanel('ending');
     }
     updateHud();
@@ -1104,6 +1169,8 @@ async function start(campMode) {
   if (play.disabled) return;
   play.disabled = true;
   $('playCamp').disabled = true;
+  $('launchExplore').disabled = true;
+  $('launchProfile').disabled = true;
   $('launchSettings').disabled = true;
   $('launchControls').disabled = true;
   showLoadStatus('loading');
@@ -1138,6 +1205,8 @@ async function start(campMode) {
     reportStartupError(error);
     play.disabled = false;
     $('playCamp').disabled = false;
+    $('launchExplore').disabled = false;
+    $('launchProfile').disabled = false;
     $('launchSettings').disabled = false;
     $('launchControls').disabled = false;
   }
@@ -1157,6 +1226,22 @@ function syncAudioPause() {
 
 $('play').addEventListener('click', () => start(false), listenerOptions);
 $('playCamp').addEventListener('click', () => start(true), listenerOptions);
+$('launchExplore').addEventListener('click', async () => {
+  await start(false);
+  if (active) openExpedition('map');
+}, listenerOptions);
+for (const id of ['launchProfile', 'pauseProfile']) {
+  $(id).addEventListener('click', () => {
+    profileTrigger = id;
+    setPanel('profilePanel');
+    renderProgress();
+  }, listenerOptions);
+}
+$('closeProfile').addEventListener('click', closePanel, listenerOptions);
+$('outfitSelect').addEventListener('change', event => {
+  const id = event.target.value;
+  if (hasOutfit(id, profile)) applyProfile({ outfit: id });
+}, listenerOptions);
 $('look').addEventListener('click', lockMouse, listenerOptions);
 viewport.addEventListener('click', lockMouse, listenerOptions);
 touchDevice.addEventListener('change', () => {

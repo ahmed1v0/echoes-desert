@@ -740,6 +740,14 @@ async function verifyPetra(browser, address) {
     assert.equal(await page.locator('#beginSurvey').textContent(), 'Survey again');
     await page.locator('#beginSurvey').click();
     assert.match(await page.locator('#progress').textContent(), /0 \/ 3/);
+    await page.keyboard.press('KeyP');
+    await page.locator('#pauseProfile').click();
+    assert.match(await page.locator('#profileStats').textContent(), /115 XP · 40 coins/);
+    assert.equal(await page.locator('#achievementList [data-earned="true"]').count(), 3);
+    await page.locator('#outfitSelect').selectOption('survey');
+    await page.reload();
+    await page.locator('#launchProfile').click();
+    assert.equal(await page.locator('#outfitSelect').inputValue(), 'survey');
     assert.deepEqual(errors, []);
   } finally {
     await page.close();
@@ -787,6 +795,10 @@ async function verifyRace(browser, address) {
     await page.locator('#resume').click();
     await page.keyboard.press('KeyE');
     await page.waitForFunction(() => !window.readGameTestState()?.mounted);
+    await page.keyboard.press('KeyP');
+    await page.locator('#pauseProfile').click();
+    assert.match(await page.locator('#profileStats').textContent(), /75 XP · 25 coins/);
+    assert.match(await page.locator('#achievementList [data-earned="true"]').textContent(), /Desert Runner/);
     assert.deepEqual(errors, []);
     console.log(`Wadi Rum ride passed with a best of ${best} ms. The first gate view drew ${metrics.calls} calls and ${metrics.triangles} triangles.`);
   } finally {

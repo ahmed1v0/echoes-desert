@@ -17,7 +17,9 @@
       <p class="tagline" data-copy="tagline">اتبع وصف الدليل واقرأ معالم الوادي حتى تصل إلى المطلّ.</p>
       <div class="launch-actions">
         <button id="play" type="button">العب منفردًا</button>
+        <button id="launchExplore" type="button">استكشف العالم</button>
         <button id="playCamp" type="button">حياة المخيّم</button>
+        <button id="launchProfile" type="button" aria-controls="profilePanel" aria-expanded="false">ملفّ المستكشف</button>
         <button id="launchSettings" type="button" aria-controls="settings" aria-expanded="false" data-copy="settings">الإعدادات</button>
         <button id="launchControls" type="button" aria-controls="controls" aria-expanded="false" data-copy="camera">التحكم</button>
       </div>
@@ -32,6 +34,7 @@
           <div id="nextLandmark"></div>
           <div id="routeProgress" aria-hidden="true" hidden></div>
           <div id="progress" aria-label="تقدّم المهمة"></div>
+          <div id="playerStats"></div>
         </div>
         <div class="objective-tools">
           <button id="clueBtn" type="button" aria-controls="dialog" aria-expanded="false" hidden>
@@ -87,6 +90,7 @@
         <button id="pauseSettings" type="button" aria-controls="settings" aria-expanded="false" data-copy="settings">الإعدادات</button>
         <button id="pauseExpedition" type="button" aria-controls="expedition" aria-expanded="false">خريطة العالم</button>
         <button id="pauseRace" type="button" aria-controls="racePanel" aria-expanded="false">سباق وادي رم</button>
+        <button id="pauseProfile" type="button" aria-controls="profilePanel" aria-expanded="false">ملفّ المستكشف</button>
         <button id="pauseJournal" class="mobile-only" type="button" aria-controls="journal" aria-expanded="false" data-copy="journal">سجلّ الأصداء</button>
         <button id="returnToTitle" type="button" hidden>العودة إلى شاشة البداية</button>
       </div>
@@ -163,6 +167,18 @@
       </div>
     </section>
   </div>
+  <section id="profilePanel" class="game-panel" hidden role="dialog" aria-modal="true" aria-labelledby="profileTitle">
+    <h2 id="profileTitle" tabindex="-1"></h2>
+    <div class="profile-content" tabindex="0" role="region" aria-labelledby="profileTitle">
+      <p id="profileStats"></p>
+      <p id="profileOverview"></p>
+      <label id="outfitLabel" for="outfitSelect"></label>
+      <select id="outfitSelect"></select>
+      <h3 id="achievementsTitle"></h3>
+      <ul id="achievementList"></ul>
+    </div>
+    <div class="settings-actions"><button id="closeProfile" type="button" data-copy="back">رجوع</button></div>
+  </section>
   <section id="controls" class="game-panel" hidden role="dialog" aria-modal="true" aria-labelledby="controlsTitle">
     <h2 id="controlsTitle" data-copy="camera">التحكم</h2>
     <dl class="keyboard-help">

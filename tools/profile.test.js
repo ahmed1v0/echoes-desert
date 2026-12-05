@@ -11,12 +11,21 @@ test('player profiles round trip while defaults and malformed data stay safe', (
   assert.deepEqual(loadProfile(), profileDefaults);
   const profile = {
     ...profileDefaults, locale: 'en', master: 40, music: 0, effects: 100, muted: true, complete: true,
-    echoes: ['ridge-stones'], completedChallenges: ['ridge-stones'], campMornings: 3
+    echoes: ['ridge-stones'], completedChallenges: ['ridge-stones'], campMornings: 3,
+    valleyLandmarks: ['pillars', 'arch', 'split', 'lookout']
   };
   assert.equal(saveProfile(profile), true);
   assert.deepEqual(loadProfile(), profile);
   storage.set(profileKey, JSON.stringify({ version: 1, locale: 'fr', master: -1, music: '20', effects: 31, complete: 'true', campMornings: -1 }));
   assert.deepEqual(loadProfile(), { ...profileDefaults, effects: 31 });
+  storage.set(profileKey, JSON.stringify({
+    version: 1, valleyLandmarks: ['arch', 'unknown', 'arch'], outfit: 'rider', raceBestMs: -10, surveyComplete: true
+  }));
+  assert.deepEqual(loadProfile(), {
+    ...profileDefaults, valleyLandmarks: ['arch'], surveyComplete: true, treasuryDiscovered: true
+  });
+  storage.set(profileKey, JSON.stringify({ version: 1, raceBestMs: 10281, outfit: 'rider' }));
+  assert.deepEqual(loadProfile(), { ...profileDefaults, raceBestMs: 10281, outfit: 'rider' });
   storage.set(profileKey, JSON.stringify({ version: 1, echoes: ['camp-thread', 'invalid', 'camp-thread'] }));
   assert.deepEqual(loadProfile(), { ...profileDefaults, echoes: ['camp-thread'] });
   storage.set(profileKey, JSON.stringify({
