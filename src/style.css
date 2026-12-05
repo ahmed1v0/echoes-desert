@@ -6,6 +6,10 @@
   --panel: #1b262bec;
   --edge: #ddc2a664;
   --completed: #a9c7a3;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
   font-family: Tahoma, Arial, sans-serif;
 }
 
@@ -20,6 +24,7 @@ html, body {
   color: var(--ivory);
   background: var(--coal);
 }
+body { position: relative; height: 100dvh; }
 
 button {
   color: inherit;
@@ -165,22 +170,9 @@ kbd {
 #prompt:empty, #message:empty { display: none; }
 #look { inset-inline-end: 20px; top: 20px; padding: 8px 11px; font-size: .77rem; }
 
-#rotateDevice {
-  width: min(340px, calc(100vw - 40px));
-  padding: 24px;
-  border: 1px solid var(--edge);
-  border-radius: 12px;
-  color: var(--ivory);
-  background: var(--panel);
-  text-align: center;
-}
-#rotateDevice::backdrop { background: #10191bf5; }
-#rotateDevice h2 { margin: 0 0 8px; }
-#rotateDevice p { margin: 0; line-height: 1.5; }
-
 #touchControls {
   position: absolute;
-  inset: auto 10px 10px;
+  inset: auto max(10px, var(--safe-right)) max(10px, var(--safe-bottom)) max(10px, var(--safe-left));
   display: flex;
   justify-content: space-between;
   align-items: end;
@@ -218,14 +210,17 @@ kbd {
   color: var(--coal);
   background: var(--sand);
 }
-.touch-device #launch { padding: 18px; }
+.touch-device #launch {
+  padding: max(18px, var(--safe-top)) max(18px, var(--safe-right))
+    max(18px, var(--safe-bottom)) max(18px, var(--safe-left));
+}
 .touch-device .keyboard-help, .touch-device kbd, .touch-device .wide-label,
 .touch-device #journalBtn, .touch-device #settingsBtn, .touch-device #dismount { display: none; }
 .touch-device .compact-label, .touch-device .mobile-only { display: inline; }
 .touch-help { margin: 0 0 12px; }
 .touch-device #viewport canvas { touch-action: none; }
 .touch-device #hud {
-  inset: 8px 10px auto;
+  inset: max(8px, var(--safe-top)) max(10px, var(--safe-right)) auto max(10px, var(--safe-left));
   width: auto;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto;
@@ -278,14 +273,13 @@ kbd {
 }
 .touch-device #prompt {
   left: auto;
-  right: 10px;
-  bottom: 64px;
+  right: max(10px, var(--safe-right));
+  bottom: calc(max(10px, var(--safe-bottom)) + 54px);
   max-width: 44vw;
   transform: none;
 }
-.touch-device #bearing { bottom: 106px; max-width: 44vw; }
+.touch-device #bearing { bottom: calc(max(10px, var(--safe-bottom)) + 96px); max-width: 44vw; }
 .touch-device :is(#prompt, #bearing) { padding: 4px 10px; font-size: .76rem; background: #17252bd9; }
-.touch-device .game-panel { max-height: calc(100dvh - 24px); }
 
 .game-panel {
   inset-inline-end: 20px;
@@ -479,6 +473,34 @@ body[data-panel="ending"] #message { visibility: hidden; }
 #closeSettings:hover, #resume:hover, #continueExploring:hover { background: #ffcd9d; }
 #settingsStatus { color: var(--sand); font-size: .85rem; margin: 0 19px 9px; }
 #settingsStatus:empty { display: none; }
+
+.touch-device .game-panel {
+  inset: max(12px, var(--safe-top)) max(12px, var(--safe-right))
+    max(12px, var(--safe-bottom)) max(12px, var(--safe-left));
+  margin: auto;
+  height: fit-content;
+  max-height: calc(100dvh - max(12px, var(--safe-top)) - max(12px, var(--safe-bottom)));
+  transform: none;
+}
+.touch-device .settings-actions button { min-height: 44px; }
+
+@media (orientation: portrait) {
+  .touch-device #hud { grid-template-columns: minmax(0, 1fr) auto; }
+  .touch-device .objective-summary { width: 100%; grid-column: 1 / -1; }
+  .touch-device :is(.objective-tools, .hud-tools) { grid-row: 2; }
+  .touch-device .objective-tools { grid-column: 1; flex-wrap: wrap; }
+  .touch-device .hud-tools { grid-column: 2; }
+  .touch-device #message { grid-row: 3; max-width: 100%; }
+  .touch-device .touch-actions { flex-wrap: wrap; justify-content: end; }
+  .touch-device #prompt, .touch-device #bearing {
+    left: 50%;
+    right: auto;
+    bottom: calc(max(10px, var(--safe-bottom)) + 110px);
+    max-width: calc(100vw - 28px);
+    transform: translateX(-50%);
+  }
+  .touch-device #bearing { bottom: calc(max(10px, var(--safe-bottom)) + 152px); }
+}
 
 @keyframes reveal {
   from { opacity: 0; }

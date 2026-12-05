@@ -462,15 +462,9 @@ async function verifyMobileControls(browser, address) {
     const box = await page.locator(selector).boundingBox();
     return { x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2), id };
   };
-  const rotate = page.getByRole('dialog', { name: 'Rotate your device' });
   const sprint = page.locator('#touchSprint');
   try {
     await page.goto(new URL('?lang=en', address).href);
-    await rotate.waitFor();
-    await page.keyboard.press('Escape');
-    assert.ok(await rotate.isVisible());
-    await page.setViewportSize({ width: 844, height: 390 });
-    await rotate.waitFor({ state: 'hidden' });
     const guide = page.getByRole('dialog', { name: 'Controls' });
     assert.ok(await guide.isHidden());
     await page.locator('#launchControls').tap();
@@ -481,17 +475,16 @@ async function verifyMobileControls(browser, address) {
     await page.getByRole('button', { name: 'Play solo' }).tap();
     await page.locator('#touchControls').waitFor();
     assert.ok(await page.locator('#look').isHidden());
+    await page.waitForFunction(() => document.querySelector('canvas').getBoundingClientRect().height === 844);
+    await screenshot(page, 'mobile-portrait');
 
     await touch('touchStart', [await center('#touchSprint', 1)]);
     await page.waitForFunction(() => document.querySelector('#touchSprint').getAttribute('aria-pressed') === 'true');
-    await page.setViewportSize({ width: 390, height: 844 });
-    await rotate.waitFor();
-    assert.ok(await page.locator('#touchControls').isHidden());
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.locator('#touchControls').waitFor();
+    await page.waitForFunction(() => document.querySelector('#touchSprint').getAttribute('aria-pressed') === 'false');
     assert.equal(await sprint.getAttribute('aria-pressed'), 'false');
     await touch('touchCancel');
-    await page.setViewportSize({ width: 844, height: 390 });
-    await rotate.waitFor({ state: 'hidden' });
-    await page.locator('#touchControls').waitFor();
 
     await page.locator('#bearingBtn').tap();
     const initialBearing = await page.locator('#bearing').textContent();
@@ -537,15 +530,26 @@ async function verifyMobileControls(browser, address) {
       assert.ok(prompt.y + prompt.height < actions.y);
       await screenshot(page, `mobile-hud-${direction}`);
     }
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.locator('#prompt').waitFor();
+    const portraitPrompt = await page.locator('#prompt').boundingBox();
+    const portraitPad = await page.locator('.touch-pad').boundingBox();
+    const portraitActions = await page.locator('.touch-actions').boundingBox();
+    assert.ok(portraitPrompt.y + portraitPrompt.height < Math.min(portraitPad.y, portraitActions.y));
+    assert.ok(portraitPad.x + portraitPad.width <= portraitActions.x);
+    assert.ok(portraitActions.x + portraitActions.width <= 320);
+    await screenshot(page, 'mobile-portrait-rtl');
     await page.locator('#pauseBtn').tap();
     await page.locator('#pauseJournal').tap();
     await page.locator('#journalTitle').waitFor();
+    await page.setViewportSize({ width: 844, height: 390 });
+    await assertPanelFits(page, '#journal');
     await page.locator('#closeJournal').tap();
     await page.locator('#pause').waitFor();
     await page.locator('#resume').tap();
     await page.locator('#touchControls').waitFor();
     assert.deepEqual(errors, []);
-    console.log('Mobile controls, compact landscape layout, and pause-menu journal passed.');
+    console.log('Mobile portrait launch, rotation, held-input reset, touch controls, and bilingual HUD passed.');
   } finally {
     await page.close();
   }

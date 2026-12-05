@@ -1,7 +1,7 @@
 # Browser Compatibility
 
 ## Initial target
-Desktop browsers with WebGL2 support. Mobile and touch devices are not part of the supported public scope until controls and performance are implemented and validated.
+Desktop browsers with WebGL2 support. The game provides touch controls in portrait and landscape. Physical iPhone and Android device performance still needs release testing.
 
 ## Chapter One verification
 

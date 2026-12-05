@@ -44,7 +44,6 @@ const volumeChannels = ['master', 'music', 'effects'];
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const touchDevice = matchMedia('(pointer: coarse)');
 const portrait = matchMedia('(orientation: portrait)');
-const rotateDevice = $('rotateDevice');
 const touchControls = $('touchControls');
 const touchButtons = touchControls.querySelectorAll('[data-key]');
 const touchSprint = $('touchSprint');
@@ -92,9 +91,12 @@ let expeditionView = 'map';
 let dialStatus = '';
 
 function resize({ camera, renderer }) {
-  camera.aspect = innerWidth / innerHeight;
+  const { clientWidth: width, clientHeight: height } = viewport;
+  if (!width || !height) return;
+  camera.aspect = width / height;
+  camera.fov = THREE.MathUtils.lerp(61, 82, THREE.MathUtils.clamp(1 - camera.aspect, 0, .55) / .55);
   camera.updateProjectionMatrix();
-  renderer.setSize(innerWidth, innerHeight);
+  renderer.setSize(width, height, false);
 }
 
 function disposeRendering({ renderer, scene, materials }) {
@@ -194,7 +196,7 @@ function showLoadStatus(status) {
 }
 
 function lockMouse() {
-  if (!active || panel || touchDevice.matches || rotateDevice.open ||
+  if (!active || panel || touchDevice.matches ||
       document.pointerLockElement === engine.renderer.domElement) return;
   try {
     engine.renderer.domElement.requestPointerLock?.()?.catch(() => {});
@@ -226,27 +228,14 @@ function stopInput() {
 }
 
 function updateTouchControls() {
-  touchControls.hidden = !active || !touchDevice.matches || Boolean(panel) || rotateDevice.open;
+  touchControls.hidden = !active || !touchDevice.matches || Boolean(panel);
 }
 
-function syncOrientation() {
-  const blocked = touchDevice.matches && portrait.matches;
+function syncInputMode() {
   document.body.classList.toggle('touch-device', touchDevice.matches);
   document.querySelector('.touch-help').hidden = !touchDevice.matches;
-  if (blocked !== rotateDevice.open) {
-    lastFrame = undefined;
-    if (blocked) {
-      stopInput();
-      releaseMouseForPanel();
-      stopEchoPlayback();
-      rotateDevice.showModal();
-    } else {
-      rotateDevice.close();
-    }
-  }
   updateTouchControls();
   updateMouseLookButton();
-  syncAudioPause();
 }
 
 function releaseMouseForPanel() {
@@ -948,7 +937,7 @@ function updateResolution(renderer, elapsed) {
 }
 
 function frame(time) {
-  if (panel || rotateDevice.open || document.hidden) return;
+  if (panel || document.hidden) return;
   const elapsed = lastFrame === undefined ? 1 / 60 : (time - lastFrame) / 1000;
   const dt = Math.min(elapsed, .05);
   lastFrame = time;
@@ -998,7 +987,7 @@ function frame(time) {
 
 async function start(campMode) {
   const play = $('play');
-  if (play.disabled || rotateDevice.open) return;
+  if (play.disabled) return;
   play.disabled = true;
   $('playCamp').disabled = true;
   $('launchSettings').disabled = true;
@@ -1048,7 +1037,7 @@ function suspend() {
 }
 
 function syncAudioPause() {
-  audio?.setPaused(Boolean(panel) || rotateDevice.open);
+  audio?.setPaused(Boolean(panel));
   audio?.setSuspended(document.hidden || !document.hasFocus());
 }
 
@@ -1056,13 +1045,16 @@ $('play').addEventListener('click', () => start(false), listenerOptions);
 $('playCamp').addEventListener('click', () => start(true), listenerOptions);
 $('look').addEventListener('click', lockMouse, listenerOptions);
 viewport.addEventListener('click', lockMouse, listenerOptions);
-rotateDevice.addEventListener('cancel', event => event.preventDefault(), listenerOptions);
 touchDevice.addEventListener('change', () => {
   stopInput();
   if (touchDevice.matches) releaseMouseForPanel();
-  syncOrientation();
+  syncInputMode();
 }, listenerOptions);
-portrait.addEventListener('change', syncOrientation, listenerOptions);
+portrait.addEventListener('change', () => {
+  if (!touchDevice.matches) return;
+  stopInput();
+  lastFrame = undefined;
+}, listenerOptions);
 for (const button of touchButtons) {
   button.addEventListener('pointerdown', event => {
     if (touchControls.hidden || [...touchPresses.values()].includes(button)) return;
@@ -1170,13 +1162,15 @@ $('sprintMode').addEventListener('change', event => {
   applyControlPreferences({ ...controlPreferences, sprintMode: event.target.value });
 }, listenerOptions);
 renderLanguage();
-syncOrientation();
-addEventListener('resize', () => {
+syncInputMode();
+const resizeObserver = new ResizeObserver(() => {
   if (!engine) return;
   resize(engine);
   if (!active) renderOpening(engine);
   else if (panel) engine.renderer.render(engine.scene, engine.camera);
-}, listenerOptions);
+});
+resizeObserver.observe(viewport);
+lifetime.signal.addEventListener('abort', () => resizeObserver.disconnect(), { once: true });
 addEventListener('blur', suspend, listenerOptions);
 addEventListener('focus', syncAudioPause, listenerOptions);
 addEventListener('pagehide', event => {
@@ -1197,17 +1191,16 @@ document.addEventListener('pointerlockchange', () => {
   const unlockedByPanel = panelRequestedUnlock;
   panelRequestedUnlock = false;
   updateMouseLookButton();
-  if (locked && (panel || touchDevice.matches || rotateDevice.open)) releaseMouseForPanel();
+  if (locked && (panel || touchDevice.matches)) releaseMouseForPanel();
   // The panel already stopped input. Its unlock event can arrive after play resumes.
   if (!locked && !unlockedByPanel) stopInput();
 }, listenerOptions);
 document.addEventListener('mousemove', event => {
-  if (active && !panel && !rotateDevice.open && document.pointerLockElement === engine.renderer.domElement) {
+  if (active && !panel && document.pointerLockElement === engine.renderer.domElement) {
     engine.controller.look(event.movementX, event.movementY);
   }
 }, listenerOptions);
 document.addEventListener('keydown', event => {
-  if (rotateDevice.open) return;
   if (panel) {
     if (event.code === 'Tab') keepFocusInPanel(event);
     if (panel === 'challenge' && event.repeat && event.code === 'Enter') event.preventDefault();
