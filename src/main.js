@@ -14,6 +14,8 @@ import { relativeBearing } from './bearing.js';
 import { campSupplyIds, campTask, campTrough, doCampAction, startCampDay } from './camp.js';
 import { createHorseModel } from './horse-model.js';
 import { createPetraWorld } from './petra-world.js';
+import { advanceRace, newRace, raceCopy, raceGates, raceLimitMs, raceObstacles, raceSpawn } from './race.js';
+import { createRaceWorld } from './race-world.js';
 import {
   claimSurveyCache, newSurvey, petraCopy, petraSpawn, readMark, surveyCache,
   surveyMarks, surveyor, surveyTable, turnSurveyDial
@@ -35,6 +37,7 @@ const panels = {
   settings: { focus: 'mouseSensitivity' },
   pause: { trigger: 'pauseBtn', focus: 'resume' },
   expedition: { focus: 'expeditionTitle' },
+  racePanel: { trigger: 'pauseRace', focus: 'raceTitle' },
   ending: { focus: 'continueExploring' },
   journal: { focus: 'closeJournal' },
   challenge: { focus: 'challengeTitle' },
@@ -89,6 +92,10 @@ let valleyPose;
 let survey = newSurvey();
 let expeditionView = 'map';
 let dialStatus = '';
+let race;
+let raceWorld;
+let raceFromPause = false;
+let raceSeconds;
 
 function resize({ camera, renderer }) {
   const { clientWidth: width, clientHeight: height } = viewport;
@@ -115,6 +122,7 @@ function disposeEngine() {
   campWorld = undefined;
   horse = undefined;
   petraWorld = undefined;
+  raceWorld = undefined;
   disposeRendering(previous);
 }
 
@@ -253,16 +261,29 @@ function notify(text, duration = 3300) {
 function updateHud() {
   const { copy, mission } = language;
   const mounted = engine?.controller.isMounted() ?? false;
+  const racing = race?.result === 'running';
   $('game').classList.toggle('mounted', mounted);
-  $('dismount').hidden = !mounted;
+  $('dismount').hidden = !mounted || racing;
   $('interactionHint').textContent = mounted ? copy.dismount : copy.talk;
   $('touchInteract').textContent = mounted ? copy.dismount : copy.talk;
+  $('touchInteract').hidden = racing;
   renderSpeedHint(mounted);
   $('campBtn').hidden = !camp;
   $('pauseExpedition').hidden = Boolean(camp);
+  $('pauseRace').hidden = Boolean(camp) || region !== 'valley';
   $('returnToTitle').hidden = !camp;
   $('controlsNotes').textContent = camp ? copy.camp.log : copy.clues;
   $('progress').setAttribute('aria-label', camp ? copy.camp.inventory : copy.progressLabel);
+  if (racing) {
+    const text = raceCopy[profile.locale];
+    $('objective').textContent = text.name;
+    renderRaceTimer();
+    $('routeProgress').hidden = true;
+    $('clueBtn').hidden = true;
+    $('bearingBtn').hidden = true;
+    $('resetProgress').hidden = true;
+    return;
+  }
   if (region === 'petra') {
     const text = petraCopy[profile.locale];
     $('objective').textContent = survey.complete ? text.complete : !survey.started ? text.guide :
@@ -353,6 +374,7 @@ function setPanel(next, focusId = panels[next]?.focus) {
 
 function panelTrigger(id) {
   if (id === 'expedition') return expeditionView === 'map' ? $('pauseExpedition') : null;
+  if (id === 'racePanel' && !raceFromPause) return null;
   if (id === 'controls') return $(active ? 'pauseControls' : 'launchControls');
   if (id === 'journal') return $(journalFromPause ? 'pauseJournal' : 'journalBtn');
   const trigger = id === 'settings' ? settingsTrigger : panels[id].trigger;
@@ -366,6 +388,10 @@ function openSettings(event) {
 }
 
 function closePanel() {
+  if (panel === 'racePanel' && raceFromPause) {
+    setPanel('pause', 'pauseRace');
+    return;
+  }
   if (panel === 'expedition' && expeditionView === 'map') {
     setPanel('pause', 'pauseExpedition');
     return;
@@ -569,7 +595,9 @@ function renderLanguage() {
   $('returnToTitle').textContent = copy.camp.title;
   $('nextCampMorning').textContent = copy.camp.next;
   $('pauseExpedition').textContent = petraCopy[profile.locale].expedition;
+  $('pauseRace').textContent = raceCopy[profile.locale].name;
   if (panel === 'expedition') renderExpedition();
+  if (panel === 'racePanel') renderRacePanel();
   showLoadStatus(loadStatus);
   updateHud();
   renderClues();
@@ -710,6 +738,89 @@ function interactPetra(contact) {
   updateHud();
 }
 
+function renderRaceTimer() {
+  const text = raceCopy[profile.locale];
+  raceSeconds = Math.ceil((raceLimitMs - race.elapsedMs) / 1000);
+  $('progress').textContent = text.progress(race.gate);
+  $('nextLandmark').textContent = text.timeLeft(raceSeconds);
+}
+
+function renderRacePanel() {
+  const text = raceCopy[profile.locale];
+  const labels = petraCopy[profile.locale];
+  const record = new Intl.NumberFormat(profile.locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const raceTime = ms => record.format(ms / 1000);
+  const racing = race?.result === 'running';
+  const won = !raceFromPause && race?.result === 'win';
+  $('raceLocation').textContent = labels.valley;
+  $('raceTitle').textContent = raceFromPause ? text.name : won ? text.win : text.timeout;
+  $('raceDescription').textContent = raceFromPause ? text.instructions :
+    won ? `${text.time(raceTime(race.elapsedMs))}. ${text.reward}` : text.progress(race.gate);
+  $('raceRecord').textContent = profile.raceBestMs ? text.best(raceTime(profile.raceBestMs)) : '';
+  $('raceAction').textContent = racing ? text.leave : raceFromPause ? text.start : text.replay;
+  $('closeRace').textContent = raceFromPause ? labels.back : labels.keepExploring;
+}
+
+function openRacePanel(fromPause) {
+  raceFromPause = fromPause;
+  renderRacePanel();
+  setPanel('racePanel');
+}
+
+function beginRace() {
+  const { controller, player } = engine;
+  raceWorld ??= createRaceWorld(engine.scene, engine.materials.sandstone);
+  const previous = horse.root.position.clone();
+  const previousFacing = horse.root.rotation.y;
+  horse.root.position.set(raceSpawn[0], groundHeight(...raceSpawn), raceSpawn[1]);
+  horse.root.rotation.y = Math.PI / 2;
+  if (!controller.isMounted() && !controller.mount(horse.root, horse.saddleHeight)) {
+    horse.root.position.copy(previous);
+    horse.root.rotation.y = previousFacing;
+    $('raceRecord').textContent = language.copy.mountBlocked;
+    return;
+  }
+  player.rotation.y = horse.root.rotation.y;
+  controller.setNavigation({
+    groundHeight, cameraMeshes: engine.cameraMeshes, staticCameraMeshes: true,
+    canStand: (x, z) => engine.canStand(x, z) &&
+      raceObstacles.every(([rockX, rockZ]) => (x - rockX) ** 2 + (z - rockZ) ** 2 >= 1.6 ** 2)
+  });
+  controller.centerView();
+  race = newRace();
+  raceWorld.update(race);
+  updateHud();
+  setPanel(null);
+  $('pauseBtn').focus();
+}
+
+function leaveRace() {
+  race = undefined;
+  raceWorld.update(race);
+  engine.controller.setNavigation(engine);
+  updateHud();
+  setPanel('pause', 'pauseRace');
+}
+
+function stepRace(elapsedMs) {
+  const { x, z } = engine.player.position;
+  const advanced = advanceRace(race, x, z, elapsedMs);
+  if (advanced) {
+    raceWorld.update(race);
+    audio?.discovery();
+  }
+  if (advanced || raceSeconds !== Math.ceil((raceLimitMs - race.elapsedMs) / 1000)) renderRaceTimer();
+  if (race.result === 'running') return;
+  if (race.result === 'win' && (profile.raceBestMs === null || race.elapsedMs < profile.raceBestMs)) {
+    applyProfile({ raceBestMs: Math.floor(race.elapsedMs) });
+    audio?.arrive();
+  }
+  raceWorld.update(race);
+  engine.controller.setNavigation(engine);
+  updateHud();
+  openRacePanel(false);
+}
+
 function horseIsNearby() {
   const { x, z } = horse.root.position;
   return Math.hypot(engine.player.position.x - x, engine.player.position.z - z) < 1.9;
@@ -832,6 +943,7 @@ function interact() {
     interactPetra(petraContact());
     return;
   }
+  if (race?.result === 'running') return;
   if (engine.controller.isMounted()) {
     dismountHorse();
     return;
@@ -968,7 +1080,9 @@ function frame(time) {
     noticeText = undefined;
     noticeUntil = 0;
   }
-  if (region === 'petra') {
+  if (race?.result === 'running') {
+    stepRace(elapsed * 1000);
+  } else if (region === 'petra') {
     if (!profile.treasuryDiscovered && player.position.z < -27) {
       applyProfile({ treasuryDiscovered: true });
       audio?.discovery();
@@ -1106,6 +1220,12 @@ $('closeJournal').addEventListener('click', closePanel, listenerOptions);
 $('closeChallenge').addEventListener('click', closePanel, listenerOptions);
 $('pauseBtn').addEventListener('click', () => setPanel('pause'), listenerOptions);
 $('pauseExpedition').addEventListener('click', () => openExpedition('map'), listenerOptions);
+$('pauseRace').addEventListener('click', () => openRacePanel(true), listenerOptions);
+$('closeRace').addEventListener('click', closePanel, listenerOptions);
+$('raceAction').addEventListener('click', () => {
+  if (race?.result === 'running') leaveRace();
+  else beginRace();
+}, listenerOptions);
 $('closeExpedition').addEventListener('click', closePanel, listenerOptions);
 $('travelPetra').addEventListener('click', () => travel('petra'), listenerOptions);
 $('travelValley').addEventListener('click', () => travel('valley'), listenerOptions);
@@ -1214,7 +1334,7 @@ document.addEventListener('keydown', event => {
   if (!active || event.repeat) return;
   if (engine.controller.setKey(event.code, true) || ['KeyQ', 'KeyE', 'KeyJ', 'KeyP', 'KeyF', 'KeyC'].includes(event.code)) event.preventDefault();
   if (event.code === 'KeyC') engine.controller.centerView();
-  if (event.code === 'KeyQ') {
+  if (event.code === 'KeyQ' && race?.result !== 'running') {
     if (camp) openCampChecklist();
     else if (region === 'petra') openExpedition('surveyNotes');
     else openClues();
@@ -1222,7 +1342,7 @@ document.addEventListener('keydown', event => {
   if (event.code === 'KeyP') setPanel('pause');
   if (event.code === 'KeyJ') openJournal();
   if (event.code === 'KeyE') interact();
-  if (event.code === 'KeyF' && region === 'valley') requestBearing();
+  if (event.code === 'KeyF' && region === 'valley' && race?.result !== 'running') requestBearing();
 }, listenerOptions);
 document.addEventListener('keyup', event => engine?.controller.setKey(event.code, false), listenerOptions);
 

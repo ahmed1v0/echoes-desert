@@ -86,6 +86,7 @@
         <button id="pauseControls" type="button" aria-controls="controls" aria-expanded="false" data-copy="camera">التحكم</button>
         <button id="pauseSettings" type="button" aria-controls="settings" aria-expanded="false" data-copy="settings">الإعدادات</button>
         <button id="pauseExpedition" type="button" aria-controls="expedition" aria-expanded="false">خريطة العالم</button>
+        <button id="pauseRace" type="button" aria-controls="racePanel" aria-expanded="false">سباق وادي رم</button>
         <button id="pauseJournal" class="mobile-only" type="button" aria-controls="journal" aria-expanded="false" data-copy="journal">سجلّ الأصداء</button>
         <button id="returnToTitle" type="button" hidden>العودة إلى شاشة البداية</button>
       </div>
@@ -105,6 +106,16 @@
         <button type="button" data-dial="water" hidden></button>
         <button type="button" data-dial="stone" hidden></button>
         <button id="closeExpedition" type="button"></button>
+      </div>
+    </section>
+    <section id="racePanel" class="game-panel" hidden role="dialog" aria-modal="true" aria-labelledby="raceTitle">
+      <p class="location" id="raceLocation"></p>
+      <h2 id="raceTitle" tabindex="-1"></h2>
+      <p id="raceDescription"></p>
+      <p id="raceRecord" role="status"></p>
+      <div class="settings-actions">
+        <button id="raceAction" type="button"></button>
+        <button id="closeRace" type="button"></button>
       </div>
     </section>
     <section id="ending" class="game-panel" hidden role="dialog" aria-modal="true" aria-labelledby="endingTitle">

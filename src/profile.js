@@ -1,10 +1,11 @@
 import sites from '../data/echoes.json' with { type: 'json' };
+import { raceLimitMs } from './race.js';
 
 export const profileKey = 'echoes-desert.profile';
 export const profileDefaults = Object.freeze({
   version: 1, locale: 'ar', master: 100, music: 75, effects: 85, muted: false, complete: false,
   echoes: Object.freeze([]), completedChallenges: Object.freeze([]), campMornings: 0,
-  treasuryDiscovered: false, surveyComplete: false
+  treasuryDiscovered: false, surveyComplete: false, raceBestMs: null
 });
 
 export function loadProfile() {
@@ -21,6 +22,9 @@ export function loadProfile() {
     profile.complete = saved.complete === true;
     profile.surveyComplete = saved.surveyComplete === true;
     profile.treasuryDiscovered = saved.treasuryDiscovered === true || profile.surveyComplete;
+    if (Number.isInteger(saved.raceBestMs) && saved.raceBestMs > 0 && saved.raceBestMs < raceLimitMs) {
+      profile.raceBestMs = saved.raceBestMs;
+    }
     if (Number.isSafeInteger(saved.campMornings) && saved.campMornings >= 0) profile.campMornings = saved.campMornings;
     if (Array.isArray(saved.echoes)) profile.echoes = sites.map(site => site.id).filter(id => saved.echoes.includes(id));
     if (Array.isArray(saved.completedChallenges)) {

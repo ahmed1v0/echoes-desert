@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { chromium, firefox } from 'playwright-core';
 import { createServer, preview } from 'vite';
 import mission from '../data/mission.json' with { type: 'json' };
+import { raceGates } from '../src/race.js';
 
 const browserOptions = {
   args: process.env.ECHOES_HARDWARE === '1' ? ['--enable-gpu', '--use-gl=angle', '--use-angle=d3d11'] :
@@ -745,6 +746,54 @@ async function verifyPetra(browser, address) {
   }
 }
 
+async function verifyRace(browser, address) {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  const errors = collectErrors(page);
+  try {
+    await page.goto(`${address}?lang=en`);
+    await page.locator('#play').click();
+    await page.keyboard.press('KeyP');
+    await page.locator('#pauseRace').click();
+    assert.match(await page.locator('#raceDescription').textContent(), /seven gates/);
+    await page.locator('#raceAction').click();
+    await page.waitForFunction(() => window.readGameTestState()?.mounted);
+    await page.keyboard.press('KeyP');
+    const before = await page.evaluate(() => window.readRaceClock());
+    await page.waitForTimeout(450);
+    assert.equal(await page.evaluate(() => window.readRaceClock()), before);
+    await page.locator('#resume').click();
+    await walk(page, ...raceGates[0]);
+    assert.match(await page.locator('#progress').textContent(), /1 \/ 7/);
+    await screenshot(page, 'wadi-rum-race');
+    const metrics = await page.evaluate(() => {
+      const { calls, triangles } = window.readGameTestState();
+      return { calls, triangles };
+    });
+    await traverse(page, raceGates.slice(1, -1));
+    await walk(page, ...raceGates.at(-1), '#racePanel');
+    assert.equal(await page.locator('#raceTitle').textContent(), 'Course complete');
+    const best = await page.evaluate(() => JSON.parse(localStorage.getItem('echoes-desert.profile')).raceBestMs);
+    assert.ok(best > 0 && best < 45000);
+    await page.locator('#raceAction').click();
+    await page.evaluate(() => window.expireTimedRide());
+    await page.locator('#racePanel').waitFor();
+    assert.equal(await page.locator('#raceTitle').textContent(), 'Time expired');
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('echoes-desert.profile')).raceBestMs), best);
+    await page.locator('#raceAction').click();
+    await page.keyboard.press('KeyP');
+    await page.locator('#pauseRace').click();
+    assert.equal(await page.locator('#raceAction').textContent(), 'Abandon ride');
+    await page.locator('#raceAction').click();
+    await page.locator('#resume').click();
+    await page.keyboard.press('KeyE');
+    await page.waitForFunction(() => !window.readGameTestState()?.mounted);
+    assert.deepEqual(errors, []);
+    console.log(`Wadi Rum ride passed with a best of ${best} ms. The first gate view drew ${metrics.calls} calls and ${metrics.triangles} triangles.`);
+  } finally {
+    await page.close();
+  }
+}
+
 async function mouseTurn(page, movementX) {
   const offset = await page.evaluate(() => {
     const { player, camera } = window.readGameTestState();
@@ -1158,6 +1207,8 @@ async function liveMission(browser, suite) {
             triangles: engine.renderer.info.render.triangles
           });
           window.readCampGoat = () => campWorld?.goatPosition.toArray();
+          window.readRaceClock = () => race?.elapsedMs;
+          window.expireTimedRide = () => { race.elapsedMs = raceLimitMs - 20; };
           window.measureTravelSpeed = () => new Promise((resolve, reject) => {
             const { controller } = engine;
             const step = controller.step;
@@ -1247,6 +1298,8 @@ async function liveMission(browser, suite) {
     await server.listen();
     if (suite === 'all' || suite === 'petra') await verifyPetra(browser, url(server.httpServer));
     if (suite === 'petra') return;
+    if (suite === 'all' || suite === 'race') await verifyRace(browser, url(server.httpServer));
+    if (suite === 'race') return;
     if (suite === 'all' || suite === 'camp') await verifyCampDay(browser, url(server.httpServer));
     if (suite === 'all' || suite === 'horse') await verifyHorseRide(browser, url(server.httpServer));
     if (suite === 'camp' || suite === 'horse') return;
@@ -1513,8 +1566,8 @@ async function liveMission(browser, suite) {
 }
 
 const suite = process.argv[2] ?? 'all';
-assert.ok(['all', 'production', 'route', 'camp', 'horse', 'foundation', 'petra'].includes(suite),
-  'Choose all, production, route, camp, horse, foundation, or petra');
+assert.ok(['all', 'production', 'route', 'camp', 'horse', 'foundation', 'petra', 'race'].includes(suite),
+  'Choose all, production, route, camp, horse, foundation, petra, or race');
 const browser = process.env.ECHOES_BROWSER_ENGINE === 'firefox'
   ? await firefox.launch({ firefoxUserPrefs: { 'webgl.force-enabled': true } })
   : await chromium.launch(browserOptions);

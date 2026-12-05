@@ -32,3 +32,4 @@ Run the Node suite, production build, and browser route after each phase, plus d
 - The baseline Edge suite completed the Chapter One route, puzzles, Camp Life, horse riding, mobile controls, and production recovery. At the lookout it measured 139 draw calls and 72,854 triangles.
 - The foundation Edge checks covered valley bounds, stationary camera collision caching, camera recovery, the recenter shortcut, and both sprint modes.
 - The Petra Edge route covers travel, the Treasury discovery, a wrong dial sequence, cache recovery, return to the same valley position, and replay. The first survey court sample drew 37 calls and 16,893 triangles at 1280 × 800. These are scene-complexity samples.
+- The Wadi Rum ride passed all seven gates with live keyboard input, recorded a 10.443-second best, paused its timer with the menu, and handled replay, timeout, and abandonment. The first gate view drew 128 calls and 57,905 triangles at 1280 × 800.
