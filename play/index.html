@@ -2,12 +2,12 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <link rel="icon" href="data:,">
-  <title>أصداء الصحراء</title>
-  <script type="module" crossorigin src="./assets/index-BGUwjcOC.js"></script>
-  <link rel="modulepreload" crossorigin href="./assets/three-C0XSv5Ez.js">
-  <link rel="stylesheet" crossorigin href="./assets/index-BvZNwS6f.css">
+  <title>أصداء الصحراء</title>
+  <script type="module" crossorigin src="./assets/index-DhcjHHN0.js"></script>
+  <link rel="modulepreload" crossorigin href="./assets/three-qiM9W5Zy.js">
+  <link rel="stylesheet" crossorigin href="./assets/index-BA76VTBP.css">
 </head>
 <body>
   <div id="viewport" aria-hidden="true"></div>
@@ -19,7 +19,9 @@
       <p class="tagline" data-copy="tagline">اتبع وصف الدليل واقرأ معالم الوادي حتى تصل إلى المطلّ.</p>
       <div class="launch-actions">
         <button id="play" type="button">العب منفردًا</button>
+        <button id="launchExplore" type="button">استكشف العالم</button>
         <button id="playCamp" type="button">حياة المخيّم</button>
+        <button id="launchProfile" type="button" aria-controls="profilePanel" aria-expanded="false">ملفّ المستكشف</button>
         <button id="launchSettings" type="button" aria-controls="settings" aria-expanded="false" data-copy="settings">الإعدادات</button>
         <button id="launchControls" type="button" aria-controls="controls" aria-expanded="false" data-copy="camera">التحكم</button>
       </div>
@@ -34,6 +36,7 @@
           <div id="nextLandmark"></div>
           <div id="routeProgress" aria-hidden="true" hidden></div>
           <div id="progress" aria-label="تقدّم المهمة"></div>
+          <div id="playerStats"></div>
         </div>
         <div class="objective-tools">
           <button id="clueBtn" type="button" aria-controls="dialog" aria-expanded="false" hidden>
@@ -87,8 +90,38 @@
         <button id="resume" type="button" data-copy="resume">متابعة الاستكشاف</button>
         <button id="pauseControls" type="button" aria-controls="controls" aria-expanded="false" data-copy="camera">التحكم</button>
         <button id="pauseSettings" type="button" aria-controls="settings" aria-expanded="false" data-copy="settings">الإعدادات</button>
+        <button id="pauseExpedition" type="button" aria-controls="expedition" aria-expanded="false">خريطة العالم</button>
+        <button id="pauseRace" type="button" aria-controls="racePanel" aria-expanded="false">سباق وادي رم</button>
+        <button id="pauseProfile" type="button" aria-controls="profilePanel" aria-expanded="false">ملفّ المستكشف</button>
         <button id="pauseJournal" class="mobile-only" type="button" aria-controls="journal" aria-expanded="false" data-copy="journal">سجلّ الأصداء</button>
         <button id="returnToTitle" type="button" hidden>العودة إلى شاشة البداية</button>
+      </div>
+    </section>
+    <section id="expedition" class="game-panel" hidden role="dialog" aria-modal="true" aria-labelledby="expeditionTitle">
+      <p class="location" id="expeditionLocation"></p>
+      <h2 id="expeditionTitle" tabindex="-1"></h2>
+      <p id="expeditionCopy"></p>
+      <div id="expeditionDestinations">
+        <button id="travelValley" type="button"><strong></strong><span></span><small></small></button>
+        <button id="travelPetra" type="button"><strong></strong><span></span><small></small></button>
+      </div>
+      <p id="expeditionStatus" role="status"></p>
+      <div class="settings-actions">
+        <button id="beginSurvey" type="button" hidden></button>
+        <button type="button" data-dial="sun" hidden></button>
+        <button type="button" data-dial="water" hidden></button>
+        <button type="button" data-dial="stone" hidden></button>
+        <button id="closeExpedition" type="button"></button>
+      </div>
+    </section>
+    <section id="racePanel" class="game-panel" hidden role="dialog" aria-modal="true" aria-labelledby="raceTitle">
+      <p class="location" id="raceLocation"></p>
+      <h2 id="raceTitle" tabindex="-1"></h2>
+      <p id="raceDescription"></p>
+      <p id="raceRecord" role="status"></p>
+      <div class="settings-actions">
+        <button id="raceAction" type="button"></button>
+        <button id="closeRace" type="button"></button>
       </div>
     </section>
     <section id="ending" class="game-panel" hidden role="dialog" aria-modal="true" aria-labelledby="endingTitle">
@@ -136,11 +169,24 @@
       </div>
     </section>
   </div>
+  <section id="profilePanel" class="game-panel" hidden role="dialog" aria-modal="true" aria-labelledby="profileTitle">
+    <h2 id="profileTitle" tabindex="-1"></h2>
+    <div class="profile-content" tabindex="0" role="region" aria-labelledby="profileTitle">
+      <p id="profileStats"></p>
+      <p id="profileOverview"></p>
+      <label id="outfitLabel" for="outfitSelect"></label>
+      <select id="outfitSelect"></select>
+      <h3 id="achievementsTitle"></h3>
+      <ul id="achievementList"></ul>
+    </div>
+    <div class="settings-actions"><button id="closeProfile" type="button" data-copy="back">رجوع</button></div>
+  </section>
   <section id="controls" class="game-panel" hidden role="dialog" aria-modal="true" aria-labelledby="controlsTitle">
     <h2 id="controlsTitle" data-copy="camera">التحكم</h2>
     <dl class="keyboard-help">
       <div><dt data-copy="move">الحركة</dt><dd><kbd>W A S D</kbd></dd></div>
       <div><dt data-copy="look">النظر بالفأرة أو الأسهم</dt><dd><kbd>↑ ← ↓ →</kbd></dd></div>
+      <div><dt data-copy="centerView">وسّط الكاميرا خلف الشخصية</dt><dd><kbd>C</kbd></dd></div>
       <div><dt id="sprintHint"></dt><dd><kbd>Shift</kbd></dd></div>
       <div><dt id="interactionHint">التفاعل</dt><dd><kbd>E</kbd></dd></div>
       <div><dt id="controlsNotes">الوصف</dt><dd><kbd>Q</kbd></dd></div>
@@ -191,9 +237,5 @@
       <button id="resetProgress" type="button" data-copy="resetProgress" hidden>إعادة بدء الفصل</button>
     </div>
   </section>
-  <dialog id="rotateDevice" aria-labelledby="rotateTitle" aria-describedby="rotateHint">
-    <h2 id="rotateTitle" tabindex="-1" autofocus data-copy="rotateTitle">أدِر جهازك</h2>
-    <p id="rotateHint" data-copy="rotateHint">العب بالوضع الأفقي لاستخدام عناصر التحكّم باللمس.</p>
-  </dialog>
 </body>
 </html>
