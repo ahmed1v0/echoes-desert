@@ -175,7 +175,7 @@ export function createController(camera, { player, animations, ...navigation }, 
     return speed;
   }
 
-  function step(dt, canSprint = true) {
+  function step(dt, canSprint = true, sneaking = false) {
     yaw += (Number(keys.has('ArrowLeft')) - Number(keys.has('ArrowRight'))) * dt * 1.6;
     pitch = clamp(pitch + (Number(keys.has('ArrowUp')) - Number(keys.has('ArrowDown'))) * dt, .03, .85);
     const forward = Number(held('KeyW')) - Number(held('KeyS'));
@@ -184,7 +184,7 @@ export function createController(camera, { player, animations, ...navigation }, 
       -forward * Math.cos(yaw) - right * Math.sin(yaw));
     direction.normalize();
     const sprint = canSprint && isSprinting();
-    const targetSpeed = horse ? (sprint ? 11.2 : 7.2) : (sprint ? 6.3 : 3.8);
+    const targetSpeed = horse ? (sprint ? 11.2 : 7.2) : sneaking ? 1.55 : sprint ? 6.3 : 3.8;
     const response = forward || right ? (velocity.dot(direction) < 0 ? 17 : 11) : 17;
     velocity.x = damp(velocity.x, direction.x * targetSpeed, response, dt);
     velocity.y = damp(velocity.y, direction.y * targetSpeed, response, dt);

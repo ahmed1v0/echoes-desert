@@ -29,3 +29,7 @@ Each phase must build, pass the Node tests, and include a targeted gameplay chec
 ## Core survival
 
 Choose **Desert Survival** from the title. The trailhead has renewable resource patches and a shallow well. Draw directly from the well or use fiber to craft a waterskin and fill it. Open the field kit with **Q** or its HUD button. Sprinting costs stamina and accelerates needs. Exhaustion sends the player back to the trailhead with their pack.
+
+## Bird hunting and cooking
+
+Craft a sling and save stone for shots. Toggle **Sneak** with **X** or the HUD button, face a bird, and use the interaction prompt. Collect the bird after it falls and dress it at the trail hearth. Add wood, choose a recipe, and return once the meal is ready. Time advances while the player is out in the world.

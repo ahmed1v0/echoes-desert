@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { consume, craft, gather, newSurvival, recipes, resources, skyAt, stepSurvival } from '../src/survival.js';
+import {
+  birdContact, collectMeal, cooking, harvest, hunt, lightFire, newBirds, prepareGame, startCooking, stepBirds
+} from '../src/survival-hunt.js';
 
 test('gathering, crafting and water storage form a renewable trailhead loop', () => {
   const state = newSurvival();
@@ -35,4 +38,40 @@ test('needs and day change with simulation time and sprinting exhausts stamina',
   assert.equal(skyAt(0).night, 1);
   assert.equal(skyAt(210).night, 0);
   assert.equal(skyAt(420).day, 2);
+});
+
+test('birds detect fast movement, and a harvest needs a tool, a shot, and a separate collection', () => {
+  const state = newSurvival();
+  const birds = newBirds();
+  const bird = birds[0];
+  const player = { x: bird.x, z: bird.z + 7 };
+  stepBirds(birds, .1, state.time, player, 5, () => true, 0);
+  assert.equal(bird.mode, 'flying');
+  assert.equal(birdContact(state, birds, player, 0), undefined);
+  Object.assign(state.inventory, { sling: 1, stone: 2 });
+  assert.equal(birdContact(state, birds, player, Math.PI), undefined);
+  assert.equal(birdContact(state, [bird], player, 0, () => false), undefined);
+  assert.equal(birdContact(state, [bird], player, 0).bird, bird);
+  assert.ok(hunt(state, bird));
+  assert.equal(state.inventory.stone, 1);
+  assert.ok(harvest(state, bird));
+  assert.equal(harvest(state, bird), false);
+  assert.ok(prepareGame(state));
+  assert.equal(state.inventory.meat, 1);
+});
+
+test('the fire consumes fuel once, cooking consumes ingredients and a ready meal is collected once', () => {
+  const state = newSurvival();
+  Object.assign(state.inventory, { wood: 2, meat: 1 });
+  const recipe = cooking[0];
+  assert.equal(startCooking(state, 'fire', recipe), false);
+  assert.ok(lightFire(state, 'fire'));
+  assert.equal(lightFire(state, 'fire'), false);
+  assert.ok(startCooking(state, 'fire', recipe));
+  assert.equal(startCooking(state, 'fire', recipe), false);
+  assert.equal(collectMeal(state, 'fire'), false);
+  state.time += recipe.seconds;
+  assert.ok(collectMeal(state, 'fire'));
+  assert.equal(collectMeal(state, 'fire'), false);
+  assert.equal(state.inventory.grilled, 1);
 });

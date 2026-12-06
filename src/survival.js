@@ -3,16 +3,20 @@ export const survivalSpawn = [0, 22];
 
 export const resources = [
   ['wood-1', 'wood', -1.4, 17.9], ['stone-1', 'stone', 2.8, 17.3], ['fiber-1', 'fiber', .9, 13.9],
-  ['fruit-1', 'dates', -3.8, 13], ['well', 'water', -4.3, 19.3],
+  ['fruit-1', 'dates', -3.8, 13], ['well', 'water', -4.3, 19.3], ['herbs-1', 'herbs', -5.6, 12],
   ['wood-2', 'wood', 6, 2.9], ['stone-2', 'stone', 10, -6], ['fiber-2', 'fiber', 1, -9],
-  ['water-2', 'water', 15, -31], ['fruit-2', 'dates', 12, -33], ['wood-3', 'wood', 13, -35],
+  ['water-2', 'water', 15, -31], ['fruit-2', 'dates', 12, -33], ['wood-3', 'wood', 13, -35], ['herbs-2', 'herbs', 13, -30],
   ['stone-3', 'stone', -1, -53], ['fiber-3', 'fiber', 3, -56], ['wood-4', 'wood', -1, -63]
 ].map(([id, item, x, z]) => ({ id, item, x, z }));
 
 export const items = {
   wood: ['Wood', 'حطب'], stone: ['Stone', 'حجر'], fiber: ['Fiber', 'ألياف'],
   dates: ['Dates', 'تمر'], water: ['Water', 'ماء'],
-  waterskin: ['Waterskin', 'قربة ماء'], sling: ['Sling', 'مقلاع']
+  waterskin: ['Waterskin', 'قربة ماء'], sling: ['Sling', 'مقلاع'],
+  game: ['Unprepared bird', 'طريدة'], feathers: ['Feathers', 'ريش'], meat: ['Raw game', 'لحم نيّئ'],
+  grilled: ['Grilled bird', 'طير مشويّ'], tea: ['Desert tea', 'شاي المخيّم'],
+  herbs: ['Wild herbs', 'أعشاب بريّة'], flatbread: ['Flatbread', 'خبز الصاج'], flour: ['Flour', 'طحين'],
+  dried: ['Dried meat', 'لحم مجفّف'], stew: ['Meat stew', 'يخنة لحم'], rice: ['Rice', 'أرز']
 };
 
 export const recipes = [
@@ -20,7 +24,11 @@ export const recipes = [
   { item: 'sling', cost: { fiber: 2, stone: 1 }, unique: true }
 ];
 
-export const servings = { dates: { hunger: 16, stamina: 4 }, water: { thirst: 28 } };
+export const servings = {
+  dates: { hunger: 16, stamina: 4 }, water: { thirst: 28 },
+  grilled: { hunger: 48, stamina: 18 }, tea: { thirst: 32, stamina: 18 },
+  flatbread: { hunger: 29 }, dried: { hunger: 31, stamina: 8 }, stew: { hunger: 62, thirst: 18 }
+};
 export const needs = ['health', 'hunger', 'thirst', 'stamina', 'energy'];
 const clamp = (value, min = 0, max = 100) => Math.max(min, Math.min(max, value));
 
@@ -28,8 +36,11 @@ export function newSurvival() {
   return {
     time: dayLength * .275,
     needs: { health: 100, hunger: 83, thirst: 78, stamina: 100, energy: 93 },
-    inventory: { dates: 1 },
-    gathered: {}
+    inventory: { dates: 1, flour: 1 },
+    gathered: {},
+    fires: {},
+    harvested: 0,
+    meals: 0
   };
 }
 

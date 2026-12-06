@@ -285,6 +285,7 @@ function updateHud() {
   $('progress').setAttribute('aria-label', camp ? copy.camp.inventory : copy.progressLabel);
   $('survivalStatus').hidden = !survival;
   $('survivalBtn').hidden = !survival;
+  $('sneakBtn').hidden = !survival;
   $('journalBtn').hidden = Boolean(survival);
   $('pauseJournal').hidden = Boolean(survival);
   $('playerStats').hidden = Boolean(survival);
@@ -1143,7 +1144,7 @@ function frame(time) {
   if (dt <= 0) return;
   const { controller, renderer, scene, camera, lighting, player, updateWind } = engine;
   const allowedToSprint = survival?.canSprint() ?? true;
-  const speed = controller.step(dt, allowedToSprint);
+  const speed = controller.step(dt, allowedToSprint, survival?.isSneaking());
   const mounted = controller.isMounted();
   horse.animate(dt, mounted ? speed : 0, reducedMotion.matches);
   if (region === 'valley') {
@@ -1152,7 +1153,7 @@ function frame(time) {
   }
   if (camp && campWorld.update(camp, player.position, dt, !reducedMotion.matches)) interactWithCamp('arrive');
   engine.worldTime = (engine.worldTime + dt) % 420;
-  const night = survival?.step(dt, allowedToSprint && controller.isSprinting() && speed > 4) ??
+  const night = survival?.step(dt, allowedToSprint && controller.isSprinting() && speed > 4, speed, !reducedMotion.matches) ??
     THREE.MathUtils.smoothstep(engine.worldTime, 145, 225) *
     (1 - THREE.MathUtils.smoothstep(engine.worldTime, 330, 415));
   if (night !== engine.skyNight.value) {
@@ -1223,7 +1224,7 @@ async function start(mode = 'chapter') {
       survival = createSurvivalSession(engine, {
         locale: () => profile.locale, notify: message => notify(() => message),
         open: () => setPanel('survivalPanel'),
-        cue: kind => kind === 'gather' ? audio?.discovery() : audio?.panel()
+        cue: kind => kind === 'gather' ? audio?.discovery() : kind === 'hunt' ? audio?.guide() : audio?.panel()
       });
     }
     updateHud();
@@ -1269,6 +1270,7 @@ $('play').addEventListener('click', () => start(), listenerOptions);
 $('playCamp').addEventListener('click', () => start('camp'), listenerOptions);
 $('playSurvival').addEventListener('click', () => start('survival'), listenerOptions);
 $('survivalBtn').addEventListener('click', () => survival?.open(), listenerOptions);
+$('sneakBtn').addEventListener('click', () => survival?.toggleSneak(), listenerOptions);
 $('closeSurvival').addEventListener('click', closePanel, listenerOptions);
 $('survivalTabs').addEventListener('click', event => {
   if (event.target.dataset.view) survival?.open(event.target.dataset.view);
@@ -1464,6 +1466,10 @@ document.addEventListener('keydown', event => {
     return;
   }
   if (!active || event.repeat) return;
+  if (survival && event.code === 'KeyX') {
+    event.preventDefault();
+    survival.toggleSneak();
+  }
   if (engine.controller.setKey(event.code, true) || ['KeyQ', 'KeyE', 'KeyJ', 'KeyP', 'KeyF', 'KeyC'].includes(event.code)) event.preventDefault();
   if (event.code === 'KeyC') engine.controller.centerView();
   if (event.code === 'KeyQ' && race?.result !== 'running') {

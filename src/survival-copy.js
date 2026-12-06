@@ -9,7 +9,11 @@ export const survivalCopy = {
     filled: 'Waterskin filled', drank: 'You drank from the water source.', full: 'Your waterskin is full.',
     collapse: 'A traveler brought you back to the trailhead. Your pack is intact.',
     fieldNote: 'Water and gathering spots are marked in the landscape. Craft a waterskin to carry water away from a source.',
-    trailhead: 'Trailhead'
+    trailhead: 'Trailhead', sneak: 'Sneak', hearth: 'Hearth', cooking: 'Cooking', light: 'Light fire',
+    prepare: 'Dress bird', collect: 'Collect', cookingWait: 'Resume play to let the meal cook.',
+    coldFire: 'Add one wood to light the fire.', warmFire: 'Fire burning', hunt: 'Hunt',
+    harvest: 'Collect bird', hunted: 'Bird down. Approach to collect it.',
+    birdNote: 'Craft a sling, keep some stone, and face a bird. Sneak with X or the Sneak button to get close without flushing it.'
   },
   ar: {
     play: 'البقاء في الصحراء', pack: 'عُدّة الترحال', close: 'العودة إلى الوادي', inventory: 'الحقيبة',
@@ -21,6 +25,10 @@ export const survivalCopy = {
     filled: 'امتلأت القربة', drank: 'شربت من مورد الماء.', full: 'قربتك ممتلئة.',
     collapse: 'أعادك مسافر إلى بداية الدرب. بقيت أغراضك معك.',
     fieldNote: 'تظهر موارد الماء والجمع في الوادي. اصنع قربة لتحمل الماء معك.',
-    trailhead: 'بداية الدرب'
+    trailhead: 'بداية الدرب', sneak: 'تسلّل', hearth: 'موقد', cooking: 'الطهو', light: 'أشعل النار',
+    prepare: 'جهّز الطريدة', collect: 'خذ الوجبة', cookingWait: 'تابع اللعب حتى تنضج الوجبة.',
+    coldFire: 'أضف قطعة حطب لإشعال النار.', warmFire: 'النار مشتعلة', hunt: 'اصطد',
+    harvest: 'خذ الطريدة', hunted: 'سقط الطائر. اقترب لأخذه.',
+    birdNote: 'اصنع مقلاعًا واحتفظ ببعض الحجارة. واجه الطائر وتسلّل بزرّ X أو زرّ التسلّل لتقترب من دون إخافته.'
   }
 };

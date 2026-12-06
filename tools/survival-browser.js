@@ -32,8 +32,18 @@ try {
   await page.getByRole('button', { name: 'Craft Waterskin' }).click();
   await page.locator('#survivalInventory').click();
   await page.locator('#survivalContent strong').filter({ hasText: 'Waterskin' }).waitFor();
+  await page.keyboard.press('KeyQ');
+  await page.keyboard.down('KeyA');
+  try {
+    await page.locator('#prompt').filter({ hasText: 'Hearth' }).waitFor();
+  } finally {
+    await page.keyboard.up('KeyA');
+  }
+  await page.keyboard.press('KeyE');
+  await page.getByRole('button', { name: 'Light fire Hearth' }).click();
+  await page.getByText('Fire burning').waitFor();
   assert.deepEqual(errors, []);
-  console.log('Production survival launch, live gathering and waterskin crafting passed.');
+  console.log('Production survival launch, live gathering, waterskin crafting and lighting the hearth passed.');
 } finally {
   await browser?.close();
   await server.close();
