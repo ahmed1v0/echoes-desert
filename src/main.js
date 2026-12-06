@@ -1223,7 +1223,7 @@ async function start(mode = 'chapter') {
       if (lifetime.signal.aborted) return;
       survival = createSurvivalSession(engine, {
         locale: () => profile.locale, notify: message => notify(() => message),
-        open: () => setPanel('survivalPanel'),
+        open: () => setPanel('survivalPanel'), close: closePanel,
         cue: kind => kind === 'gather' ? audio?.discovery() : kind === 'hunt' ? audio?.guide() : audio?.panel()
       });
     }
@@ -1271,6 +1271,9 @@ $('playCamp').addEventListener('click', () => start('camp'), listenerOptions);
 $('playSurvival').addEventListener('click', () => start('survival'), listenerOptions);
 $('survivalBtn').addEventListener('click', () => survival?.open(), listenerOptions);
 $('sneakBtn').addEventListener('click', () => survival?.toggleSneak(), listenerOptions);
+$('rotateBuild').addEventListener('click', () => survival?.rotate(), listenerOptions);
+$('cancelBuild').addEventListener('click', () => survival?.cancel(), listenerOptions);
+$('placeBuild').addEventListener('click', interact, listenerOptions);
 $('closeSurvival').addEventListener('click', closePanel, listenerOptions);
 $('survivalTabs').addEventListener('click', event => {
   if (event.target.dataset.view) survival?.open(event.target.dataset.view);
@@ -1469,6 +1472,12 @@ document.addEventListener('keydown', event => {
   if (survival && event.code === 'KeyX') {
     event.preventDefault();
     survival.toggleSneak();
+  }
+  if (survival?.isBuilding() && ['Escape', 'KeyR'].includes(event.code)) {
+    event.preventDefault();
+    if (event.code === 'KeyR') survival.rotate();
+    else survival.cancel();
+    return;
   }
   if (engine.controller.setKey(event.code, true) || ['KeyQ', 'KeyE', 'KeyJ', 'KeyP', 'KeyF', 'KeyC'].includes(event.code)) event.preventDefault();
   if (event.code === 'KeyC') engine.controller.centerView();

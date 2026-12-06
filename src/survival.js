@@ -6,7 +6,9 @@ export const resources = [
   ['fruit-1', 'dates', -3.8, 13], ['well', 'water', -4.3, 19.3], ['herbs-1', 'herbs', -5.6, 12],
   ['wood-2', 'wood', 6, 2.9], ['stone-2', 'stone', 10, -6], ['fiber-2', 'fiber', 1, -9],
   ['water-2', 'water', 15, -31], ['fruit-2', 'dates', 12, -33], ['wood-3', 'wood', 13, -35], ['herbs-2', 'herbs', 13, -30],
-  ['stone-3', 'stone', -1, -53], ['fiber-3', 'fiber', 3, -56], ['wood-4', 'wood', -1, -63]
+  ['stone-3', 'stone', -1, -53], ['fiber-3', 'fiber', 3, -56], ['wood-4', 'wood', -1, -63],
+  ['wood-5', 'wood', 9, 21], ['fiber-4', 'fiber', 10, 27], ['stone-4', 'stone', 12, 26],
+  ['clay-1', 'clay', -7, 8], ['clay-2', 'clay', 17, -31]
 ].map(([id, item, x, z]) => ({ id, item, x, z }));
 
 export const items = {
@@ -16,7 +18,8 @@ export const items = {
   game: ['Unprepared bird', 'طريدة'], feathers: ['Feathers', 'ريش'], meat: ['Raw game', 'لحم نيّئ'],
   grilled: ['Grilled bird', 'طير مشويّ'], tea: ['Desert tea', 'شاي المخيّم'],
   herbs: ['Wild herbs', 'أعشاب بريّة'], flatbread: ['Flatbread', 'خبز الصاج'], flour: ['Flour', 'طحين'],
-  dried: ['Dried meat', 'لحم مجفّف'], stew: ['Meat stew', 'يخنة لحم'], rice: ['Rice', 'أرز']
+  dried: ['Dried meat', 'لحم مجفّف'], stew: ['Meat stew', 'يخنة لحم'], rice: ['Rice', 'أرز'],
+  clay: ['Clay', 'طين'], wool: ['Wool', 'صوف'], milk: ['Goat milk', 'حليب ماعز']
 };
 
 export const recipes = [
@@ -27,7 +30,8 @@ export const recipes = [
 export const servings = {
   dates: { hunger: 16, stamina: 4 }, water: { thirst: 28 },
   grilled: { hunger: 48, stamina: 18 }, tea: { thirst: 32, stamina: 18 },
-  flatbread: { hunger: 29 }, dried: { hunger: 31, stamina: 8 }, stew: { hunger: 62, thirst: 18 }
+  flatbread: { hunger: 29 }, dried: { hunger: 31, stamina: 8 }, stew: { hunger: 62, thirst: 18 },
+  milk: { hunger: 14, thirst: 16 }
 };
 export const needs = ['health', 'hunger', 'thirst', 'stamina', 'energy'];
 const clamp = (value, min = 0, max = 100) => Math.max(min, Math.min(max, value));
@@ -40,7 +44,11 @@ export function newSurvival() {
     gathered: {},
     fires: {},
     harvested: 0,
-    meals: 0
+    meals: 0,
+    buildings: [],
+    stashes: {},
+    livestock: [],
+    nextAnimal: 5
   };
 }
 

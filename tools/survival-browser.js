@@ -42,8 +42,30 @@ try {
   await page.keyboard.press('KeyE');
   await page.getByRole('button', { name: 'Light fire Hearth' }).click();
   await page.getByText('Fire burning').waitFor();
+  await page.keyboard.press('KeyQ');
+  await page.keyboard.down('KeyD');
+  try {
+    await page.locator('#prompt').filter({ hasText: 'Gather Stone' }).waitFor();
+  } finally {
+    await page.keyboard.up('KeyD');
+  }
+  await page.keyboard.press('KeyE');
+  await page.keyboard.press('KeyQ');
+  await page.locator('#survivalBuild').click();
+  await page.getByRole('button', { name: 'Build Campfire' }).click();
+  await page.locator('#construction').waitFor();
+  await page.keyboard.press('KeyR');
+  await page.keyboard.down('ArrowRight');
+  try {
+    await page.waitForFunction(() => !document.querySelector('#placeBuild').disabled);
+  } finally {
+    await page.keyboard.up('ArrowRight');
+  }
+  await page.keyboard.press('KeyE');
+  await page.locator('#message').filter({ hasText: 'Structure built' }).waitFor();
+  await page.locator('#construction').waitFor({ state: 'hidden' });
   assert.deepEqual(errors, []);
-  console.log('Production survival launch, live gathering, waterskin crafting and lighting the hearth passed.');
+  console.log('Production survival launch, live gathering, waterskin crafting, hearth and campfire placement passed.');
 } finally {
   await browser?.close();
   await server.close();

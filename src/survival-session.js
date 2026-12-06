@@ -1,28 +1,48 @@
 import { createSurvivalWorld } from './survival-world.js';
 import { survivalCopy } from './survival-copy.js';
 import {
-  canCraft, consume, craft, gather, items, needs, newSurvival, quantity, recipes, recoverAtTrailhead,
+  canCraft, canPay, consume, craft, gather, items, needs, newSurvival, quantity, recipes, recoverAtTrailhead,
   resources, servings, skyAt, stepSurvival, survivalSpawn
 } from './survival.js';
 import {
   birdContact, canCook, collectMeal, cooking, harvest, hearth, hunt, lightFire, newBirds,
   prepareGame, species, startCooking, stepBirds
 } from './survival-hunt.js';
+import {
+  animalAction, blocksMovement, breedAnimals, canPlace, inFootprint, livestockNames, lookoutHeight,
+  newLivestock, penAnimals, placeStructure, siteDistance, sleepAtCamp, stepLivestock, storageItems,
+  structures, useStorage
+} from './survival-camp.js';
+import { createCampScene } from './survival-camp-world.js';
 
 const $ = id => document.getElementById(id);
 
-export function createSurvivalSession(engine, { locale, notify, open, cue }) {
+export function createSurvivalSession(engine, { locale, notify, open, close, cue }) {
   const state = newSurvival();
   const world = createSurvivalWorld(engine.scene);
+  const campScene = createCampScene(world.group, world.makeHearth);
   const player = engine.player.position;
   const birds = newBirds().filter(bird => engine.canStand(bird.x, bird.z));
+  state.livestock = newLivestock().filter(animal => engine.canStand(animal.x, animal.z));
+  const protectedSites = [...resources, hearth, { x: 0, z: 22 }, { x: 3, z: 19 }, { x: 5.2, z: 22.5 }];
+  const navigation = {
+    cameraMeshes: engine.cameraMeshes,
+    staticCameraMeshes: true,
+    canStand: (x, z) => engine.canStand(x, z) && !state.buildings.some(building => blocksMovement(building, x, z)),
+    groundHeight: (x, z) => engine.groundHeight(x, z) + lookoutHeight(state.buildings, x, z)
+  };
+  engine.controller.setNavigation(navigation);
   let tab = 'inventory';
   let fireId = hearth.id;
+  let selectedAnimal;
+  let selectedBuilding;
+  let placement;
   let sneaking = false;
   let wildlifeElapsed = 0;
   let hudElapsed = 1;
   const copy = () => survivalCopy[locale()];
   const name = item => items[item][locale() === 'ar' ? 1 : 0];
+  const localized = pair => pair[locale() === 'ar' ? 1 : 0];
   const costText = cost => Object.entries(cost).map(([item, count]) => `${name(item)} ×${count}`).join(' · ');
 
   const gauges = needs.map(id => {
@@ -49,6 +69,7 @@ export function createSurvivalSession(engine, { locale, notify, open, cue }) {
     $('objective').textContent = quantity(state, 'waterskin') ? copy().ongoing : copy().objective;
     $('sneakBtn').textContent = copy().sneak;
     $('sneakBtn').setAttribute('aria-pressed', String(sneaking));
+    for (const id of ['rotate', 'place', 'cancel']) $(id + 'Build').textContent = copy()[id];
   }
 
   function row(title, detail, action) {
@@ -73,6 +94,7 @@ export function createSurvivalSession(engine, { locale, notify, open, cue }) {
       button.disabled = action.disabled ?? false;
       button.addEventListener('click', () => {
         action.run();
+        if ($('survivalPanel').hidden) return;
         render();
         hud();
         const replacement = [...$('survivalContent').querySelectorAll('button')].find(node =>
@@ -84,12 +106,97 @@ export function createSurvivalSession(engine, { locale, notify, open, cue }) {
     return entry;
   }
 
+  function buildingRows(text) {
+    return Object.entries(structures).map(([type, spec]) => row(localized(spec.name), costText(spec.cost), {
+      id: type, label: text.build, disabled: !canPay(state, spec.cost),
+      run: () => {
+        placement = { type, angle: 0 };
+        close();
+        updatePlacement();
+      }
+    }));
+  }
+
+  function updatePlacement() {
+    $('construction').hidden = !placement;
+    if (!placement) {
+      campScene.showPreview(null);
+      return;
+    }
+    const yaw = engine.controller.viewYaw();
+    const distance = 1.75 + Math.max(...structures[placement.type].size) / 2;
+    placement.x = player.x - Math.sin(yaw) * distance;
+    placement.z = player.z - Math.cos(yaw) * distance;
+    const valid = canPlace(state, placement, player, engine.canStand, engine.groundHeight, protectedSites);
+    const description = valid ? localized(structures[placement.type].name) : copy().invalid;
+    if ($('buildStatus').textContent !== description) $('buildStatus').textContent = description;
+    if ($('placeBuild').disabled !== !valid) $('placeBuild').disabled = !valid;
+    campScene.showPreview(placement, valid);
+  }
+
+  function animalRows(animal, text) {
+    const kind = localized(livestockNames[animal.kind]);
+    const care = animal.mode === 'wild' ? '' :
+      ` · ${animal.fedUntil > state.time ? text.fed : text.hungry} · ${animal.wateredUntil > state.time ? text.watered : text.thirsty}`;
+    const action = (id, label, disabled = false) => row(kind, text[animal.mode] + care, {
+      id, label, disabled, run: () => { if (animalAction(state, animal, id)) cue('gather'); }
+    });
+    if (animal.mode === 'wild') return [action('tame', text.tame, !quantity(state, 'fiber'))];
+    const rows = [
+      action('feed', text.feed, animal.fedUntil > state.time + 35 || !quantity(state, 'fiber')),
+      action('water', text.waterAnimal, animal.wateredUntil > state.time + 35 || !quantity(state, 'water'))
+    ];
+    if (animal.mode === 'penned') rows.push(
+      action('collect', text.collectAnimal, animal.produceAt > state.time || animal.fedUntil <= state.time || animal.wateredUntil <= state.time),
+      action('lead', text.lead)
+    );
+    return rows;
+  }
+
+  function herdRows(text) {
+    if (selectedAnimal) return animalRows(selectedAnimal, text);
+    const pen = selectedBuilding;
+    const penned = state.livestock.filter(animal => animal.pen === pen.id);
+    return [
+      row(localized(structures.pen.name), `${penned.length}/4 · ${text.bringNote}`, {
+        id: 'pen', label: text.penAnimals, disabled: penned.length >= 4 ||
+          !state.livestock.some(animal => animal.mode === 'following' && siteDistance(animal, player) < 6),
+        run: () => { if (penAnimals(state, pen, player)) cue('gather'); }
+      }),
+      row(text.herd, text.breedNote, {
+        id: 'breed', label: text.breed, disabled: penned.length < 2 || penned.length >= 4,
+        run: () => { if (breedAnimals(state, pen)) cue('gather'); }
+      }),
+      ...penned.map(animal => row(localized(livestockNames[animal.kind]), '#' + animal.id, {
+        id: 'animal-' + animal.id, label: text.herd, run: () => { selectedAnimal = animal; }
+      }))
+    ];
+  }
+
+  function storageRows(text) {
+    const storage = state.stashes[selectedBuilding.id] ?? {};
+    const used = Object.values(storage).reduce((sum, amount) => sum + amount, 0);
+    const rows = [];
+    for (const item of storageItems(selectedBuilding)) {
+      const count = storage[item] ?? 0;
+      if (quantity(state, item)) rows.push(row(name(item), `${text.carried} ×${quantity(state, item)}`, {
+        id: 'keep-' + item, label: text.keep, disabled: used >= 24,
+        run: () => useStorage(state, selectedBuilding, item, false)
+      }));
+      if (count) rows.push(row(name(item), `${text.stored} ×${count}`, {
+        id: 'take-' + item, label: text.take, disabled: item === 'water' && quantity(state, item) >= 5,
+        run: () => useStorage(state, selectedBuilding, item, true)
+      }));
+    }
+    return rows.length ? rows : [text.empty];
+  }
+
   function render() {
     const text = copy();
     $('survivalTitle').textContent = text.pack;
     $('closeSurvival').textContent = text.close;
     for (const button of $('survivalTabs').querySelectorAll('button')) {
-      button.hidden = button.dataset.view === 'cooking' && tab !== 'cooking';
+      button.hidden = ['cooking', 'herd', 'stored'].includes(button.dataset.view) && tab !== button.dataset.view;
       button.textContent = text[button.dataset.view];
       button.setAttribute('aria-pressed', String(button.dataset.view === tab));
     }
@@ -103,6 +210,12 @@ export function createSurvivalSession(engine, { locale, notify, open, cue }) {
         id: recipe.item, label: quantity(state, recipe.item) && recipe.unique ? text.ready : text.make,
         disabled: !canCraft(state, recipe), run: () => { if (craft(state, recipe)) cue('craft'); }
       })));
+    } else if (tab === 'build') {
+      content.replaceChildren(...buildingRows(text));
+    } else if (tab === 'herd') {
+      content.replaceChildren(...herdRows(text));
+    } else if (tab === 'stored') {
+      content.replaceChildren(...storageRows(text));
     } else if (tab === 'cooking') {
       const fire = state.fires[fireId];
       const lit = fire?.until > state.time;
@@ -125,7 +238,7 @@ export function createSurvivalSession(engine, { locale, notify, open, cue }) {
       }));
       content.replaceChildren(fireRow, prep, ...cookingRows);
     } else {
-      content.replaceChildren(row(text.trailhead, text.fieldNote), row(text.hunt, text.birdNote));
+      content.replaceChildren(row(text.trailhead, text.fieldNote), row(text.hunt, text.birdNote), row(text.herd, text.herdNote));
     }
   }
 
@@ -140,9 +253,22 @@ export function createSurvivalSession(engine, { locale, notify, open, cue }) {
         distance = current;
       }
     }
-    if (nearest) return { type: 'resource', site: nearest };
-    if (Math.hypot(hearth.x - player.x, hearth.z - player.z) <= distance) return { type: 'hearth', id: hearth.id };
-    return birdContact(state, birds, player, engine.controller.viewYaw(), clearShot);
+    let target = nearest && { type: 'resource', site: nearest };
+    for (const site of [hearth, ...state.buildings]) {
+      const type = site.type ?? 'fire';
+      const current = siteDistance(site, player);
+      const radius = type === 'pen' || type === 'tent' ? 3.55 : 2.5;
+      if (current > radius || (target && current > distance) || type === 'lookout') continue;
+      distance = current;
+      target = { type, building: site };
+    }
+    for (const animal of state.livestock) {
+      const current = siteDistance(animal, player);
+      if (current >= Math.min(distance, 2.25)) continue;
+      distance = current;
+      target = { type: 'animal', animal };
+    }
+    return target ?? birdContact(state, birds, player, engine.controller.viewYaw(), clearShot);
   }
 
   function clearShot(bird) {
@@ -163,21 +289,49 @@ export function createSurvivalSession(engine, { locale, notify, open, cue }) {
     toggleSneak() { sneaking = !sneaking; hud(); },
     renderLanguage: hud,
     open(view = 'inventory') { tab = view; render(); open(); },
+    rotate() {
+      if (!placement) return;
+      placement.angle = (placement.angle + Math.PI / 4) % (Math.PI * 2);
+      updatePlacement();
+    },
+    cancel() { placement = undefined; updatePlacement(); },
+    isBuilding: () => Boolean(placement),
     prompt() {
+      if (placement) return '';
       const target = contact();
       if (!target) return '';
       const text = copy();
       if (target.type === 'resource') return target.site.item === 'water'
         ? `{input} · ${text.water}` : `{input} · ${text.gather} ${name(target.site.item)}`;
-      if (target.type === 'hearth') return `{input} · ${text.hearth}`;
+      if (target.type === 'animal') return `{input} · ${localized(livestockNames[target.animal.kind])}`;
+      if (target.building) return `{input} · ${target.building.id === hearth.id ? text.hearth : localized(structures[target.type].name)}`;
       return `{input} · ${text[target.type]} ${species[target.bird.kind][locale() === 'ar' ? 1 : 0]}`;
     },
     interact() {
+      if (placement) {
+        updatePlacement();
+        const placed = placeStructure(state, placement, player, engine.canStand, engine.groundHeight, protectedSites);
+        if (placed) {
+          session.cancel();
+          cue('craft');
+          notify(copy().built);
+        } else notify(copy().invalid);
+        return;
+      }
       const target = contact();
       if (!target) return;
-      if (target.type === 'hearth') {
-        fireId = target.id;
+      if (target.type === 'fire') {
+        fireId = target.building.id;
         session.open('cooking');
+        return;
+      }
+      if (target.building || target.animal) {
+        selectedBuilding = target.building;
+        selectedAnimal = target.animal;
+        if (target.type === 'bed' || target.type === 'tent') notify(sleepAtCamp(state) ? copy().slept : copy().restBlocked);
+        else session.open(target.type === 'animal' || target.type === 'pen' ? 'herd' :
+          target.type === 'bench' ? 'craft' : 'stored');
+        hud();
         return;
       }
       if (target.type === 'hunt') {
@@ -195,7 +349,8 @@ export function createSurvivalSession(engine, { locale, notify, open, cue }) {
       hud();
     },
     step(dt, sprinting, speed, motion) {
-      if (stepSurvival(state, dt, { sprinting })) {
+      const sheltered = state.buildings.some(building => building.type === 'tent' && inFootprint(building, player.x, player.z));
+      if (stepSurvival(state, dt, { sprinting, sheltered })) {
         recoverAtTrailhead(state);
         const [x, z] = survivalSpawn;
         player.set(x, engine.groundHeight(x, z), z);
@@ -206,10 +361,13 @@ export function createSurvivalSession(engine, { locale, notify, open, cue }) {
       const { night } = skyAt(state.time);
       wildlifeElapsed += dt;
       if (wildlifeElapsed >= .10) {
-        stepBirds(birds, wildlifeElapsed, state.time, player, speed, engine.canStand, night);
+        stepBirds(birds, wildlifeElapsed, state.time, player, speed, navigation.canStand, night);
+        stepLivestock(state, wildlifeElapsed, player, navigation.canStand, night);
         wildlifeElapsed = 0;
       }
       world.animate(state, birds, motion);
+      campScene.update(state, motion);
+      if (placement) updatePlacement();
       hudElapsed += dt;
       if (hudElapsed >= .2) {
         hudElapsed = 0;
@@ -220,5 +378,6 @@ export function createSurvivalSession(engine, { locale, notify, open, cue }) {
     }
   };
   world.animate(state, birds, false);
+  campScene.update(state, false);
   return session;
 }

@@ -4,6 +4,7 @@ import { consume, craft, gather, newSurvival, recipes, resources, skyAt, stepSur
 import {
   birdContact, collectMeal, cooking, harvest, hunt, lightFire, newBirds, prepareGame, startCooking, stepBirds
 } from '../src/survival-hunt.js';
+import { animalAction, blocksMovement, breedAnimals, newLivestock, penAnimals, placeStructure, useStorage } from '../src/survival-camp.js';
 
 test('gathering, crafting and water storage form a renewable trailhead loop', () => {
   const state = newSurvival();
@@ -74,4 +75,46 @@ test('the fire consumes fuel once, cooking consumes ingredients and a ready meal
   assert.ok(collectMeal(state, 'fire'));
   assert.equal(collectMeal(state, 'fire'), false);
   assert.equal(state.inventory.grilled, 1);
+});
+
+test('placement charges resources once and preserves terrain access and the pen gate', () => {
+  const state = newSurvival();
+  Object.assign(state.inventory, { wood: 16, stone: 10 });
+  const pen = { type: 'pen', x: 5, z: 2, angle: Math.PI / 2 };
+  const player = { x: 12, z: 12 };
+  assert.equal(placeStructure(state, pen, player, () => false, () => 0, []), null);
+  assert.equal(placeStructure(state, pen, player, () => true, () => 0, [{ x: 6, z: 2 }]), null);
+  assert.equal(state.inventory.wood, 16);
+  const built = placeStructure(state, pen, player, () => true, () => 0, []);
+  assert.ok(built);
+  assert.equal(placeStructure(state, pen, player, () => true, () => 0, []), null);
+  assert.equal(state.inventory.wood, 9);
+  assert.equal(blocksMovement(built, 8, 2), false);
+  assert.equal(blocksMovement(built, 2, 2), true);
+});
+
+test('a penned, fed and watered herd produces goods and can breed within capacity', () => {
+  const state = newSurvival();
+  Object.assign(state.inventory, { fiber: 12, water: 5, waterskin: 1 });
+  state.livestock = newLivestock();
+  const goats = state.livestock.filter(animal => animal.kind === 'goat');
+  const pen = { id: 'camp-1', type: 'pen', x: 2, z: 4, angle: 0 };
+  state.buildings.push(pen);
+  for (const goat of goats) {
+    assert.ok(animalAction(state, goat, 'tame'));
+    assert.ok(animalAction(state, goat, 'water'));
+    Object.assign(goat, { x: 3, z: 7 });
+    assert.equal(animalAction(state, goat, 'collect'), false);
+  }
+  assert.equal(penAnimals(state, pen, { x: 2, z: 8 }), 2);
+  state.time += 15;
+  assert.ok(animalAction(state, goats[0], 'collect'));
+  assert.equal(animalAction(state, goats[0], 'collect'), false);
+  assert.equal(state.inventory.milk, 1);
+  assert.ok(breedAnimals(state, pen));
+  assert.equal(breedAnimals(state, pen), false);
+  const store = { id: 'camp-2', type: 'store' };
+  assert.ok(useStorage(state, store, 'milk', false));
+  assert.ok(useStorage(state, store, 'milk', true));
+  assert.equal(state.inventory.milk, 1);
 });

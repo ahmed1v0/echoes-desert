@@ -123,6 +123,24 @@ kbd {
 .survival-row small { display: block; color: #dfcdaf; margin-block-start: .12rem; }
 .survival-row button { flex-shrink: 0; }
 .touch-device.survival-mode #survivalStatus { grid-column: 1 / -1; }
+#sneakBtn[aria-pressed="true"] { background: #c9bd90; color: #221e17; }
+#construction {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: max(5rem, 23vh);
+  width: max-content;
+  max-width: calc(100% - 1.5rem);
+  margin-inline: auto;
+  display: grid;
+  gap: .3rem;
+  padding: .55rem;
+  border: 1px solid #d3b88b70;
+  border-radius: .55rem;
+  background: var(--panel);
+  text-align: center;
+}
+body[data-panel]:not([data-panel=""]) #construction { visibility: hidden; }
+#construction button { padding: .45rem .65rem; }
 .keyboard-help { margin: 0 0 12px; }
 .keyboard-help div {
   display: flex;

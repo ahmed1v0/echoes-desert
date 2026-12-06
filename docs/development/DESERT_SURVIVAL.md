@@ -33,3 +33,9 @@ Choose **Desert Survival** from the title. The trailhead has renewable resource 
 ## Bird hunting and cooking
 
 Craft a sling and save stone for shots. Toggle **Sneak** with **X** or the HUD button, face a bird, and use the interaction prompt. Collect the bird after it falls and dress it at the trail hearth. Add wood, choose a recipe, and return once the meal is ready. Time advances while the player is out in the world.
+
+## Camp construction and livestock
+
+Open **Build** from the field kit. Point the camera at clear terrain, rotate with **R** or the on-screen control, and place with **E** or **Place**. A tent shelters the player, a mat provides a sleeping spot, and jars and chests hold supplies. A raised lookout has a walk-up ramp.
+
+Offer fiber to a sheep or goat and guide it to a pen. Interact at the gate and bring the followers in. Provide fodder and water to collect wool or milk. Two cared-for animals of the same kind can breed when the pen has space.

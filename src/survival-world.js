@@ -11,7 +11,8 @@ export function createSurvivalWorld(scene) {
   const branch = new THREE.CylinderGeometry(.055, .085, .87, 5);
   const leaf = new THREE.ConeGeometry(.11, .54, 4);
   const colors = Object.fromEntries(Object.entries({
-    wood: 0x795139, stone: 0xb8a793, fiber: 0xa5ba70, dates: 0x9c5142, water: 0x319998, herbs: 0x648742
+    wood: 0x795139, stone: 0xb8a793, fiber: 0xa5ba70, dates: 0x9c5142, water: 0x319998, herbs: 0x648742,
+    clay: 0xba6d55
   }).map(([id, color]) => [id, new THREE.MeshStandardMaterial({ color, roughness: .85 })]));
   const rim = new THREE.MeshStandardMaterial({ color: 0xa88467, roughness: .95 });
   const basin = new THREE.CylinderGeometry(.65, .55, .25, 11);

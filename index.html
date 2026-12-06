@@ -63,6 +63,14 @@
     </aside>
     <div id="bearing" role="status" hidden></div>
     <div id="prompt"></div>
+    <div id="construction" hidden>
+      <output id="buildStatus" aria-live="polite"></output>
+      <div>
+        <button id="rotateBuild" type="button"></button>
+        <button id="placeBuild" type="button"></button>
+        <button id="cancelBuild" type="button"></button>
+      </div>
+    </div>
     <div id="touchControls" hidden>
       <div class="touch-pad" dir="ltr" role="group" data-copy-label="move" aria-label="الحركة">
         <button type="button" data-key="KeyW" data-copy-label="moveForward" aria-label="تقدّم">▲</button>
@@ -81,7 +89,10 @@
       <div id="survivalTabs" class="settings-actions">
         <button type="button" id="survivalInventory" data-view="inventory"></button>
         <button type="button" id="survivalCraft" data-view="craft"></button>
+        <button type="button" id="survivalBuild" data-view="build"></button>
         <button type="button" id="survivalCooking" data-view="cooking" hidden></button>
+        <button type="button" data-view="herd" hidden></button>
+        <button type="button" data-view="stored" hidden></button>
         <button type="button" id="survivalJournal" data-view="journal"></button>
       </div>
       <div id="survivalContent" tabindex="-1"></div>

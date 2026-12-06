@@ -13,7 +13,18 @@ export const survivalCopy = {
     prepare: 'Dress bird', collect: 'Collect', cookingWait: 'Resume play to let the meal cook.',
     coldFire: 'Add one wood to light the fire.', warmFire: 'Fire burning', hunt: 'Hunt',
     harvest: 'Collect bird', hunted: 'Bird down. Approach to collect it.',
-    birdNote: 'Craft a sling, keep some stone, and face a bird. Sneak with X or the Sneak button to get close without flushing it.'
+    birdNote: 'Craft a sling, keep some stone, and face a bird. Sneak with X or the Sneak button to get close without flushing it.',
+    build: 'Build', rotate: 'Rotate', place: 'Place', cancel: 'Cancel', invalid: 'Find clear, level ground.',
+    built: 'Structure built', rest: 'Sleep', restBlocked: 'Sleep here after dusk or when you are tired.',
+    slept: 'You rested at camp.', keep: 'Store', take: 'Take', stored: 'Stored', carried: 'Carried',
+    herd: 'Herd', tame: 'Offer fodder', lead: 'Lead out', feed: 'Feed', waterAnimal: 'Give water',
+    collectAnimal: 'Collect produce', penAnimals: 'Bring followers inside', breed: 'Breed',
+    wild: 'Wild', following: 'Following', penned: 'Penned', fed: 'Fed', hungry: 'Hungry',
+    watered: 'Watered', thirsty: 'Thirsty', herdUpdated: 'Herd updated',
+    herdNote: 'Offer fiber to a sheep or goat. Lead it to the open gate of a pen, then bring it inside. Care for penned animals to collect milk or wool.',
+    breedNote: 'Breeding needs two cared-for animals of the same kind, an open space, fodder and water.',
+    bringNote: 'Approach the gate with animals following you.',
+    emptyPen: 'The pen is empty.', returnCook: 'Return to the hearth to cook.'
   },
   ar: {
     play: 'البقاء في الصحراء', pack: 'عُدّة الترحال', close: 'العودة إلى الوادي', inventory: 'الحقيبة',
@@ -29,6 +40,17 @@ export const survivalCopy = {
     prepare: 'جهّز الطريدة', collect: 'خذ الوجبة', cookingWait: 'تابع اللعب حتى تنضج الوجبة.',
     coldFire: 'أضف قطعة حطب لإشعال النار.', warmFire: 'النار مشتعلة', hunt: 'اصطد',
     harvest: 'خذ الطريدة', hunted: 'سقط الطائر. اقترب لأخذه.',
-    birdNote: 'اصنع مقلاعًا واحتفظ ببعض الحجارة. واجه الطائر وتسلّل بزرّ X أو زرّ التسلّل لتقترب من دون إخافته.'
+    birdNote: 'اصنع مقلاعًا واحتفظ ببعض الحجارة. واجه الطائر وتسلّل بزرّ X أو زرّ التسلّل لتقترب من دون إخافته.',
+    build: 'البناء', rotate: 'أدر', place: 'شيّد', cancel: 'إلغاء', invalid: 'ابحث عن أرض مستوية وخالية.',
+    built: 'تمّ البناء', rest: 'نَمْ', restBlocked: 'يمكنك النوم هنا بعد الغروب أو عندما تتعب.',
+    slept: 'استرحت في المخيّم.', keep: 'خزّن', take: 'خذ', stored: 'في المخزن', carried: 'في الحقيبة',
+    herd: 'القطيع', tame: 'قدّم علفًا', lead: 'قُد إلى الخارج', feed: 'أطعم', waterAnimal: 'اسقِ',
+    collectAnimal: 'اجمع الإنتاج', penAnimals: 'أدخل الحيوانات التي تتبعك', breed: 'كاثر',
+    wild: 'برّي', following: 'يتبعك', penned: 'في الحظيرة', fed: 'شبعان', hungry: 'جائع',
+    watered: 'مرتَوٍ', thirsty: 'عطشان', herdUpdated: 'تمّ الاعتناء بالقطيع',
+    herdNote: 'قدّم الألياف لخروف أو ماعز. قُده إلى باب الحظيرة وأدخله. اعتنِ بالمواشي لتحصل على الحليب أو الصوف.',
+    breedNote: 'تحتاج إلى حيوانَين من النوع نفسه، ومكان خالٍ، وعلف وماء.',
+    bringNote: 'اقترب من باب الحظيرة مع الحيوانات التي تتبعك.',
+    emptyPen: 'الحظيرة فارغة.', returnCook: 'عُد إلى الموقد للطهو.'
   }
 };
