@@ -133,6 +133,7 @@ export function sleepAtCamp(state) {
 
 export function animalAction(state, animal, action) {
   if (action === 'tame' && animal.mode === 'wild') {
+    if (animal.alarmUntil > state.time) return false;
     if (!pay(state, { fiber: 1 })) return false;
     animal.mode = 'following';
     animal.fedUntil = state.time + 160;
@@ -202,6 +203,10 @@ export function stepLivestock(state, dt, player, canStand, night) {
       x = player.x;
       z = player.z;
       pace = siteDistance(animal, player) > 5.5 ? 4.35 : 2.9;
+    } else if (animal.alarmUntil > state.time) {
+      x = animal.homeX;
+      z = animal.homeZ;
+      pace = 4.5;
     } else {
       if (resting) continue;
       const pen = state.buildings.find(building => building.id === animal.pen);

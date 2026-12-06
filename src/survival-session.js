@@ -14,6 +14,9 @@ import {
   structures, useStorage
 } from './survival-camp.js';
 import { createCampScene } from './survival-camp-world.js';
+import { createExpeditionScene } from './survival-expedition-world.js';
+import { activeWildlife, discover, naturalShelter, newWildlife, regionAt, regions, scarePredator, sites, stepWildlife, survivalBounds } from './survival-expedition.js';
+import { canStand } from './world.js';
 
 const $ = id => document.getElementById(id);
 
@@ -22,13 +25,17 @@ export function createSurvivalSession(engine, { locale, notify, open, close, cue
   const world = createSurvivalWorld(engine.scene);
   const campScene = createCampScene(world.group, world.makeHearth);
   const player = engine.player.position;
-  const birds = newBirds().filter(bird => engine.canStand(bird.x, bird.z));
-  state.livestock = newLivestock().filter(animal => engine.canStand(animal.x, animal.z));
-  const protectedSites = [...resources, hearth, { x: 0, z: 22 }, { x: 3, z: 19 }, { x: 5.2, z: 22.5 }];
+  const obstacles = [...engine.obstacles, ...engine.backdropObstacles];
+  const groundIsClear = (x, z) => canStand(x, z, obstacles, survivalBounds);
+  const birds = newBirds().filter(bird => groundIsClear(bird.x, bird.z));
+  const wildlife = newWildlife().filter(animal => groundIsClear(animal.x, animal.z));
+  const expeditionScene = createExpeditionScene(world.group, wildlife);
+  state.livestock = newLivestock().filter(animal => groundIsClear(animal.x, animal.z));
+  const protectedSites = [...resources, ...sites, hearth, { x: 0, z: 22 }, { x: 3, z: 19 }, { x: 5.2, z: 22.5 }];
   const navigation = {
     cameraMeshes: engine.cameraMeshes,
     staticCameraMeshes: true,
-    canStand: (x, z) => engine.canStand(x, z) && !state.buildings.some(building => blocksMovement(building, x, z)),
+    canStand: (x, z) => groundIsClear(x, z) && !state.buildings.some(building => blocksMovement(building, x, z)),
     groundHeight: (x, z) => engine.groundHeight(x, z) + lookoutHeight(state.buildings, x, z)
   };
   engine.controller.setNavigation(navigation);
@@ -58,9 +65,10 @@ export function createSurvivalSession(engine, { locale, notify, open, close, cue
   $('survivalNeeds').replaceChildren(...gauges.map(gauge => gauge.stat));
 
   function hud() {
-    const { day, hour, temperature } = skyAt(state.time);
+    const { day, hour, temperature, kind } = skyAt(state.time);
     const minutes = Math.floor(hour * 60);
-    $('survivalWeather').textContent = `${copy().day} ${day} · ${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')} · ${temperature}°C`;
+    $('survivalWeather').textContent = `${copy().day} ${day} · ${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')} · ${temperature}°C · ${copy()[kind]}`;
+    $('survivalRegion').textContent = localized(regions[regionAt(player.x, player.z)]);
     for (const { id, label, gauge } of gauges) {
       label.textContent = copy()[id];
       gauge.value = Math.round(state.needs[id]);
@@ -127,7 +135,7 @@ export function createSurvivalSession(engine, { locale, notify, open, close, cue
     const distance = 1.75 + Math.max(...structures[placement.type].size) / 2;
     placement.x = player.x - Math.sin(yaw) * distance;
     placement.z = player.z - Math.cos(yaw) * distance;
-    const valid = canPlace(state, placement, player, engine.canStand, engine.groundHeight, protectedSites);
+    const valid = canPlace(state, placement, player, groundIsClear, engine.groundHeight, protectedSites);
     const description = valid ? localized(structures[placement.type].name) : copy().invalid;
     if ($('buildStatus').textContent !== description) $('buildStatus').textContent = description;
     if ($('placeBuild').disabled !== !valid) $('placeBuild').disabled = !valid;
@@ -141,7 +149,7 @@ export function createSurvivalSession(engine, { locale, notify, open, close, cue
     const action = (id, label, disabled = false) => row(kind, text[animal.mode] + care, {
       id, label, disabled, run: () => { if (animalAction(state, animal, id)) cue('gather'); }
     });
-    if (animal.mode === 'wild') return [action('tame', text.tame, !quantity(state, 'fiber'))];
+    if (animal.mode === 'wild') return [action('tame', text.tame, !quantity(state, 'fiber') || animal.alarmUntil > state.time)];
     const rows = [
       action('feed', text.feed, animal.fedUntil > state.time + 35 || !quantity(state, 'fiber')),
       action('water', text.waterAnimal, animal.wateredUntil > state.time + 35 || !quantity(state, 'water'))
@@ -238,11 +246,17 @@ export function createSurvivalSession(engine, { locale, notify, open, close, cue
       }));
       content.replaceChildren(fireRow, prep, ...cookingRows);
     } else {
-      content.replaceChildren(row(text.trailhead, text.fieldNote), row(text.hunt, text.birdNote), row(text.herd, text.herdNote));
+      const discoveries = sites.filter(site => state.discovered.includes(site.id));
+      content.replaceChildren(row(text.trailhead, text.fieldNote), row(text.hunt, text.birdNote), row(text.herd, text.herdNote),
+        row(`${text.locations} · ${discoveries.length}/${sites.length}`, text.directionNote),
+        ...discoveries.map(site => row(localized(site.name), localized(site.note))));
     }
   }
 
   function contact() {
+    const wolf = wildlife.find(animal => animal.kind === 'wolf' && animal.alarmUntil <= state.time &&
+      activeWildlife(animal, state.time, skyAt(state.time).night) && siteDistance(animal, player) < 5);
+    if (wolf) return { type: 'wolf', animal: wolf };
     let nearest;
     let distance = 2.55;
     for (const site of resources) {
@@ -276,7 +290,7 @@ export function createSurvivalSession(engine, { locale, notify, open, close, cue
     const dx = bird.x - player.x;
     const dz = bird.z - player.z;
     const lengthSquared = dx ** 2 + dz ** 2;
-    return !engine.obstacles.some(obstacle => {
+    return !obstacles.some(obstacle => {
       const ratio = ((obstacle.x - player.x) * dx + (obstacle.z - player.z) * dz) / lengthSquared;
       return ratio > .08 && ratio < .97 &&
         Math.hypot(player.x + dx * ratio - obstacle.x, player.z + dz * ratio - obstacle.z) < obstacle.radius;
@@ -304,13 +318,14 @@ export function createSurvivalSession(engine, { locale, notify, open, close, cue
       if (target.type === 'resource') return target.site.item === 'water'
         ? `{input} · ${text.water}` : `{input} · ${text.gather} ${name(target.site.item)}`;
       if (target.type === 'animal') return `{input} · ${localized(livestockNames[target.animal.kind])}`;
+      if (target.type === 'wolf') return `{input} · ${text.repel}`;
       if (target.building) return `{input} · ${target.building.id === hearth.id ? text.hearth : localized(structures[target.type].name)}`;
       return `{input} · ${text[target.type]} ${species[target.bird.kind][locale() === 'ar' ? 1 : 0]}`;
     },
     interact() {
       if (placement) {
         updatePlacement();
-        const placed = placeStructure(state, placement, player, engine.canStand, engine.groundHeight, protectedSites);
+        const placed = placeStructure(state, placement, player, groundIsClear, engine.groundHeight, protectedSites);
         if (placed) {
           session.cancel();
           cue('craft');
@@ -320,6 +335,12 @@ export function createSurvivalSession(engine, { locale, notify, open, close, cue
       }
       const target = contact();
       if (!target) return;
+      if (target.type === 'wolf') {
+        scarePredator(target.animal, state.time);
+        cue('hunt');
+        notify(copy().predatorScared);
+        return;
+      }
       if (target.type === 'fire') {
         fireId = target.building.id;
         session.open('cooking');
@@ -349,8 +370,12 @@ export function createSurvivalSession(engine, { locale, notify, open, close, cue
       hud();
     },
     step(dt, sprinting, speed, motion) {
-      const sheltered = state.buildings.some(building => building.type === 'tent' && inFootprint(building, player.x, player.z));
-      if (stepSurvival(state, dt, { sprinting, sheltered })) {
+      const climate = skyAt(state.time + dt);
+      const warm = climate.temperature <= 14 && [hearth, ...state.buildings].some(site =>
+        siteDistance(site, player) < 3 && state.fires[site.id]?.until > state.time);
+      const sheltered = warm || naturalShelter(player) ||
+        state.buildings.some(building => building.type === 'tent' && inFootprint(building, player.x, player.z));
+      if (stepSurvival(state, dt, { sprinting, sheltered, climate })) {
         recoverAtTrailhead(state);
         const [x, z] = survivalSpawn;
         player.set(x, engine.groundHeight(x, z), z);
@@ -358,14 +383,21 @@ export function createSurvivalSession(engine, { locale, notify, open, close, cue
         engine.controller.positionCamera(1);
         notify(copy().collapse);
       }
-      const { night } = skyAt(state.time);
       wildlifeElapsed += dt;
       if (wildlifeElapsed >= .10) {
-        stepBirds(birds, wildlifeElapsed, state.time, player, speed, navigation.canStand, night);
-        stepLivestock(state, wildlifeElapsed, player, navigation.canStand, night);
+        stepBirds(birds, wildlifeElapsed, state.time, player, speed, navigation.canStand, Math.max(climate.night, climate.storm));
+        stepLivestock(state, wildlifeElapsed, player, navigation.canStand, climate.night);
+        const danger = stepWildlife(wildlife, state, wildlifeElapsed, player, navigation.canStand, climate, sheltered);
+        if (danger) notify(copy()[danger]);
+        const site = discover(state, player);
+        if (site) {
+          cue('gather');
+          notify(`${copy().discovered} · ${localized(site.name)}`);
+        }
         wildlifeElapsed = 0;
       }
       world.animate(state, birds, motion);
+      expeditionScene.update(state.time, climate, player, motion);
       campScene.update(state, motion);
       if (placement) updatePlacement();
       hudElapsed += dt;
@@ -374,7 +406,7 @@ export function createSurvivalSession(engine, { locale, notify, open, close, cue
         hud();
         world.update(state);
       }
-      return night;
+      return climate;
     }
   };
   world.animate(state, birds, false);

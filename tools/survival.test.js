@@ -5,6 +5,7 @@ import {
   birdContact, collectMeal, cooking, harvest, hunt, lightFire, newBirds, prepareGame, startCooking, stepBirds
 } from '../src/survival-hunt.js';
 import { animalAction, blocksMovement, breedAnimals, newLivestock, penAnimals, placeStructure, useStorage } from '../src/survival-camp.js';
+import { discover, newWildlife, naturalShelter, sites, stepWildlife } from '../src/survival-expedition.js';
 
 test('gathering, crafting and water storage form a renewable trailhead loop', () => {
   const state = newSurvival();
@@ -117,4 +118,34 @@ test('a penned, fed and watered herd produces goods and can breed within capacit
   assert.ok(useStorage(state, store, 'milk', false));
   assert.ok(useStorage(state, store, 'milk', true));
   assert.equal(state.inventory.milk, 1);
+});
+
+test('an expedition discovery is rewarded once and shelter reduces storm exposure', () => {
+  const state = newSurvival();
+  const cave = sites.find(site => site.id === 'cave');
+  assert.equal(discover(state, cave), cave);
+  assert.equal(discover(state, cave), null);
+  assert.equal(state.inventory.clay, cave.reward.clay);
+  assert.ok(naturalShelter(cave));
+  state.time = 248;
+  assert.equal(skyAt(state.time).kind, 'storm');
+  const sheltered = structuredClone(state);
+  stepSurvival(state, 20);
+  stepSurvival(sheltered, 20, { sheltered: true });
+  assert.ok(sheltered.needs.health > state.needs.health);
+  assert.ok(sheltered.needs.thirst > state.needs.thirst);
+});
+
+test('wolves scatter followers and leave animals inside a pen alone', () => {
+  const state = newSurvival();
+  const wolf = newWildlife().find(animal => animal.kind === 'wolf');
+  const [goat, sheep] = newLivestock();
+  Object.assign(goat, { mode: 'following', x: wolf.x, z: wolf.z });
+  Object.assign(sheep, { mode: 'penned', pen: 'camp-1', x: wolf.x, z: wolf.z });
+  state.livestock = [goat, sheep];
+  const player = { x: wolf.x + 12, z: wolf.z };
+  assert.equal(stepWildlife([wolf], state, .1, player, () => true, { night: 0, storm: 0 }, false), undefined);
+  assert.equal(stepWildlife([wolf], state, .1, player, () => true, { night: 1, storm: 0 }, false), 'herdSpooked');
+  assert.equal(goat.mode, 'wild');
+  assert.equal(sheep.mode, 'penned');
 });

@@ -103,6 +103,7 @@ kbd {
 
 #survivalStatus { margin-block-start: .42rem; }
 #survivalWeather { font-size: .8rem; color: #ebd3ac; }
+#survivalRegion { font-size: .75rem; color: #dbc3a2; margin-block-end: .15rem; }
 #survivalNeeds { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .4rem; margin-block-start: .35rem; }
 #survivalNeeds div { display: grid; gap: .15rem; font-size: .72rem; }
 #survivalNeeds meter { width: 100%; height: .55rem; accent-color: #d8b17e; }

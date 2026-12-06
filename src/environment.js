@@ -8,6 +8,7 @@ const dayFog = new THREE.Color('#a8b5c8');
 const nightFog = new THREE.Color('#334667');
 const warmSun = new THREE.Color('#ffd3a0');
 const coolMoon = new THREE.Color('#aebfe9');
+const stormFog = new THREE.Color('#bf8c65');
 const stonePatches = world.stoneFooting.map(({ position, radii }) => {
   const vec2 = pair => 'vec2(' + pair.map(value => value.toFixed(3)).join(', ') + ')';
   const local = '(site - ' + vec2(position) + ') / ' + vec2(radii);
@@ -87,17 +88,20 @@ export function makeLighting(scene) {
       direction = nextDirection;
       target.setScalar(Infinity);
     },
-    setNight(amount) {
-      skyLight.intensity = THREE.MathUtils.lerp(1.42, .65, amount);
-      sun.intensity = THREE.MathUtils.lerp(3.15, .43, amount);
+    setNight(amount, storm = 0) {
+      skyLight.intensity = THREE.MathUtils.lerp(1.42, .65, amount) * (1 - storm * .26);
+      sun.intensity = THREE.MathUtils.lerp(3.15, .43, amount) * (1 - storm * .55);
       sun.color.copy(warmSun).lerp(coolMoon, amount);
-      scene.fog.color.copy(dayFog).lerp(nightFog, amount);
+      scene.fog.color.copy(dayFog).lerp(nightFog, amount).lerp(stormFog, storm * .85);
+      scene.fog.density = .0074 + storm * .041;
     }
   };
 }
 
 export function addSky(scene) {
   const night = { value: 0 };
+  const storm = { value: 0 };
+  const direction = { value: sunDirection.clone() };
   const material = new THREE.ShaderMaterial({
     side: THREE.BackSide,
     depthWrite: false,
@@ -105,8 +109,8 @@ export function addSky(scene) {
     uniforms: {
       horizon: { value: new THREE.Color('#b6bbc8') },
       zenith: { value: new THREE.Color('#3b729f') },
-      sunDirection: { value: sunDirection },
-      night
+      sunDirection: direction,
+      night, storm
     },
     vertexShader: `
       varying vec3 vSky;
@@ -118,7 +122,7 @@ export function addSky(scene) {
     fragmentShader: `
       varying vec3 vSky;
       uniform vec3 horizon, zenith, sunDirection;
-      uniform float night;
+      uniform float night, storm;
 
       float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float noise(vec2 p) {
@@ -150,6 +154,7 @@ export function addSky(scene) {
           vec3 afterDark = mix(vec3(.042, .070, .13), vec3(.009, .019, .055), smoothstep(0., .57, elevation));
           color = mix(color, afterDark + vec3(.43,.52,.73) * star, night);
         }
+        color = mix(color, mix(vec3(.59, .32, .16), vec3(.38, .24, .17), elevation), storm * .85);
         gl_FragColor = vec4(color, 1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -164,7 +169,7 @@ export function addSky(scene) {
     sky.updateMatrixWorld();
   };
   scene.add(sky);
-  return night;
+  return { night, storm, direction };
 }
 
 export async function loadSurfaceMaterials(renderer) {

@@ -1,4 +1,6 @@
-export const dayLength = 420;
+import { dayLength, weatherAt } from './survival-climate.js';
+
+export { dayLength };
 export const survivalSpawn = [0, 22];
 
 export const resources = [
@@ -8,7 +10,12 @@ export const resources = [
   ['water-2', 'water', 15, -31], ['fruit-2', 'dates', 12, -33], ['wood-3', 'wood', 13, -35], ['herbs-2', 'herbs', 13, -30],
   ['stone-3', 'stone', -1, -53], ['fiber-3', 'fiber', 3, -56], ['wood-4', 'wood', -1, -63],
   ['wood-5', 'wood', 9, 21], ['fiber-4', 'fiber', 10, 27], ['stone-4', 'stone', 12, 26],
-  ['clay-1', 'clay', -7, 8], ['clay-2', 'clay', 17, -31]
+  ['clay-1', 'clay', -7, 8], ['clay-2', 'clay', 17, -31],
+  ['wadi-herbs', 'herbs', -23, -42], ['wadi-fiber', 'fiber', -19, -39], ['camp-wood', 'wood', -41, -14],
+  ['camp-fiber', 'fiber', -47, -17], ['seep', 'water', -42, -74], ['seep-clay', 'clay', -44.5, -72.5],
+  ['ruins-metal', 'metal', -78, -107], ['ruins-stone', 'stone', -72, -104], ['ridge-stone', 'stone', 18, -102],
+  ['ridge-fiber', 'fiber', 13, -103], ['post-water', 'water', 48, -1], ['post-wood', 'wood', 51, -9],
+  ['date-palms', 'dates', 86, 23], ['dunes-fiber', 'fiber', 91, 24], ['dunes-wood', 'wood', 96, 26]
 ].map(([id, item, x, z]) => ({ id, item, x, z }));
 
 export const items = {
@@ -19,7 +26,7 @@ export const items = {
   grilled: ['Grilled bird', 'طير مشويّ'], tea: ['Desert tea', 'شاي المخيّم'],
   herbs: ['Wild herbs', 'أعشاب بريّة'], flatbread: ['Flatbread', 'خبز الصاج'], flour: ['Flour', 'طحين'],
   dried: ['Dried meat', 'لحم مجفّف'], stew: ['Meat stew', 'يخنة لحم'], rice: ['Rice', 'أرز'],
-  clay: ['Clay', 'طين'], wool: ['Wool', 'صوف'], milk: ['Goat milk', 'حليب ماعز']
+  clay: ['Clay', 'طين'], wool: ['Wool', 'صوف'], milk: ['Goat milk', 'حليب ماعز'], metal: ['Metal', 'معدن']
 };
 
 export const recipes = [
@@ -48,18 +55,22 @@ export function newSurvival() {
     buildings: [],
     stashes: {},
     livestock: [],
-    nextAnimal: 5
+    nextAnimal: 5,
+    discovered: []
   };
 }
 
 export function skyAt(time) {
   const hour = time % dayLength / dayLength * 24;
-  const sun = Math.sin((hour - 6) / 24 * Math.PI * 2);
+  const arc = (hour - 6) / 24 * Math.PI * 2;
+  const sun = Math.sin(arc);
+  const weather = weatherAt(time);
   return {
     hour,
     day: Math.floor(time / dayLength) + 1,
     night: 1 - clamp((sun + .16) / .48, 0, 1),
-    temperature: Math.round(13 + 24 * Math.max(0, sun))
+    temperature: Math.round(12 + 26 * Math.max(0, sun) - weather.storm * 5),
+    sunX: Math.cos(arc), sunY: Math.max(.14, Math.abs(sun)), ...weather
   };
 }
 
@@ -114,16 +125,17 @@ export function consume(state, item) {
   return true;
 }
 
-export function stepSurvival(state, dt, { sprinting = false, sheltered = false } = {}) {
+export function stepSurvival(state, dt, { sprinting = false, sheltered = false, climate } = {}) {
   state.time += dt;
   const vital = state.needs;
-  const { temperature } = skyAt(state.time);
+  const { temperature, storm } = climate ?? skyAt(state.time);
   const exposed = !sheltered && (temperature >= 35 || temperature <= 14);
   vital.hunger = clamp(vital.hunger - dt * (sprinting ? .18 : .10));
-  vital.thirst = clamp(vital.thirst - dt * (.14 + (sprinting ? .17 : 0) + (exposed ? .13 : 0)));
+  vital.thirst = clamp(vital.thirst - dt * (.14 + (sprinting ? .17 : 0) + (exposed ? .13 : 0) + (sheltered ? 0 : storm * .14)));
   vital.energy = clamp(vital.energy - dt * (sprinting ? .16 : .09));
   vital.stamina = clamp(vital.stamina + dt * (sprinting ? -7 : 9), 0, 55 + vital.energy * .45);
-  const strain = Number(vital.thirst === 0) + Number(vital.hunger === 0) + Number(vital.energy === 0 && exposed);
+  const strain = Number(vital.thirst === 0) + Number(vital.hunger === 0) + Number(vital.energy === 0 && exposed) +
+    (sheltered ? 0 : storm * .19 + (temperature <= 14 ? .065 : 0));
   const recovering = sheltered && vital.hunger > 55 && vital.thirst > 55;
   vital.health = clamp(vital.health + dt * (strain ? -strain * 1.15 : recovering ? .9 : 0));
   return vital.health === 0;

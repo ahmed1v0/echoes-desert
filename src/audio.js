@@ -60,6 +60,8 @@ export function createAudio(guidePosition, preferences) {
   const hasListenerParams = Boolean(listener.positionX && listener.forwardX);
   let stride = 0;
   let wasMounted = false;
+  let windVoice;
+  let windAmount = .15;
 
   function play(name, { loop = false, rate = 1, volume = volumes[name], destination = effects } = {}) {
     const buffer = buffers.get(name);
@@ -96,11 +98,16 @@ export function createAudio(guidePosition, preferences) {
       }
     }));
     if (context.state === 'closed') return;
-    play('desert_wind', { loop: true });
+    windVoice = play('desert_wind', { loop: true, volume: volumes.desert_wind * (1 + windAmount - .15) });
     play('valley_score', { loop: true, destination: music });
   }).catch(() => {});
 
   return {
+    setWind(amount) {
+      if (Math.abs(amount - windAmount) < .025) return;
+      windAmount = amount;
+      windVoice?.gain.gain.setTargetAtTime(volumes.desert_wind * (1 + amount - .15), context.currentTime, .25);
+    },
     update(dt, speed, player, camera, mounted, inPetra) {
       if (context.state !== 'running') return;
       const time = context.currentTime;

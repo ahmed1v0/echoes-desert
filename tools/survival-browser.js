@@ -16,6 +16,8 @@ try {
   await page.goto(`${address}?lang=en`);
   await page.getByRole('button', { name: 'Desert Survival' }).click();
   await page.locator('#survivalStatus').waitFor();
+  assert.equal(await page.locator('#survivalRegion').textContent(), 'Rocky valley');
+  assert.match(await page.locator('#survivalWeather').textContent(), /Day 1.*Clear/);
   assert.equal(await page.locator('#survivalNeeds meter').count(), 5);
   for (const item of ['Wood', 'Fiber']) {
     await page.keyboard.down('KeyW');

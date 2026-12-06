@@ -155,7 +155,7 @@ async function setup() {
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     const lighting = makeLighting(scene);
-    const skyNight = addSky(scene);
+    const sky = addSky(scene);
     const sceneryStart = scene.children.length;
     materials = await loadSurfaceMaterials(renderer);
     if (lifetime.signal.aborted) return;
@@ -173,7 +173,7 @@ async function setup() {
     scene.add(mount.root);
     const valleyObjects = scene.children.slice(sceneryStart).filter(object => object !== landscape.player);
     const prepared = {
-      scene, camera, renderer, controller, lighting, materials, updateWind, skyNight, valleyObjects,
+      scene, camera, renderer, controller, lighting, materials, updateWind, sky, valleyObjects,
       guideNearby: false, worldTime: 0, ...landscape
     };
     resize(prepared);
@@ -1119,6 +1119,7 @@ function updateMission() {
 }
 
 let lastFrame;
+const survivalSun = new THREE.Vector3();
 let sampleTime = 0;
 let sampleFrames = 0;
 let quality = 1;
@@ -1153,12 +1154,24 @@ function frame(time) {
   }
   if (camp && campWorld.update(camp, player.position, dt, !reducedMotion.matches)) interactWithCamp('arrive');
   engine.worldTime = (engine.worldTime + dt) % 420;
-  const night = survival?.step(dt, allowedToSprint && controller.isSprinting() && speed > 4, speed, !reducedMotion.matches) ??
-    THREE.MathUtils.smoothstep(engine.worldTime, 145, 225) *
+  const climate = survival?.step(Math.min(elapsed, .25), allowedToSprint && controller.isSprinting() && speed > 4, speed, !reducedMotion.matches);
+  if (climate) {
+    const angle = Math.floor(climate.hour * 8);
+    if (angle !== engine.sunTime) {
+      engine.sunTime = angle;
+      survivalSun.set(climate.sunX, climate.sunY, .46).normalize();
+      engine.sky.direction.value.copy(survivalSun);
+      lighting.setDirection(survivalSun);
+    }
+    audio?.setWind(climate.wind);
+  }
+  const night = climate?.night ?? THREE.MathUtils.smoothstep(engine.worldTime, 145, 225) *
     (1 - THREE.MathUtils.smoothstep(engine.worldTime, 330, 415));
-  if (night !== engine.skyNight.value) {
-    engine.skyNight.value = night;
-    lighting.setNight(night);
+  const storm = climate?.storm ?? 0;
+  if (night !== engine.sky.night.value || storm !== engine.sky.storm.value) {
+    engine.sky.night.value = night;
+    engine.sky.storm.value = storm;
+    lighting.setNight(night, storm);
   }
   lighting.follow(player.position);
   audio?.update(dt, speed, player.position, camera, mounted, region === 'petra');

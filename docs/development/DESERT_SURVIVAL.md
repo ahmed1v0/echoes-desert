@@ -39,3 +39,9 @@ Craft a sling and save stone for shots. Toggle **Sneak** with **X** or the HUD b
 Open **Build** from the field kit. Point the camera at clear terrain, rotate with **R** or the on-screen control, and place with **E** or **Place**. A tent shelters the player, a mat provides a sleeping spot, and jars and chests hold supplies. A raised lookout has a walk-up ramp.
 
 Offer fiber to a sheep or goat and guide it to a pen. Interact at the gate and bring the followers in. Provide fodder and water to collect wool or milk. Two cared-for animals of the same kind can breed when the pen has space.
+
+## The living valley
+
+The survival boundary uses more of the existing terrain mesh and its backdrop collision. The spring, seasonal wadi, dunes, western camps and ridge have distinct resources and shelters. The journal records eight authored discoveries and local observations.
+
+The shared render loop supplies active elapsed time to the survival clock. It drives moving sunlight, temperature, wind and sandstorms. Shelter reduces exposure. Birds rest in storms, camels cross the eastern dunes, and wolves become active after dark. Pens protect livestock and the player can drive wolves away.

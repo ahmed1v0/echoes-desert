@@ -21,8 +21,8 @@ export function groundHeight(x, z) {
 
 const playerRadius = .32;
 
-export function canStand(x, z, obstacles) {
-  const [left, right, back, front] = world.bounds;
+export function canStand(x, z, obstacles, bounds = world.bounds) {
+  const [left, right, back, front] = bounds;
   if (x < left + playerRadius || x > right - playerRadius ||
       z < back + playerRadius || z > front - playerRadius) return false;
 
@@ -81,6 +81,7 @@ export async function loadWorld(scene, materials) {
   }
 
   const obstacles = [];
+  const backdropObstacles = [];
   const cameraMeshes = [];
   const terrain = models.get('terrain').scene;
   scene.add(terrain);
@@ -130,9 +131,8 @@ export async function loadWorld(scene, materials) {
     object.scale.setScalar(scale);
     object.rotation.y = rotation;
     scene.add(object);
-    if (spec.backdrop) continue;
     for (const [dx, dz, radius] of propColliders(spec, scale)) {
-      obstacles.push({
+      (spec.backdrop ? backdropObstacles : obstacles).push({
         x: x + dx * Math.cos(rotation) + dz * Math.sin(rotation),
         z: z - dx * Math.sin(rotation) + dz * Math.cos(rotation),
         radius
@@ -155,7 +155,7 @@ export async function loadWorld(scene, materials) {
   scene.add(player);
   scene.updateMatrixWorld(true);
   return {
-    player, animations, guide, guideGreeting, obstacles, cameraMeshes, staticCameraMeshes: true, terrain,
+    player, animations, guide, guideGreeting, obstacles, backdropObstacles, cameraMeshes, staticCameraMeshes: true, terrain,
     groundHeight, canStand: (x, z) => canStand(x, z, obstacles)
   };
 }

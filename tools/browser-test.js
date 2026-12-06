@@ -1222,7 +1222,7 @@ async function liveMission(browser, suite) {
           window.readRaceClock = () => race?.elapsedMs;
           window.expireTimedRide = () => { race.elapsedMs = raceLimitMs - 20; };
           window.setWorldTestTime = (seconds) => { engine.worldTime = seconds; };
-          window.readWorldTestNight = () => engine.skyNight.value;
+          window.readWorldTestNight = () => engine.sky.night.value;
           window.measureTravelSpeed = () => new Promise((resolve, reject) => {
             const { controller } = engine;
             const step = controller.step;

@@ -24,7 +24,13 @@ export const survivalCopy = {
     herdNote: 'Offer fiber to a sheep or goat. Lead it to the open gate of a pen, then bring it inside. Care for penned animals to collect milk or wool.',
     breedNote: 'Breeding needs two cared-for animals of the same kind, an open space, fodder and water.',
     bringNote: 'Approach the gate with animals following you.',
-    emptyPen: 'The pen is empty.', returnCook: 'Return to the hearth to cook.'
+    emptyPen: 'The pen is empty.', returnCook: 'Return to the hearth to cook.',
+    clear: 'Clear', wind: 'Wind', storm: 'Sandstorm', locations: 'Discoveries',
+    unknownSite: 'Undiscovered', discovered: 'Discovered',
+    directionNote: 'Follow the valley north to the spring. Follow its western wash to the old camps and ruins.',
+    repel: 'Drive off wolf', herdSpooked: 'A wolf scattered one of your animals. A pen keeps it safe.',
+    snakeBite: 'A snake struck. Give the rocks a wide berth.', wolfBite: 'A wolf struck. Move into shelter.',
+    predatorScared: 'The wolf retreated.'
   },
   ar: {
     play: 'البقاء في الصحراء', pack: 'عُدّة الترحال', close: 'العودة إلى الوادي', inventory: 'الحقيبة',
@@ -51,6 +57,12 @@ export const survivalCopy = {
     herdNote: 'قدّم الألياف لخروف أو ماعز. قُده إلى باب الحظيرة وأدخله. اعتنِ بالمواشي لتحصل على الحليب أو الصوف.',
     breedNote: 'تحتاج إلى حيوانَين من النوع نفسه، ومكان خالٍ، وعلف وماء.',
     bringNote: 'اقترب من باب الحظيرة مع الحيوانات التي تتبعك.',
-    emptyPen: 'الحظيرة فارغة.', returnCook: 'عُد إلى الموقد للطهو.'
+    emptyPen: 'الحظيرة فارغة.', returnCook: 'عُد إلى الموقد للطهو.',
+    clear: 'صحو', wind: 'رياح', storm: 'عاصفة رمليّة', locations: 'الاكتشافات',
+    unknownSite: 'لم يُكتشف بعد', discovered: 'تمّ اكتشاف',
+    directionNote: 'اتبع الوادي شمالًا إلى النبع. اتبع مجراه الغربي إلى المخيّمات القديمة والآثار.',
+    repel: 'أبعد الذئب', herdSpooked: 'أفزع ذئب أحد حيواناتك. تحميه الحظيرة.',
+    snakeBite: 'لدغك ثعبان. ابتعد عن الصخور.', wolfBite: 'هاجمك ذئب. احتمِ في مأوى.',
+    predatorScared: 'تراجع الذئب.'
   }
 };
