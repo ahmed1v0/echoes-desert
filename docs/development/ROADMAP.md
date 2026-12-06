@@ -1,7 +1,7 @@
 # Development Roadmap
 
 ## Guiding strategy
-Polish a complete first chapter before expanding the world. The phases below are proposed; update status only after implementation and verification.
+Polish a complete first chapter before expanding the world. See the [milestone acceptance criteria](MILESTONES.md) for verification status.
 
 | Phase | Focus | Exit condition |
 |---|---|---|
@@ -13,17 +13,15 @@ Polish a complete first chapter before expanding the world. The phases below are
 | M5 | Public launch | Demo public and feedback process active |
 
 ## M0 — Stabilization
-- Fix dialogue input leakage and stuck-key cases.
-- Verify controller/camera/collision edge cases.
-- Verify loading failure and retry behavior.
-- Verify production build and release packaging.
-- Add regression tests for critical path.
+- Verify existing dialogue input gating, focus loss, pointer lock, camera collision and the complete chapter route.
+- Harden startup retry and teardown, including navigation while assets are loading.
+- Cover world bounds and lifecycle failures in the browser suite.
+- Verify the production build and release package.
 
 ## M1 — Gameplay and UX
 - Improve onboarding and control instructions.
-- Add pause and settings.
-- Add audio controls.
-- Add local settings/completion persistence.
+- Add a full-game pause menu and extend the existing controls settings with audio controls.
+- Extend local persistence to chapter completion and new preferences.
 - Add English localization.
 - Improve completion sequence.
 

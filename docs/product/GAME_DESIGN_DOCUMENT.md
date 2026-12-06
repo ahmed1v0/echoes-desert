@@ -24,11 +24,11 @@ A short, single-player 3D exploration adventure in a fictional valley inspired b
 - Desktop keyboard and mouse support.
 
 ## Proposed polish
-- Pause/settings menu.
+- Main menu and full-game pause. The existing settings panel pauses player and camera input.
 - Master, music and effects volume.
 - Better first-time control onboarding.
 - Completion sequence with a panoramic reveal.
-- Save settings and chapter completion locally.
+- Save chapter completion and new preferences locally. Mouse sensitivity and sprint mode already persist.
 - Optional discoveries and the Echoes narrative mechanic.
 - English localization.
 

@@ -3,23 +3,20 @@
 ## Current documented mechanics
 - Third-person character movement.
 - Mouse/keyboard camera control.
-- Saved mouse sensitivity and hold-or-toggle sprint settings.
-- Clues and settings stop player movement and camera input. Closing either panel leaves the cursor free.
+- Saved mouse sensitivity, hold-or-toggle sprint, master/music/effects volume, mute and language.
+- Clues, pause, settings and the ending pause simulation and leave the cursor free when closed.
 - Guide interaction and dialogue.
 - Three landmark discoveries.
 - Mission progression with an ordered objective.
+- An optional bearing toward the current objective. Press `F` or choose Check bearing to see the direction relative to the camera for a few seconds.
 - Terrain and obstacle collision.
 - Free exploration after mission completion.
+- Two optional journal mini-games. Camp Weave asks players to remember three patterns. Ridge Cairn asks them to transfer a stack of stones while keeping larger stones below smaller ones.
+- Camp Life starts at the trailhead with a separate morning objective. The player recovers two visible supply caches, stays with the goat as it walks to the trough, feeds it and returns to the campkeeper. Supplies and goat care can be done in either order. The next morning resets the chores and rotates through authored cache locations.
 
 Verify these against the current source and test suite before each release.
 
 ## Proposed mechanics, in priority order
-
-### P0 — Core usability
-- Pause/resume behavior.
-- Clear control instructions.
-- Mission objective and discovery feedback.
-- Reliable restart/reload behavior.
 
 ### P1 — Exploration rewards
 - Optional artifacts and points of interest.
@@ -47,7 +44,7 @@ Verify these against the current source and test suite before each release.
 - Do not let hidden mission state soft-lock progression.
 
 ## Save behavior
-Control preferences use versioned browser storage and fall back to the defaults when saved values are invalid or unavailable. Reloading starts a fresh mission with the saved controls. Saving chapter completion remains a proposal for a later update.
+Preferences, chapter completion, discovered Echoes, mini-game wins and completed Camp Life mornings use versioned browser storage and fall back to default values if storage is unavailable. An unfinished run starts at the guide on reload. After completing the lookout chapter, Play opens free exploration. Restarting the chapter clears lookout progress, Echoes and mini-game wins. Camp Life progress continues from the last completed morning.
 
 ## Out of scope
 Multiplayer, combat, crafting, survival meters and large-scale procedural quest generation.

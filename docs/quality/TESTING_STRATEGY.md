@@ -30,6 +30,21 @@
 - Camera passes near large geometry.
 - Save data is missing, malformed or from an older version.
 
+## Running the M0 checks
+
+1. Run `npm test` for mission configuration and progression.
+2. Run `npm run build` and `npm run test:browser` for the desktop Edge suite. Set `ECHOES_BROWSER` to use another Chromium executable. The production checks run at 1366×768 and 1920×1080 and exercise DDS and PNG textures, persisted preferences, and retry after a failed terrain request.
+3. The browser suite also uses a development-only fixture to fail the first gameplay draw, hold a model request across page exit, simulate a back/forward cache transition and test all four world boundaries. It drives the full mission with keyboard and mouse and checks for unexpected browser errors.
+4. From a clean committed checkout with a fresh `dist/`, run `python tools/package_release.py`. Use an isolated checkout if an archive already exists for the same version. Verify the SHA-256, extract the archive and start `dist/` from a local static server.
+
+The automated suite uses software WebGL. Record physical GPU and supported-browser results during M3.
+
+The same commands cover M1 profile validation, Arabic and English menus, live pause, audio settings, saved completion and explicit chapter restart. The browser journey enters both locales through real controls.
+
+For the desktop matrix, use Edge by default, set `ECHOES_BROWSER` to the installed Chrome executable, or install Playwright Firefox with `npx playwright-core install firefox` and set `ECHOES_BROWSER_ENGINE=firefox`. The suite also checks localized panel bounds and a framebuffer resize while paused. Run `node tools/profile-game.js` for GPU-backed performance and resource measurements.
+
+Run `npm run test:browser -- production` for the production screens and asset checks, or `npm run test:browser -- route` for lifecycle, input, collision and complete mission checks. Run the default suite for both sets.
+
 ## Test quality
 - Prefer observable user behavior over implementation-only assertions.
 - Keep test runs deterministic.

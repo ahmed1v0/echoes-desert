@@ -3,6 +3,8 @@
 ## Audio identity
 Use restrained environmental sound to make the valley feel present: wind, footsteps, subtle wildlife where appropriate, guide voice and discovery cues.
 
+The current chapter uses original synthesized cues for the Echoes, pause and settings, and arrival at the lookout. Footfalls follow mapped stone or sand and change cadence with the player’s measured speed. The existing volume controls apply to all cues.
+
 ## Audio categories
 - Music.
 - Ambient environment.

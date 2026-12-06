@@ -16,16 +16,27 @@ Explore a fictional valley, meet its guide, discover its landmarks and find your
 
 Built with Three.js. Arabic-first. More gameplay soon.
 
-## Public demo announcement
-**Echoes of the Desert — Chapter One is now playable.**
+## Chapter One announcement draft
 
-Explore a fictional desert valley inspired by Wadi Rum, follow the guide, discover three landmarks and reach the valley lookout.
+### العربية
 
-Play: [ADD PUBLIC DEMO URL]
+**أصداء الصحراء — الفصل الأول**
 
-Platform: Desktop browser.  
-Languages: Arabic and English [publish only after both are verified].  
-Feedback: [ADD FEEDBACK URL]
+استكشف واديًا خياليًا مستوحًى من وادي رم. اتبع وصف الدليل، واكتشف ذكرياتٍ قصيرة على طول الطريق، وشاهد الوادي من المطلّ.
+
+تجربة لأجهزة الكمبيوتر، بالعربية والإنجليزية، بلوحة مفاتيح وفأرة.
+
+### English
+
+**Echoes of the Desert — Chapter One**
+
+Explore a fictional valley inspired by Wadi Rum, Jordan. Follow the guide’s clues, discover short memories along the trail, and reach the lookout. You can keep exploring after the chapter ends.
+
+Play in Arabic or English on a desktop browser with WebGL 2, keyboard and mouse.
+
+[Play Chapter One](https://echoes-desert-chapter-one.glazedpuppy9.chatgpt.site/) · [Captioned gameplay trailer](https://echoes-desert-chapter-one.glazedpuppy9.chatgpt.site/#trailer)
+
+Review the external playtest results and the approved feedback channel before sharing the announcement widely.
 
 ## Short-form video ideas
 - First reveal of the valley.

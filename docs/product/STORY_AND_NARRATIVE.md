@@ -6,12 +6,8 @@ A quiet exploration story told through the valley, its guide and fragments disco
 ## Current story delivery
 The documented first chapter uses a guide NPC to introduce the valley and direct the player toward three landmarks and a lookout.
 
-## Proposed signature: Echoes
-An Echo is a short fragment associated with a place, object or discovery:
-- a voice remembered by the valley;
-- a brief conversation;
-- a soundscape from another moment;
-- a clue that reframes a location.
+## Chapter One Echoes
+Three fictional fragments are associated with red cloth and stones near the camp, the sandstone arch, and the lookout ridge. Press `E` nearby to read a memory and `J` to reopen the journal. Each fragment is written in Arabic and English and has a replayable soundscape. The camp plays cloth in a breeze, the arch plays footsteps under sandstone, and the ridge plays stones set down in the wind.
 
 Echoes should be concise, optional and meaningful. Avoid long interruptions to exploration.
 

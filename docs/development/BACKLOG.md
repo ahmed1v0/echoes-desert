@@ -1,6 +1,6 @@
 # Product and Engineering Backlog
 
-Statuses are intentionally **Proposed** until verified in code. Reprioritize based on audit and playtest evidence.
+Items are **Planned** unless listed under verification status. Reprioritize based on audit and playtest evidence.
 
 | ID | Priority | Item | Acceptance criteria |
 |---|---|---|---|
@@ -19,6 +19,17 @@ Statuses are intentionally **Proposed** until verified in code. Reprioritize bas
 | ED-013 | P1 | Hardware profiling | Minimum/recommended profiles measured and documented |
 | ED-014 | P1 | External playtest | Findings recorded and critical blockers resolved |
 | ED-015 | P2 | Public landing page | Clear description, trailer/screenshots and playable link |
+
+## Verification status
+
+- **ED-001 and ED-002 verified in M0.** The browser suite covers panel and focus transitions, held keys, mouse look, camera clipping, world bounds and the complete route.
+- **ED-003 verified in M0.** Edge recovers from a failed required model request and failed first gameplay render. The suite also tests teardown during an in-flight model load and returning from a simulated back/forward cache transition.
+- **ED-004 verified in M0.** Vite production output passes browser smoke tests. The release ZIP and SHA-256 were checked in an isolated directory, then the extracted static build was started in Edge.
+- **ED-005 through ED-010 implemented in M1.** Launch controls, pause, audio mixing, resettable chapter completion, Arabic and English menus, and the lookout ending are covered by the unit and browser checks.
+- **ED-011 and ED-012 implemented in M2.** Three optional fictional memories have discoverable markers, a bilingual journal and saved discovery. The chapter can be completed with undiscovered Echoes.
+- **ED-013 verified on one Windows laptop.** Integrated and discrete profiles were measured in isolation, and the ten-minute resource results are recorded. Broader minimum hardware validation remains open.
+- **ED-014 pending external participants.** The Chapter One test packet is ready in the playtesting plan.
+- **ED-015 implemented and verified.** The v0.5.0 landing page is public, with a trailer, captions, screenshots and a direct play link.
 
 ## Priority definitions
 - P0: release blocker or core reliability.

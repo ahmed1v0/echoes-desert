@@ -21,8 +21,8 @@ export function groundHeight(x, z) {
 
 const playerRadius = .32;
 
-export function canStand(x, z, obstacles) {
-  const [left, right, back, front] = world.bounds;
+export function canStand(x, z, obstacles, bounds = world.bounds) {
+  const [left, right, back, front] = bounds;
   if (x < left + playerRadius || x > right - playerRadius ||
       z < back + playerRadius || z > front - playerRadius) return false;
 
@@ -30,12 +30,26 @@ export function canStand(x, z, obstacles) {
     (x - cx) ** 2 + (z - cz) ** 2 < (radius + playerRadius) ** 2);
 }
 
-function decorateCharacter(character, scarf) {
+function decorateCharacter(character, wrap, cloth) {
   character.traverse(node => {
     if (!node.isMesh) return;
     node.castShadow = node.receiveShadow = true;
-    if (/^(headwrap|scarf)/.test(node.name)) node.material = scarf;
+    if (node.name === 'scarf_wrap') node.material = wrap;
+    else if (/^(thobe|sleeve_|forearm_)/.test(node.name)) node.material = cloth;
   });
+}
+
+function createGreeting(mixer) {
+  const times = [0, .27, .55, .91, 1.23];
+  const armAngles = [-.015, -.85, -1.16, -.60, -.015];
+  const elbowAngles = [.13, .27, .49, .24, .13];
+  const rotation = angles => angles.flatMap(angle => [Math.sin(angle / 2), 0, 0, Math.cos(angle / 2)]);
+  const tracks = [
+    new THREE.QuaternionKeyframeTrack('arm_L.quaternion', times, rotation(armAngles)),
+    new THREE.QuaternionKeyframeTrack('elbow_L.quaternion', times, rotation(elbowAngles))
+  ];
+  const clip = new THREE.AnimationClip('Welcome', 1.23, tracks);
+  return mixer.clipAction(clip).setLoop(THREE.LoopOnce, 1);
 }
 
 function propColliders(spec, scale) {
@@ -53,7 +67,11 @@ export async function loadWorld(scene, materials) {
   const models = new Map();
   try {
     const results = await Promise.allSettled(names.map(async name => {
-      models.set(name, await loader.loadAsync(asset(`models/${name}.glb`)));
+      try {
+        models.set(name, await loader.loadAsync(asset(`models/${name}.glb`)));
+      } catch (error) {
+        throw new Error(`Unable to load model ${name}.glb.`, { cause: error });
+      }
     }));
     const failure = results.find(result => result.status === 'rejected');
     if (failure) throw failure.reason;
@@ -63,6 +81,7 @@ export async function loadWorld(scene, materials) {
   }
 
   const obstacles = [];
+  const backdropObstacles = [];
   const cameraMeshes = [];
   const terrain = models.get('terrain').scene;
   scene.add(terrain);
@@ -74,6 +93,9 @@ export async function loadWorld(scene, materials) {
   });
 
   let guide;
+  let guideGreeting;
+  let guideIdle;
+  let guideWalk;
   for (const spec of placements) {
     const { scene: template, animations } = models.get(spec.model);
     const detail = template.clone(true);
@@ -87,7 +109,13 @@ export async function loadWorld(scene, materials) {
         if (!node.isMesh) return;
         node.castShadow = !spec.backdrop;
         node.receiveShadow = true;
-        if (isSandstone) node.material = materials.sandstone;
+        if (isSandstone) {
+          if (!node.geometry.hasAttribute('normal')) node.geometry.computeVertexNormals();
+          node.material = spec.backdrop ? materials.distantRock : materials.sandstone;
+        } else if (spec.model === 'trail_tent' && node.name.startsWith('woven_bay_')) {
+          if (!node.geometry.hasAttribute('normal')) node.geometry.computeVertexNormals();
+          node.material = materials.tentCloth;
+        }
         if (level === detail && spec !== world.guide && !spec.backdrop) cameraMeshes.push(node);
       });
     }
@@ -98,23 +126,28 @@ export async function loadWorld(scene, materials) {
       object.addLevel(lowerDetail, spec.backdrop ? 0 : 62, .12);
       lowerDetail.visible = false;
     }
-    object.position.set(x, groundHeight(x, z), z);
+    let footing = 0;
+    if (spec.model.startsWith('cliff_')) footing = scale * (spec.backdrop ? .78 : .46);
+    if (spec.model === 'boulder') footing = scale * .19;
+    object.position.set(x, groundHeight(x, z) - footing, z);
     object.scale.setScalar(scale);
     object.rotation.y = rotation;
     scene.add(object);
-    if (spec.backdrop) continue;
     for (const [dx, dz, radius] of propColliders(spec, scale)) {
-      obstacles.push({
+      (spec.backdrop ? backdropObstacles : obstacles).push({
         x: x + dx * Math.cos(rotation) + dz * Math.sin(rotation),
         z: z - dx * Math.sin(rotation) + dz * Math.cos(rotation),
         radius
       });
     }
     if (spec === world.guide) {
-      decorateCharacter(object, materials.scarf);
+      decorateCharacter(object, materials.guideWrap, materials.guideCloth);
       object.rotation.y = -Math.PI / 4;
       guide = new THREE.AnimationMixer(object);
-      guide.clipAction(THREE.AnimationClip.findByName(animations, 'Idle')).play();
+      guideIdle = guide.clipAction(THREE.AnimationClip.findByName(animations, 'Idle')).play();
+      const walk = THREE.AnimationClip.findByName(animations, 'Walk');
+      if (walk) guideWalk = guide.clipAction(walk);
+      guideGreeting = createGreeting(guide);
     }
   }
 
@@ -122,24 +155,31 @@ export async function loadWorld(scene, materials) {
   const [x, z] = world.spawn;
   player.position.set(x, groundHeight(x, z), z);
   player.rotation.y = Math.PI;
-  decorateCharacter(player, materials.scarf);
+  decorateCharacter(player, materials.playerWrap, materials.playerCloth);
   scene.add(player);
   scene.updateMatrixWorld(true);
-  return { player, animations, guide, obstacles, cameraMeshes, terrain };
+  return {
+    player, animations, guide, guideGreeting, guideIdle, guideWalk, obstacles, backdropObstacles, cameraMeshes, staticCameraMeshes: true, terrain,
+    groundHeight, canStand: (x, z) => canStand(x, z, obstacles)
+  };
 }
 
-export function disposeScene(scene) {
+export function disposeScene(scene, extraMaterials = []) {
   const resources = new Set();
+  const materials = new Set(extraMaterials);
   scene.traverse(node => {
+    if (node.isLight && node.shadow) resources.add(node.shadow);
     if (!node.isMesh) return;
+    if (node.isInstancedMesh) resources.add(node);
     resources.add(node.geometry);
-    for (const material of [node.material].flat()) {
-      resources.add(material);
-      for (const value of Object.values(material)) {
-        if (value?.isTexture) resources.add(value);
-      }
-    }
+    for (const material of [node.material].flat()) materials.add(material);
   });
+  for (const material of materials) {
+    resources.add(material);
+    for (const value of Object.values(material)) {
+      if (value?.isTexture) resources.add(value);
+    }
+  }
   for (const resource of resources) resource.dispose();
 }
 

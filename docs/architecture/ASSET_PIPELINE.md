@@ -29,3 +29,5 @@ For each asset, verify:
 
 ## Rights and attribution
 Maintain an asset register with asset name, source/creator, license or written permission, required attribution, modifications and intended distribution. Review the existing asset-rights documentation before public release. Do not infer commercial rights from the fact that an asset can be generated or downloaded.
+
+The v0.5.0 register records the generated models, textures, audio, launch captures and runtime notice. [Chapter One asset register](ASSET_REGISTER.md)
