@@ -3,7 +3,7 @@ import englishMission from '../data/mission.en.json';
 
 const ar = {
   title: 'أصداء الصحراء', subtitle: 'Echoes of the Desert', location: 'وادي مستوحى من وادي رم، الأردن',
-  tagline: 'اتبع معالم الوادي إلى المطلّ، أو اقضِ صباحًا في المخيّم.',
+  tagline: 'اجمع الماء والمؤن وشَيِّد مخيّمك في وادٍ مستوحى من جنوب الأردن.',
   play: 'العب منفردًا', freePlay: 'استكشف الوادي', settings: 'الإعدادات', pause: 'إيقاف مؤقت',
   touchHelp: 'استخدم الأسهم للحركة واسحب على المشهد للنظر. استخدم زرّ الركض للإسراع وزرّ التفاعل للحديث أو التفاعل مع الأشياء.',
   closeHelp: 'إغلاق',
@@ -71,7 +71,7 @@ const ar = {
 
 const en = {
   title: 'Echoes of the Desert', subtitle: 'أصداء الصحراء', location: 'A valley inspired by Wadi Rum, Jordan',
-  tagline: 'Follow the valley’s landmarks to the lookout, or spend a morning at camp.',
+  tagline: 'Find water, gather supplies, and build a camp in a valley inspired by southern Jordan.',
   play: 'Play solo', freePlay: 'Explore the valley', settings: 'Settings', pause: 'Pause',
   touchHelp: 'Use the arrows to move and drag the scene to look around. Use Sprint to move faster and Interact to talk or use nearby objects.',
   closeHelp: 'Close',

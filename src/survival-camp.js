@@ -167,6 +167,7 @@ export function animalAction(state, animal, action) {
 }
 
 export function penAnimals(state, pen, player) {
+  if (!atPenGate(pen, player)) return 0;
   const occupied = state.livestock.filter(animal => animal.pen === pen.id).length;
   const ready = state.livestock.filter(animal => animal.mode === 'following' && siteDistance(animal, player) < 6);
   const placed = ready.slice(0, Math.max(0, penCapacity - occupied));
@@ -176,6 +177,11 @@ export function penAnimals(state, pen, player) {
     [animal.x, animal.z] = worldPoint(pen, (index + occupied) % 2 * 1.55 - .75, -1 + Math.floor((index + occupied) / 2) * 1.6);
   }
   return placed.length;
+}
+
+export function atPenGate(pen, player) {
+  const [x, z] = localPoint(pen, player.x, player.z);
+  return Math.abs(x) <= 1.65 && z >= 2 && z <= 4.15;
 }
 
 export function breedAnimals(state, pen) {

@@ -1,6 +1,17 @@
 # Echoes of the Desert | أصداء الصحراء
 
-A single-player, Arabic-first 3D adventure through Wadi Rum and Petra. Find the valley lookout, race the camp horse, or follow the Siq to the Treasury and solve the waterkeepers’ survey.
+An Arabic-first 3D survival and exploration game set in a fictional valley inspired by southern Jordan. Explore the desert, gather water, hunt and cook, raise sheep and goats, and build a Bedouin camp. The original Wadi Rum chapter, Camp Life, Petra survey and horse ride are available from the title or adventure pause menu.
+
+## Desert Survival
+
+Select **Desert Survival** to start or resume a run. Start near the trailhead well and hearth. Gather fiber for a waterskin, wood for a fire, and stone for a sling. The field kit has your supplies, recipes, building plans, and a journal of places and milestones. A round trip into the valley can bring back water, ingredients, and animals.
+
+- Use **E** or **Interact** to act on the prompt. Press **Q** or tap **Field kit** to open your pack. **J** opens the journal and **X** toggles quiet movement.
+- Choose **Build**, face open ground, then press **R** to rotate and **E** to place, or use the on-screen controls. A tent provides shelter, a pen protects livestock and a fire lets you cook.
+- Visit the caravan traveler at the trailhead in the morning or at the trading post around midday. Barter supplies, buy and sell livestock, and trade for seeds.
+- Survival saves automatically in the current browser. Use **Save and return to title** from the pause menu when leaving. The game can recover a previous valid snapshot if the current one is damaged.
+
+## Original adventure
 
 Chapter One is playable in Arabic and English. Red cloth and stone markers lead to three optional Echoes, which can be reread or heard in the journal. The camp and ridge Echoes unlock their own mini-games. The lookout ends the chapter and offers free exploration.
 
@@ -22,7 +33,7 @@ Build this checkout locally with Vite and serve `dist/` over HTTP with Python.
 python -m http.server 8080 --bind 127.0.0.1 --directory dist
 ```
 
-Open **http://127.0.0.1:8080** in a desktop browser with WebGL 2. Select **العب منفردًا** or **Play solo** to enter the valley. The built game loads its models, textures, and audio locally from the same server.
+Open **http://127.0.0.1:8080** in a browser with WebGL 2. Select **البقاء في الصحراء** or **Desert Survival** to enter the valley. The built game loads its models, textures, and audio locally from the same server.
 
 ## Develop and build
 
@@ -61,6 +72,7 @@ The production output is in `dist/` and can be hosted by any static HTTP server.
 
 - `src/main.js` owns launch, frame updates, the HUD and panels. `controller.js` handles movement, collision, animation and camera. `control-preferences.js` and `profile.js` validate browser saves.
 - `src/world.js` loads the GLB models and sets up placement and collision proxies. `environment.js` supplies materials, desert sky, shadows, haze, and instanced scrub. `audio.js` handles the Web Audio soundscape.
+- The `src/survival-*.js` modules provide camp placement, wildlife, weather, trade, save validation, presentation and input context for Desert Survival.
 - `data/world.json` defines the route, placements and landmark zones. Mission files provide equivalent Arabic and English clues. `data/echoes.json` contains optional discovery locations and both translations.
 - `assets/models/` contains the terrain, articulated player and guide, landmarks, tents, rocks, and three cliff LOD meshes. The character GLBs contain idle, walk, and run clips. The character rigs use animated node hierarchies.
 - `assets/textures/` contains procedural grain maps for sand, sandstone, and fabric. The game uses mipmapped BC1 textures on compatible graphics hardware and PNG textures elsewhere.
@@ -77,6 +89,6 @@ python tools/generate_audio.py
 
 ## Verification
 
-`npm test` checks mission and Echo data, mission rules and profile validation. Run `npm run build` before `npm run test:browser`. The suite uses installed Edge by default. Set `ECHOES_BROWSER` to another Chromium executable, or set `ECHOES_BROWSER_ENGINE=firefox` for a Playwright Firefox installation. `ECHOES_SCREENSHOTS` retains screenshots from the checks.
+`npm test` checks mission and survival rules, placement, livestock, trade and both save formats. Run `npm run build` before `npm run test:browser` and `npm run test:survival`. The browser suites use installed Edge by default. Set `ECHOES_BROWSER` to another Chromium executable. The adventure suite also accepts `ECHOES_BROWSER_ENGINE=firefox` for a Playwright Firefox installation. Set `ECHOES_SURVIVAL_SCREENSHOTS` to keep survival screenshots.
 
 Performance measurements cover integrated and discrete GPUs, startup and retained resources. Independent Jordanian cultural review and first-time external playtesting remain open. [Performance testing](docs/quality/PERFORMANCE_TESTING.md)

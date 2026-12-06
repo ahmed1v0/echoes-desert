@@ -1,5 +1,12 @@
 # Release Notes
 
+## v0.8.0 — Desert Survival
+
+- Start or resume a free-form survival game in an expanded Wadi Rum-inspired valley. Gather supplies, hunt birds, cook at a fire, and shelter from heat, cold and sandstorms.
+- Place and rotate camp structures, herd sheep and goats, grow crops, trade with a traveler and work toward a settlement.
+- Discover eight locations and keep their notes in the bilingual field journal. Survival saves are stored separately from the existing adventure profile.
+- Play the original story, Petra survey, horse ride and Camp Life alongside the new survival mode. [Survival guide and development notes](../development/DESERT_SURVIVAL.md)
+
 ## v0.6.0 — Chapter One polish
 
 - Follow a more distinct trail from the camp to the shaded arch and split-rock wash. Layered sandstone, cooler distant cliffs and grounded rocks frame the valley reveal at the existing lookout.

@@ -12,10 +12,11 @@ const volumes = {
   echo_memory: .30,
   lookout_arrival: .44,
   panel_open: .22,
-  guide_cloth: .33
+  guide_cloth: .33,
+  survival_hunt: .48, survival_build: .65, survival_fire: .56, survival_herd: .52
 };
 
-export function createAudio(guidePosition, preferences) {
+export function createAudio(guidePosition, preferences, survivalMode = false) {
   if (!window.AudioContext) return undefined;
   let context;
   try {
@@ -90,7 +91,8 @@ export function createAudio(guidePosition, preferences) {
 
   context.resume().then(async () => {
     if (loading.signal.aborted) return;
-    await Promise.all(Object.keys(volumes).map(async name => {
+    const sounds = Object.keys(volumes).filter(name => survivalMode || !name.startsWith('survival_'));
+    await Promise.all(sounds.map(async name => {
       try {
         await loadSound(name, loading.signal);
       } catch (error) {
@@ -145,6 +147,11 @@ export function createAudio(guidePosition, preferences) {
       });
     },
     discovery() { play('discovery'); },
+    survival(kind) {
+      if (kind === 'gather') play('discovery', { destination: interfaceEffects, volume: .22 });
+      else if (kind === 'use') play('panel_open', { destination: interfaceEffects });
+      else play(`survival_${kind === 'craft' ? 'build' : kind}`, { destination: interfaceEffects });
+    },
     echo() { play('echo_memory', { destination: interfaceEffects }); },
     async playEchoAudio(name, signal, onEnded) {
       try {

@@ -284,6 +284,7 @@ function updateHud() {
   $('controlsNotes').textContent = camp ? copy.camp.log : copy.clues;
   $('progress').setAttribute('aria-label', camp ? copy.camp.inventory : copy.progressLabel);
   $('survivalStatus').hidden = !survival;
+  $('survivalSave').hidden = !survival;
   $('survivalBtn').hidden = !survival;
   $('sneakBtn').hidden = !survival;
   $('journalBtn').hidden = Boolean(survival);
@@ -390,6 +391,7 @@ function setPanel(next, focusId = panels[next]?.focus) {
     panelTrigger(panel)?.setAttribute('aria-expanded', 'true');
     $(focusId).focus();
     if (panel === 'pause' || panel === 'settings') audio?.panel();
+    if (panel === 'pause') survival?.save();
   } else {
     (panelTrigger(previous) ?? $('pauseBtn')).focus();
   }
@@ -1222,7 +1224,7 @@ async function start(mode = 'chapter') {
   showLoadStatus('loading');
   const [guideX, guideZ] = world.guide.position;
   try {
-    audio = createAudio([guideX, groundHeight(guideX, guideZ) + 1.2, guideZ], profile);
+    audio = createAudio([guideX, groundHeight(guideX, guideZ) + 1.2, guideZ], profile, mode === 'survival');
     if (!engine) await prepare();
     if (lifetime.signal.aborted) return;
     if (mode === 'camp') {
@@ -1237,7 +1239,7 @@ async function start(mode = 'chapter') {
       survival = createSurvivalSession(engine, {
         locale: () => profile.locale, notify: message => notify(() => message),
         open: () => setPanel('survivalPanel'), close: closePanel,
-        cue: kind => kind === 'gather' ? audio?.discovery() : kind === 'hunt' ? audio?.guide() : audio?.panel()
+        cue: kind => audio?.survival(kind)
       });
     }
     updateHud();
@@ -1269,6 +1271,7 @@ async function start(mode = 'chapter') {
 
 function suspend() {
   if (active) stopInput();
+  if (active) survival?.save();
   lastFrame = undefined;
   stopEchoPlayback();
   audio?.setSuspended(true);
@@ -1360,7 +1363,10 @@ $('clueBtn').addEventListener('click', openClues, listenerOptions);
 $('campBtn').addEventListener('click', openCampChecklist, listenerOptions);
 $('closeCamp').addEventListener('click', closePanel, listenerOptions);
 $('nextCampMorning').addEventListener('click', nextCampDay, listenerOptions);
-$('returnToTitle').addEventListener('click', () => location.reload(), listenerOptions);
+$('returnToTitle').addEventListener('click', () => {
+  survival?.save();
+  location.reload();
+}, listenerOptions);
 $('bearingBtn').addEventListener('click', requestBearing, listenerOptions);
 $('dismount').addEventListener('click', dismountHorse, listenerOptions);
 $('close').addEventListener('click', closePanel, listenerOptions);
@@ -1448,6 +1454,7 @@ addEventListener('pagehide', event => {
     suspend();
     return;
   }
+  if (active) survival?.save();
   lifetime.abort();
   active = false;
   disposeAudio();

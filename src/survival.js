@@ -11,9 +11,9 @@ export const resources = [
   ['stone-3', 'stone', -1, -53], ['fiber-3', 'fiber', 3, -56], ['wood-4', 'wood', -1, -63],
   ['wood-5', 'wood', 9, 21], ['fiber-4', 'fiber', 10, 27], ['stone-4', 'stone', 12, 26],
   ['clay-1', 'clay', -7, 8], ['clay-2', 'clay', 17, -31],
-  ['wadi-herbs', 'herbs', -23, -42], ['wadi-fiber', 'fiber', -19, -39], ['camp-wood', 'wood', -41, -14],
-  ['camp-fiber', 'fiber', -47, -17], ['seep', 'water', -42, -74], ['seep-clay', 'clay', -44.5, -72.5],
-  ['ruins-metal', 'metal', -78, -107], ['ruins-stone', 'stone', -72, -104], ['ridge-stone', 'stone', 18, -102],
+  ['wadi-herbs', 'herbs', -23, -42], ['wadi-fiber', 'fiber', -19, -39], ['camp-wood', 'wood', -45, -14],
+  ['camp-fiber', 'fiber', -48, -15], ['seep', 'water', -42, -74], ['seep-clay', 'clay', -44.5, -72.5],
+  ['ruins-metal', 'metal', -73, -109], ['ruins-stone', 'stone', -72, -104], ['ridge-stone', 'stone', 18, -102],
   ['ridge-fiber', 'fiber', 13, -103], ['post-water', 'water', 48, -1], ['post-wood', 'wood', 51, -9],
   ['date-palms', 'dates', 86, 23], ['dunes-fiber', 'fiber', 91, 24], ['dunes-wood', 'wood', 96, 26]
 ].map(([id, item, x, z]) => ({ id, item, x, z }));
@@ -104,7 +104,11 @@ export function gather(state, site) {
   if (site.item === 'water') {
     state.foundWater = true;
     if (quantity(state, 'waterskin')) {
-      if (quantity(state, 'water') >= 5) return 'full';
+      if (quantity(state, 'water') >= 5) {
+        if (state.needs.thirst >= 100) return 'full';
+        state.needs.thirst = 100;
+        return 'drank';
+      }
       addItems(state, { water: 5 - quantity(state, 'water') });
       return 'filled';
     }

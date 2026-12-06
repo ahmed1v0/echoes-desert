@@ -1,6 +1,7 @@
 """Generate the original, loopable score and short sound effects for the game."""
 
 from pathlib import Path
+import sys
 import wave
 import numpy as np
 
@@ -143,7 +144,32 @@ def memory_ridge_stones():
     return fade_memory(time, taps + gust + soft_tones(time, notes, 1.45))
 
 
-if __name__ == '__main__':
+def survival_effects():
+    time = timeline(.31)
+    snap = (1 - np.exp(-time * 300)) * np.exp(-time * 27)
+    phase = 2 * np.pi * (620 * time - 380 * time**2)
+    write('survival_hunt', snap * (.52 * filtered_noise(time, 3800) + .19 * np.sin(phase)))
+
+    time = timeline(.55)
+    build = np.zeros_like(time)
+    for offset, pitch, weight in [(0, 148, .27), (.094, 235, .22), (.176, 116, .21)]:
+        elapsed = np.maximum(0, time - offset)
+        impact = (1 - np.exp(-elapsed * 260)) * np.exp(-elapsed * 27)
+        build += weight * impact * (np.sin(2 * np.pi * pitch * elapsed) + .24 * np.sin(2 * np.pi * pitch * 2.1 * elapsed))
+    write('survival_build', build + .19 * filtered_noise(time, 1300) * np.exp(-time * 9))
+
+    time = timeline(.68)
+    bursts = sum(np.exp(-((time - offset) / width)**2) for offset, width in
+                 [(.075, .06), (.16, .013), (.23, .018), (.37, .025), (.43, .009)])
+    write('survival_fire', .51 * filtered_noise(time, 3900) * bursts)
+
+    time = timeline(.62)
+    phase = 2 * np.pi * (230 * time - 55 * time**2)
+    trill = (.63 + .37 * np.sin(time * 2 * np.pi * 12)) * np.sin(np.pi * time / time[-1])**1.7
+    write('survival_herd', .19 * trill * (np.sin(phase) + .36 * np.sin(phase * 2) + .22 * np.sin(phase * 3)))
+
+
+if __name__ == '__main__' and '--survival-only' not in sys.argv:
     write('step_sand', step('sand'))
     write('step_stone', step('stone'))
     write('discovery', chime())
@@ -156,3 +182,7 @@ if __name__ == '__main__':
     write('memory_arch_shadow', memory_arch_shadow())
     write('memory_ridge_stones', memory_ridge_stones())
     write('horse_hoof', hoof())
+
+if __name__ == '__main__':
+    RANDOM = np.random.default_rng(46)
+    survival_effects()

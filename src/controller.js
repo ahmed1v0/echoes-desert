@@ -237,6 +237,11 @@ export function createController(camera, { player, animations, ...navigation }, 
     isMounted() { return horse !== undefined; },
     isSprinting,
     viewYaw() { return yaw; },
+    restoreView(nextYaw) {
+      yaw = nextYaw;
+      pitch = .28;
+      previousFollowDistance = undefined;
+    },
     setNavigation(next) {
       navigation = next;
       previousFollowDistance = undefined;

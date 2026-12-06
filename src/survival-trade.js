@@ -48,7 +48,7 @@ export function sellLivestock(state, id, player) {
   return true;
 }
 
-const stops = [[3, 19], [11, 18], [11, 5], [23, -.8], [33, -8.5], [46, -7.5], [49, -5]];
+const stops = [[3, 19], [8, 6], [28, -12], [39, -13], [49, -5]];
 const offsets = stops.reduce((distances, stop, index) => {
   if (index) distances.push(distances[index - 1] + Math.hypot(stop[0] - stops[index - 1][0], stop[1] - stops[index - 1][1]));
   return distances;

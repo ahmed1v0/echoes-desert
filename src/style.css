@@ -110,8 +110,18 @@ kbd {
 #survivalNeeds meter::-webkit-meter-optimum-value { background: #c2c99a; }
 #survivalNeeds meter::-webkit-meter-suboptimum-value { background: #e2ad6f; }
 #survivalNeeds meter::-webkit-meter-even-less-good-value { background: #df8269; }
+#survivalPanel { display: flex; flex-direction: column; overflow: hidden; }
+#survivalPanel > :is(h2, .settings-actions) { flex-shrink: 0; }
 #survivalTabs button[aria-pressed="true"] { background: #d6ae7e; color: #231c16; }
-#survivalContent { display: grid; gap: .5rem; margin-block: .8rem; }
+#survivalContent {
+  display: grid;
+  gap: .5rem;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  margin-block: .8rem 0;
+}
 .survival-row {
   display: flex;
   justify-content: space-between;
@@ -123,8 +133,13 @@ kbd {
 }
 .survival-row small { display: block; color: #dfcdaf; margin-block-start: .12rem; }
 .survival-row button { flex-shrink: 0; }
+#survivalPanel button:disabled, #construction button:disabled { cursor: not-allowed; }
+.touch-device #survivalTabs { gap: .35rem; }
+.touch-device #survivalTabs button { padding-inline: .55rem; }
 .touch-device.survival-mode #survivalStatus { grid-column: 1 / -1; }
+.touch-device #survivalContent button { min-height: 44px; }
 #sneakBtn[aria-pressed="true"] { background: #c9bd90; color: #221e17; }
+.touch-device #hud #sneakBtn[aria-pressed="true"] { background: #c9bd90; }
 #construction {
   position: absolute;
   inset-inline: 0;

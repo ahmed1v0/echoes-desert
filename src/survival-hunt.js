@@ -22,7 +22,7 @@ const birdSites = [
 export function newBirds() {
   return birdSites.map(([kind, x, z], id) => ({
     id, kind, x, z, homeX: x, homeZ: z, height: 0, facing: id * 1.1, mode: 'feeding',
-    changedAt: id * -2, returnAt: 0
+    changedAt: 2 - id * 2, returnAt: 0
   }));
 }
 

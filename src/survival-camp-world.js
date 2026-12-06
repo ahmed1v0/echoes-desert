@@ -173,6 +173,9 @@ export function createCampScene(parent, makeHearth) {
   const rounded = new THREE.SphereGeometry(1, 8, 5);
   const shin = new THREE.CylinderGeometry(.052, .04, .39, 5);
   const horn = new THREE.ConeGeometry(.062, .27, 5);
+  geometry(prototypeRoot, goatCoat, rounded, 0, 0, 0);
+  geometry(prototypeRoot, goatCoat, shin, 0, 0, 0);
+  geometry(prototypeRoot, iron, horn, 0, 0, 0);
   function updateAnimal(animal, time, motion) {
     let model = herd.get(animal.id);
     if (!model) {
@@ -203,6 +206,7 @@ export function createCampScene(parent, makeHearth) {
       model = { root, legs, face };
       herd.set(animal.id, model);
     }
+    model.root.visible = true;
     model.root.rotation.y = animal.facing;
     model.root.position.set(animal.x, groundHeight(animal.x, animal.z), animal.z);
     model.face.rotation.x = motion && !animal.moving ? Math.max(0, Math.sin(time * 2 + animal.id)) * .6 : 0;
@@ -213,15 +217,22 @@ export function createCampScene(parent, makeHearth) {
 
   return {
     showPreview,
-    update(state, motion) {
-      const ids = new Set(state.livestock.map(animal => animal.id));
-      for (const [id, model] of herd) {
-        if (ids.has(id)) continue;
-        // Other animals retain these shared resources until scene teardown.
-        model.root.visible = false;
+    update(state, motion, player) {
+      if (herd.size !== state.livestock.length) for (const [id, model] of herd) {
+        if (state.livestock.some(animal => animal.id === id)) continue;
+        // The hidden templates own the shared geometry.
+        parent.remove(model.root);
+        herd.delete(id);
       }
       for (const building of state.buildings) updateBuilding(building, state);
-      for (const animal of state.livestock) updateAnimal(animal, state.time, motion);
+      for (const animal of state.livestock) {
+        const existing = herd.get(animal.id);
+        if (Math.hypot(animal.x - player.x, animal.z - player.z) >= 85) {
+          if (existing) existing.root.visible = false;
+          continue;
+        }
+        updateAnimal(animal, state.time, motion);
+      }
     }
   };
 }

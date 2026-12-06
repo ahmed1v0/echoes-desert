@@ -7,6 +7,7 @@ import {
 import { animalAction, blocksMovement, breedAnimals, newLivestock, penAnimals, placeStructure, useStorage } from '../src/survival-camp.js';
 import { discover, newWildlife, naturalShelter, sites, stepWildlife } from '../src/survival-expedition.js';
 import { availableTrades, barter, campRank, sellLivestock, tendPlot, travelerPosition } from '../src/survival-trade.js';
+import { loadSurvival, saveSurvival, survivalBackupKey, survivalKey } from '../src/survival-save.js';
 
 test('gathering, crafting and water storage form a renewable trailhead loop', () => {
   const state = newSurvival();
@@ -21,6 +22,9 @@ test('gathering, crafting and water storage form a renewable trailhead loop', ()
   assert.equal(craft(state, recipes[0]), false);
   assert.equal(gather(state, well), 'filled');
   assert.equal(gather(state, well), 'full');
+  state.needs.thirst = 82;
+  assert.equal(gather(state, well), 'drank');
+  assert.equal(state.inventory.water, 5);
   stepSurvival(state, 10);
   assert.ok(state.needs.thirst < 100);
   assert.ok(consume(state, 'water'));
@@ -185,4 +189,58 @@ test('a seed bed consumes one seed and water and cannot be harvested early or tw
   state.time += 57;
   assert.equal(tendPlot(state, plot), 'crop');
   assert.equal(tendPlot(state, plot), 'plantSupplies');
+});
+
+test('a settlement depends on camp facilities, penned livestock, discoveries and exchanges', () => {
+  const state = newSurvival();
+  state.buildings = ['tent', 'fire', 'pen', 'market', 'cistern'].map(type => ({ type }));
+  state.discovered = ['oasis', 'post', 'cave', 'ruins'];
+  state.trades = 3;
+  state.livestock = newLivestock();
+  for (const animal of state.livestock.slice(0, 2)) animal.mode = 'penned';
+  assert.equal(campRank(state), 2);
+  state.livestock[2].mode = 'penned';
+  assert.equal(campRank(state), 3);
+});
+
+test('saves round-trip complete state and recover a valid previous snapshot', () => {
+  const data = new Map();
+  const storage = { getItem: key => data.get(key) ?? null, setItem: (key, value) => data.set(key, value) };
+  const state = newSurvival();
+  const snapshot = { state, pose: { x: 0, z: 22, yaw: 0, facing: Math.PI }, birds: newBirds(), wildlife: newWildlife() };
+  state.buildings.push({ id: 'camp-1', type: 'pen', x: 22, z: 30, angle: Math.PI / 2 });
+  state.livestock = newLivestock();
+  Object.assign(state.livestock[0], { mode: 'penned', pen: 'camp-1' });
+  state.inventory.game = 1;
+  state.fires['trail-fire'] = { until: state.time + 60, job: { item: 'grilled', finish: state.time + 9 } };
+  state.discovered.push('oasis');
+  assert.equal(loadSurvival(storage).status, 'fresh');
+  assert.ok(saveSurvival(snapshot, storage));
+  assert.deepEqual(loadSurvival(storage).data, { ...snapshot, version: 1 });
+  const original = data.get(survivalKey);
+  state.inventory.wood = 10;
+  assert.ok(saveSurvival(snapshot, storage));
+  assert.equal(data.get(survivalBackupKey), original);
+  data.set(survivalKey, '{broken');
+  assert.equal(loadSurvival(storage).status, 'recovered');
+  assert.equal(loadSurvival(storage).data.state.buildings[0].angle, Math.PI / 2);
+  assert.equal(loadSurvival(storage).data.state.inventory.wood, undefined);
+  data.set(survivalKey, JSON.stringify({ version: 2 }));
+  assert.equal(loadSurvival(storage).status, 'newer');
+  assert.equal(saveSurvival(snapshot, storage), false);
+  assert.equal(JSON.parse(data.get(survivalKey)).version, 2);
+});
+
+test('blocked storage and malformed world records leave a usable fresh session', () => {
+  const blocked = { getItem() { throw new Error('Blocked'); } };
+  assert.equal(loadSurvival(blocked).status, 'unavailable');
+  assert.equal(saveSurvival({}, blocked), false);
+  const state = newSurvival();
+  const pose = { x: 0, z: 22, yaw: 0, facing: 0 };
+  state.livestock = newLivestock();
+  Object.assign(state.livestock[0], { mode: 'penned', pen: 'missing' });
+  const raw = JSON.stringify({ state, pose, birds: [], wildlife: [], version: 1 });
+  const malformed = { getItem: key => key === survivalKey ? raw : null };
+  assert.equal(loadSurvival(malformed).status, 'invalid');
+  assert.equal(loadSurvival({ getItem: () => '{"version":0}' }).status, 'outdated');
 });

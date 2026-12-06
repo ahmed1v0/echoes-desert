@@ -32,7 +32,7 @@ export const sites = [
     reward: { stone: 3, clay: 2 }
   },
   {
-    id: 'ruins', x: -76, z: -105, radius: 7,
+    id: 'ruins', x: -70, z: -110, radius: 7,
     name: ['Wayside ruins', 'آثار على الدرب'],
     note: [
       'A worn channel once carried runoff to a cistern. The collapsed wall still follows the slope of the stone.',
@@ -112,7 +112,7 @@ export function naturalShelter(player) {
 export function newWildlife() {
   return [
     ['camel', 85, 19], ['camel', 93, 16], ['fox', -26, -42],
-    ['wolf', -56, -30], ['wolf', 29, -61], ['snake', 69, 24], ['snake', -72, -87]
+    ['wolf', -57, -22], ['wolf', 29, -61], ['snake', 69, 24], ['snake', -72, -87]
   ].map(([kind, x, z], id) => ({ id, kind, x, z, homeX: x, homeZ: z, facing: id, alarmUntil: 0 }));
 }
 

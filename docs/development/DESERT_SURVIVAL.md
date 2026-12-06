@@ -51,3 +51,13 @@ The shared render loop supplies active elapsed time to the survival clock. It dr
 Meet the caravan traveler at the trailhead in the morning or the trading post around midday. Barter herbs, feathers, wool and other goods for supplies or livestock. Sell animals that are following you, or deliver supplies on behalf of the waterkeepers after discovering the oasis. A seed bed turns water and traded seed into a small crop.
 
 The journal records optional camp milestones. Early discoveries and basic construction unlock a pen, jar, bench and seed bed. An established camp unlocks the lookout and trading shade. Bow and arrow crafting takes place at the bench.
+
+## Saving and release
+
+The versioned survival slot captures the world clock, location, needs, supplies, structures, livestock, discovery rewards, cooldowns, meals and seed beds. It saves after actions, periodically during play and on departure. A validated previous snapshot can recover a damaged current save. A save from a newer version stays available for that version.
+
+The survival browser suite exercises the built game using real controls. It covers gathering, cooking from a hunted bird, construction, trade, herding, reload and save recovery, and the Arabic journal under a sandstorm in a portrait touch viewport. The tests use scenario saves to reach later interactions deterministically.
+
+For v0.8.0, all 30 Node tests passed and the Vite production build succeeded. Edge passed the production survival suite. WebKit with iPhone 13 emulation also verified a storm, portrait and landscape controls, a paused clock through rotation, and the journal after resuming.
+
+The valley and its characters are original fiction. The camp’s focus on water knowledge, animal husbandry and tent craft draws on the living heritage of southern Jordan. Independent review by Jordanian Bedouin readers and physical device performance checks remain release follow-ups. [UNESCO’s Cultural Space of the Bedu in Petra and Wadi Rum](https://ich.unesco.org/en/RL/cultural-space-of-the-bedu-in-petra-and-wadi-rum-00122)

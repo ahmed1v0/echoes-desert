@@ -1,6 +1,6 @@
 {
   "name": "echoes-of-the-desert",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -8,7 +8,8 @@
     "build": "vite build",
     "test": "node --test tools/*.test.js",
     "preview": "vite preview --host 127.0.0.1",
-    "test:browser": "node tools/browser-test.js"
+    "test:browser": "node tools/browser-test.js",
+    "test:survival": "node tools/survival-browser.js"
   },
   "dependencies": {
     "three": "0.170.0"
