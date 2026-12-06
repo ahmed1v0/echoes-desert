@@ -79,14 +79,14 @@ export function stepBirds(birds, dt, time, player, speed, canStand, night) {
 
 export function birdContact(state, birds, player, yaw, clearShot = () => true) {
   let contact;
-  let closest = quantity(state, 'bow') ? 13 : 9;
-  const armed = (quantity(state, 'sling') || quantity(state, 'bow')) && quantity(state, 'stone');
+  const ammunition = huntingAmmo(state);
+  let closest = ammunition === 'arrows' ? 13 : 9;
   for (const bird of birds) {
     const dx = bird.x - player.x;
     const dz = bird.z - player.z;
     const distance = Math.hypot(dx, dz);
     if (bird.mode === 'down' && bird.height < .15 && distance < 2.1) return { type: 'harvest', bird };
-    if (!armed || ['down', 'taken'].includes(bird.mode) || distance >= closest) continue;
+    if (!ammunition || ['down', 'taken'].includes(bird.mode) || distance >= closest || distance === 0) continue;
     const forward = -dx * Math.sin(yaw) - dz * Math.cos(yaw);
     if (forward < distance * .88 || !clearShot(bird)) continue;
     closest = distance;
@@ -95,9 +95,15 @@ export function birdContact(state, birds, player, yaw, clearShot = () => true) {
   return contact;
 }
 
+function huntingAmmo(state) {
+  if (quantity(state, 'bow') && quantity(state, 'arrows')) return 'arrows';
+  if (quantity(state, 'sling') && quantity(state, 'stone')) return 'stone';
+  return null;
+}
+
 export function hunt(state, bird) {
-  if (bird.mode === 'down' || bird.mode === 'taken' ||
-      !(quantity(state, 'sling') || quantity(state, 'bow')) || !pay(state, { stone: 1 })) return false;
+  const ammunition = huntingAmmo(state);
+  if (!ammunition || bird.mode === 'down' || bird.mode === 'taken' || !pay(state, { [ammunition]: 1 })) return false;
   bird.mode = 'down';
   return true;
 }

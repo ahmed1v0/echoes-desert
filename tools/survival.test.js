@@ -6,6 +6,7 @@ import {
 } from '../src/survival-hunt.js';
 import { animalAction, blocksMovement, breedAnimals, newLivestock, penAnimals, placeStructure, useStorage } from '../src/survival-camp.js';
 import { discover, newWildlife, naturalShelter, sites, stepWildlife } from '../src/survival-expedition.js';
+import { availableTrades, barter, campRank, sellLivestock, tendPlot, travelerPosition } from '../src/survival-trade.js';
 
 test('gathering, crafting and water storage form a renewable trailhead loop', () => {
   const state = newSurvival();
@@ -148,4 +149,40 @@ test('wolves scatter followers and leave animals inside a pen alone', () => {
   assert.equal(stepWildlife([wolf], state, .1, player, () => true, { night: 1, storm: 0 }, false), 'herdSpooked');
   assert.equal(goat.mode, 'wild');
   assert.equal(sheep.mode, 'penned');
+});
+
+test('trading grants goods or livestock once per payment, and the oasis request can only be completed once', () => {
+  const state = newSurvival();
+  Object.assign(state.inventory, { clay: 5, herbs: 5, dried: 1 });
+  let offers = availableTrades(state);
+  assert.ok(!offers.some(trade => trade.once));
+  const player = { x: 1, z: 2 };
+  assert.ok(barter(state, offers.find(trade => trade.animal === 'sheep'), player));
+  assert.equal(state.livestock[0].kind, 'sheep');
+  assert.equal(state.hasLivestock, true);
+  assert.ok(sellLivestock(state, 5, player));
+  assert.equal(sellLivestock(state, 5, player), false);
+  state.discovered.push('oasis');
+  offers = availableTrades(state);
+  const request = offers.find(trade => trade.once);
+  assert.ok(barter(state, request, player));
+  assert.equal(barter(state, request, player), false);
+  assert.equal(state.inventory.metal, 3);
+  assert.equal(campRank(state), 1);
+  state.buildings.push({ type: 'tent' });
+  assert.equal(campRank(state), 2);
+  assert.ok(travelerPosition(180).moving);
+  assert.ok(travelerPosition(230).x > 45);
+});
+
+test('a seed bed consumes one seed and water and cannot be harvested early or twice', () => {
+  const state = newSurvival();
+  const plot = { id: 'camp-1', type: 'plot' };
+  assert.equal(tendPlot(state, plot), 'plantSupplies');
+  Object.assign(state.inventory, { seeds: 1, water: 1 });
+  assert.equal(tendPlot(state, plot), 'planted');
+  assert.equal(tendPlot(state, plot), 'growing');
+  state.time += 57;
+  assert.equal(tendPlot(state, plot), 'crop');
+  assert.equal(tendPlot(state, plot), 'plantSupplies');
 });

@@ -4,11 +4,13 @@ export const structures = {
   fire: { name: ['Campfire', 'موقد المخيّم'], size: [1.65, 1.55], cost: { stone: 4, wood: 2 } },
   tent: { name: ['Bayt sha’ar tent', 'بيت شعر'], size: [5, 3.8], cost: { wood: 5, fiber: 5 } },
   bed: { name: ['Sleeping mat', 'حصيرة للنوم'], size: [1.25, 2.2], cost: { fiber: 3 } },
-  pen: { name: ['Livestock pen', 'حظيرة المواشي'], size: [5.8, 5.8], cost: { wood: 7, stone: 3 } },
-  cistern: { name: ['Water jar', 'جرّة ماء'], size: [1.5, 1.5], cost: { clay: 3, stone: 2 } },
+  pen: { name: ['Livestock pen', 'حظيرة المواشي'], size: [5.8, 5.8], cost: { wood: 7, stone: 3 }, rank: 1 },
+  cistern: { name: ['Water jar', 'جرّة ماء'], size: [1.5, 1.5], cost: { clay: 3, stone: 2 }, rank: 1 },
   store: { name: ['Provisions chest', 'صندوق المؤن'], size: [1.55, 1.3], cost: { wood: 4, fiber: 2 } },
-  bench: { name: ['Crafting bench', 'منضدة الصناعة'], size: [2.1, 1.3], cost: { wood: 5, stone: 3 } },
-  lookout: { name: ['Raised lookout', 'برج المراقبة'], size: [3.1, 5.7], cost: { wood: 10, stone: 5, fiber: 4 } }
+  bench: { name: ['Crafting bench', 'منضدة الصناعة'], size: [2.1, 1.3], cost: { wood: 5, stone: 3 }, rank: 1 },
+  lookout: { name: ['Raised lookout', 'برج المراقبة'], size: [3.1, 5.7], cost: { wood: 10, stone: 5, fiber: 4 }, rank: 2 },
+  plot: { name: ['Seed bed', 'حوض الزراعة'], size: [2, 2.4], cost: { stone: 4, clay: 2 }, rank: 1 },
+  market: { name: ['Trading shade', 'مظلّة التجارة'], size: [4.2, 3], cost: { wood: 9, fiber: 5, wool: 2 }, rank: 2 }
 };
 export const maxBuildings = 32;
 export const maxLivestock = 12;
@@ -56,7 +58,7 @@ export function inFootprint(building, x, z, margin = 0) {
 
 export function blocksMovement(building, x, z) {
   if (!inFootprint(building, x, z, .3)) return false;
-  if (['tent', 'bed', 'lookout'].includes(building.type)) return false;
+  if (['tent', 'bed', 'lookout', 'market'].includes(building.type)) return false;
   if (building.type !== 'pen') return true;
   const [localX, localZ] = localPoint(building, x, z);
   return Math.abs(localX) > 2.55 || localZ < -2.55 || (localZ > 2.55 && Math.abs(localX) > .84);
@@ -137,6 +139,7 @@ export function animalAction(state, animal, action) {
     if (!pay(state, { fiber: 1 })) return false;
     animal.mode = 'following';
     animal.fedUntil = state.time + 160;
+    state.hasLivestock = true;
     return true;
   }
   if (action === 'lead' && animal.mode === 'penned') {

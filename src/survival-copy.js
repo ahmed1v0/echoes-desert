@@ -30,7 +30,23 @@ export const survivalCopy = {
     directionNote: 'Follow the valley north to the spring. Follow its western wash to the old camps and ruins.',
     repel: 'Drive off wolf', herdSpooked: 'A wolf scattered one of your animals. A pen keeps it safe.',
     snakeBite: 'A snake struck. Give the rocks a wide berth.', wolfBite: 'A wolf struck. Move into shelter.',
-    predatorScared: 'The wolf retreated.'
+    predatorScared: 'The wolf retreated.',
+    tradeMenu: 'Barter', trader: 'Caravan traveler', tradeAction: 'Exchange',
+    tradeClosed: 'The caravan trades after sunrise. Visit the trailhead in the morning or the trading post at midday.',
+    tradeRumor: 'The old runoff channel leads toward ruins on the western mesa.',
+    tradeDone: 'Exchange complete', sell: 'Sell', request: 'Waterkeepers’ supplies',
+    growing: 'The seed bed is still growing.', crop: 'Harvest added to your pack.',
+    plantSupplies: 'Planting takes one seed and one water.', planted: 'Seed bed planted and watered.',
+    farm: 'Tend seed bed', advanced: 'Requires the next camp stage', benchOnly: 'Craft at a bench',
+    stages: ['Lone traveler', 'Trail camp', 'Established camp', 'Valley settlement'],
+    objectives: {
+      day: 'Survive the first day', water: 'Find a water source', shelter: 'Build a place to rest',
+      meal: 'Cook a meal', hunt: 'Harvest a bird', herd: 'Acquire a sheep or goat',
+      pen: 'Build an enclosure', oasis: 'Discover the oasis or trading post', trade: 'Complete an exchange',
+      settlement: 'Establish a settlement'
+    },
+    settlementNote: 'Build a tent, fire, pen, trading shade and water jar. Pen three animals, discover four sites and complete three exchanges.',
+    milestones: 'Camp milestones', achieved: 'Complete', pending: 'In progress'
   },
   ar: {
     play: 'البقاء في الصحراء', pack: 'عُدّة الترحال', close: 'العودة إلى الوادي', inventory: 'الحقيبة',
@@ -63,6 +79,22 @@ export const survivalCopy = {
     directionNote: 'اتبع الوادي شمالًا إلى النبع. اتبع مجراه الغربي إلى المخيّمات القديمة والآثار.',
     repel: 'أبعد الذئب', herdSpooked: 'أفزع ذئب أحد حيواناتك. تحميه الحظيرة.',
     snakeBite: 'لدغك ثعبان. ابتعد عن الصخور.', wolfBite: 'هاجمك ذئب. احتمِ في مأوى.',
-    predatorScared: 'تراجع الذئب.'
+    predatorScared: 'تراجع الذئب.',
+    tradeMenu: 'المقايضة', trader: 'مسافر مع القافلة', tradeAction: 'قايض',
+    tradeClosed: 'تبدأ القافلة البيع بعد الشروق. زر بداية الدرب صباحًا أو محطّة التجارة وقت الظهيرة.',
+    tradeRumor: 'تقود قناة السيل القديمة نحو آثار في الهضبة الغربيّة.',
+    tradeDone: 'تمّت المقايضة', sell: 'بِعْ', request: 'مؤن السقّائين',
+    growing: 'ما زالت البذور تنمو.', crop: 'أُضيف المحصول إلى الحقيبة.',
+    plantSupplies: 'تحتاج الزراعة إلى بذرة ووحدة ماء.', planted: 'زُرعت البذور وسُقيت.',
+    farm: 'اعتنِ بحوض الزراعة', advanced: 'يتطلّب مرحلة المخيّم التالية', benchOnly: 'اصنع على المنضدة',
+    stages: ['مسافر وحيد', 'مخيّم على الدرب', 'مخيّم مستقرّ', 'مستوطنة الوادي'],
+    objectives: {
+      day: 'اجتز يومك الأوّل', water: 'اعثر على مورد ماء', shelter: 'ابنِ مكانًا للراحة',
+      meal: 'اطهُ وجبة', hunt: 'اصطد طائرًا واجمعه', herd: 'احصل على خروف أو ماعز',
+      pen: 'ابنِ حظيرة', oasis: 'اكتشف الواحة أو محطّة التجارة', trade: 'أتمّ مقايضة',
+      settlement: 'أسّس مستوطنة'
+    },
+    settlementNote: 'شيّد خيمة وموقدًا وحظيرة ومظلّة للتجارة وجرّة للماء. أدخل ثلاثة حيوانات إلى الحظائر، واكتشف أربعة مواقع، وأتمّ ثلاث مقايضات.',
+    milestones: 'مراحل المخيّم', achieved: 'اكتمل', pending: 'قيد العمل'
   }
 };

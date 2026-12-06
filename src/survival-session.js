@@ -17,6 +17,9 @@ import { createCampScene } from './survival-camp-world.js';
 import { createExpeditionScene } from './survival-expedition-world.js';
 import { activeWildlife, discover, naturalShelter, newWildlife, regionAt, regions, scarePredator, sites, stepWildlife, survivalBounds } from './survival-expedition.js';
 import { canStand } from './world.js';
+import {
+  availableTrades, barter, campRank, canTrade, milestones, sellLivestock, tendPlot, travelerPosition
+} from './survival-trade.js';
 
 const $ = id => document.getElementById(id);
 
@@ -44,6 +47,8 @@ export function createSurvivalSession(engine, { locale, notify, open, close, cue
   let selectedAnimal;
   let selectedBuilding;
   let placement;
+  let travelerWalking = false;
+  let traveler = travelerPosition(state.time);
   let sneaking = false;
   let wildlifeElapsed = 0;
   let hudElapsed = 1;
@@ -74,7 +79,8 @@ export function createSurvivalSession(engine, { locale, notify, open, close, cue
       gauge.value = Math.round(state.needs[id]);
       gauge.setAttribute('aria-label', copy()[id]);
     }
-    $('objective').textContent = quantity(state, 'waterskin') ? copy().ongoing : copy().objective;
+    const stage = campRank(state);
+    $('objective').textContent = stage === 0 ? copy().objective : copy().stages[stage];
     $('sneakBtn').textContent = copy().sneak;
     $('sneakBtn').setAttribute('aria-pressed', String(sneaking));
     for (const id of ['rotate', 'place', 'cancel']) $(id + 'Build').textContent = copy()[id];
@@ -115,8 +121,10 @@ export function createSurvivalSession(engine, { locale, notify, open, close, cue
   }
 
   function buildingRows(text) {
-    return Object.entries(structures).map(([type, spec]) => row(localized(spec.name), costText(spec.cost), {
-      id: type, label: text.build, disabled: !canPay(state, spec.cost),
+    const rank = campRank(state);
+    return Object.entries(structures).map(([type, spec]) => row(localized(spec.name),
+      rank < (spec.rank ?? 0) ? `${text.advanced} · ${costText(spec.cost)}` : costText(spec.cost), {
+      id: type, label: text.build, disabled: rank < (spec.rank ?? 0) || !canPay(state, spec.cost),
       run: () => {
         placement = { type, angle: 0 };
         close();
@@ -199,12 +207,32 @@ export function createSurvivalSession(engine, { locale, notify, open, close, cue
     return rows.length ? rows : [text.empty];
   }
 
+  function tradeRows(text) {
+    if (selectedBuilding?.type !== 'market' && !traveler.open) return [row(text.trader, text.tradeClosed)];
+    const offers = availableTrades(state).map(trade => {
+      const receive = trade.animal ? localized(livestockNames[trade.animal]) : costText(trade.receive);
+      return row(trade.once ? text.request : receive, costText(trade.cost), {
+        id: trade.id, label: trade.once && state.completedRequest ? text.achieved : text.tradeAction,
+        disabled: !canTrade(state, trade), run: () => {
+          if (barter(state, trade, player)) { cue('gather'); notify(text.tradeDone); }
+        }
+      });
+    });
+    const followers = state.livestock.filter(animal => animal.mode === 'following' && siteDistance(animal, player) < 7);
+    return [row(text.trader, text.tradeRumor), ...offers, ...followers.map(animal =>
+      row(localized(livestockNames[animal.kind]) + ' #' + animal.id, costText({ metal: 2, rice: 2 }), {
+        id: 'sell-' + animal.id, label: text.sell, run: () => {
+          if (sellLivestock(state, animal.id, player)) { cue('gather'); notify(text.tradeDone); }
+        }
+      }))];
+  }
+
   function render() {
     const text = copy();
     $('survivalTitle').textContent = text.pack;
     $('closeSurvival').textContent = text.close;
     for (const button of $('survivalTabs').querySelectorAll('button')) {
-      button.hidden = ['cooking', 'herd', 'stored'].includes(button.dataset.view) && tab !== button.dataset.view;
+      button.hidden = ['cooking', 'herd', 'stored', 'tradeMenu'].includes(button.dataset.view) && tab !== button.dataset.view;
       button.textContent = text[button.dataset.view];
       button.setAttribute('aria-pressed', String(button.dataset.view === tab));
     }
@@ -214,16 +242,20 @@ export function createSurvivalSession(engine, { locale, notify, open, close, cue
         servings[item] ? { id: item, label: text.eat, run: () => { consume(state, item); cue('use'); } } : undefined));
       content.replaceChildren(...(rows.length ? rows : [text.empty]));
     } else if (tab === 'craft') {
-      content.replaceChildren(...recipes.map(recipe => row(name(recipe.item), costText(recipe.cost), {
-        id: recipe.item, label: quantity(state, recipe.item) && recipe.unique ? text.ready : text.make,
-        disabled: !canCraft(state, recipe), run: () => { if (craft(state, recipe)) cue('craft'); }
-      })));
+      const atBench = state.buildings.some(building => building.type === 'bench' && siteDistance(building, player) < 2.55);
+      content.replaceChildren(...recipes.map(recipe => row(name(recipe.item),
+        recipe.bench && !atBench ? `${text.benchOnly} · ${costText(recipe.cost)}` : costText(recipe.cost), {
+          id: recipe.item, label: quantity(state, recipe.item) && recipe.unique ? text.ready : text.make,
+          disabled: (recipe.bench && !atBench) || !canCraft(state, recipe), run: () => { if (craft(state, recipe)) cue('craft'); }
+        })));
     } else if (tab === 'build') {
       content.replaceChildren(...buildingRows(text));
     } else if (tab === 'herd') {
       content.replaceChildren(...herdRows(text));
     } else if (tab === 'stored') {
       content.replaceChildren(...storageRows(text));
+    } else if (tab === 'tradeMenu') {
+      content.replaceChildren(...tradeRows(text));
     } else if (tab === 'cooking') {
       const fire = state.fires[fireId];
       const lit = fire?.until > state.time;
@@ -248,6 +280,8 @@ export function createSurvivalSession(engine, { locale, notify, open, close, cue
     } else {
       const discoveries = sites.filter(site => state.discovered.includes(site.id));
       content.replaceChildren(row(text.trailhead, text.fieldNote), row(text.hunt, text.birdNote), row(text.herd, text.herdNote),
+        row(text.milestones, text.settlementNote),
+        ...Object.entries(milestones(state)).map(([id, done]) => row(text.objectives[id], done ? text.achieved : text.pending)),
         row(`${text.locations} · ${discoveries.length}/${sites.length}`, text.directionNote),
         ...discoveries.map(site => row(localized(site.name), localized(site.note))));
     }
@@ -282,6 +316,7 @@ export function createSurvivalSession(engine, { locale, notify, open, close, cue
       distance = current;
       target = { type: 'animal', animal };
     }
+    if (siteDistance(traveler, player) < Math.min(distance, 2.75)) return { type: 'trader' };
     return target ?? birdContact(state, birds, player, engine.controller.viewYaw(), clearShot);
   }
 
@@ -319,6 +354,8 @@ export function createSurvivalSession(engine, { locale, notify, open, close, cue
         ? `{input} · ${text.water}` : `{input} · ${text.gather} ${name(target.site.item)}`;
       if (target.type === 'animal') return `{input} · ${localized(livestockNames[target.animal.kind])}`;
       if (target.type === 'wolf') return `{input} · ${text.repel}`;
+      if (target.type === 'trader') return `{input} · ${text.trader}`;
+      if (target.type === 'plot') return `{input} · ${text.farm}`;
       if (target.building) return `{input} · ${target.building.id === hearth.id ? text.hearth : localized(structures[target.type].name)}`;
       return `{input} · ${text[target.type]} ${species[target.bird.kind][locale() === 'ar' ? 1 : 0]}`;
     },
@@ -339,6 +376,17 @@ export function createSurvivalSession(engine, { locale, notify, open, close, cue
         scarePredator(target.animal, state.time);
         cue('hunt');
         notify(copy().predatorScared);
+        return;
+      }
+      if (target.type === 'trader' || target.type === 'market') {
+        selectedBuilding = target.building;
+        session.open('tradeMenu');
+        return;
+      }
+      if (target.type === 'plot') {
+        const result = tendPlot(state, target.building);
+        notify(copy()[result]);
+        if (result === 'crop' || result === 'planted') cue('gather');
         return;
       }
       if (target.type === 'fire') {
@@ -393,6 +441,18 @@ export function createSurvivalSession(engine, { locale, notify, open, close, cue
         if (site) {
           cue('gather');
           notify(`${copy().discovered} · ${localized(site.name)}`);
+        }
+        traveler = travelerPosition(state.time);
+        const guide = engine.guide.getRoot();
+        guide.position.set(traveler.x, engine.groundHeight(traveler.x, traveler.z), traveler.z);
+        if (traveler.moving && siteDistance(traveler, player) > 7) guide.rotation.y = traveler.yaw;
+        const walking = traveler.moving && motion;
+        if (engine.guideWalk && walking !== travelerWalking) {
+          const next = walking ? engine.guideWalk : engine.guideIdle;
+          const previous = walking ? engine.guideIdle : engine.guideWalk;
+          previous.fadeOut(.18);
+          next.reset().fadeIn(.18).play();
+          travelerWalking = walking;
         }
         wildlifeElapsed = 0;
       }

@@ -26,12 +26,15 @@ export const items = {
   grilled: ['Grilled bird', 'طير مشويّ'], tea: ['Desert tea', 'شاي المخيّم'],
   herbs: ['Wild herbs', 'أعشاب بريّة'], flatbread: ['Flatbread', 'خبز الصاج'], flour: ['Flour', 'طحين'],
   dried: ['Dried meat', 'لحم مجفّف'], stew: ['Meat stew', 'يخنة لحم'], rice: ['Rice', 'أرز'],
-  clay: ['Clay', 'طين'], wool: ['Wool', 'صوف'], milk: ['Goat milk', 'حليب ماعز'], metal: ['Metal', 'معدن']
+  clay: ['Clay', 'طين'], wool: ['Wool', 'صوف'], milk: ['Goat milk', 'حليب ماعز'], metal: ['Metal', 'معدن'],
+  bow: ['Hunting bow', 'قوس الصيد'], arrows: ['Arrows', 'سهام'], seeds: ['Seeds', 'بذور']
 };
 
 export const recipes = [
   { item: 'waterskin', cost: { fiber: 2 }, unique: true },
-  { item: 'sling', cost: { fiber: 2, stone: 1 }, unique: true }
+  { item: 'sling', cost: { fiber: 2, stone: 1 }, unique: true },
+  { item: 'bow', cost: { wood: 6, fiber: 3, metal: 2 }, unique: true, bench: true },
+  { item: 'arrows', cost: { wood: 1, stone: 1, feathers: 1 }, amount: 5, bench: true }
 ];
 
 export const servings = {
@@ -56,7 +59,12 @@ export function newSurvival() {
     stashes: {},
     livestock: [],
     nextAnimal: 5,
-    discovered: []
+    discovered: [],
+    foundWater: false,
+    hasLivestock: false,
+    trades: 0,
+    completedRequest: false,
+    plots: {}
   };
 }
 
@@ -94,6 +102,7 @@ export function pay(state, cost) {
 export function gather(state, site) {
   if ((state.gathered[site.id] ?? 0) > state.time) return 'regrowing';
   if (site.item === 'water') {
+    state.foundWater = true;
     if (quantity(state, 'waterskin')) {
       if (quantity(state, 'water') >= 5) return 'full';
       addItems(state, { water: 5 - quantity(state, 'water') });
@@ -114,7 +123,7 @@ export function canCraft(state, recipe) {
 export function craft(state, recipe) {
   if (!canCraft(state, recipe)) return false;
   pay(state, recipe.cost);
-  addItems(state, { [recipe.item]: 1 });
+  addItems(state, { [recipe.item]: recipe.amount ?? 1 });
   return true;
 }
 

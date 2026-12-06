@@ -45,3 +45,9 @@ Offer fiber to a sheep or goat and guide it to a pen. Interact at the gate and b
 The survival boundary uses more of the existing terrain mesh and its backdrop collision. The spring, seasonal wadi, dunes, western camps and ridge have distinct resources and shelters. The journal records eight authored discoveries and local observations.
 
 The shared render loop supplies active elapsed time to the survival clock. It drives moving sunlight, temperature, wind and sandstorms. Shelter reduces exposure. Birds rest in storms, camels cross the eastern dunes, and wolves become active after dark. Pens protect livestock and the player can drive wolves away.
+
+## Barter and progression
+
+Meet the caravan traveler at the trailhead in the morning or the trading post around midday. Barter herbs, feathers, wool and other goods for supplies or livestock. Sell animals that are following you, or deliver supplies on behalf of the waterkeepers after discovering the oasis. A seed bed turns water and traded seed into a small crop.
+
+The journal records optional camp milestones. Early discoveries and basic construction unlock a pen, jar, bench and seed bed. An established camp unlocks the lookout and trading shade. Bow and arrow crafting takes place at the bench.

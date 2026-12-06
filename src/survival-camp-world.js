@@ -12,6 +12,7 @@ export function createCampScene(parent, makeHearth) {
   const iron = new THREE.MeshStandardMaterial({ color: 0x36383a, roughness: .62 });
   const wool = new THREE.MeshStandardMaterial({ color: 0xe1cdae, roughness: 1 });
   const goatCoat = new THREE.MeshStandardMaterial({ color: 0x5b4438, roughness: 1 });
+  const seedlings = new THREE.MeshStandardMaterial({ color: 0x708b53, roughness: 1 });
   const allowed = new THREE.MeshBasicMaterial({ color: 0x9cdbad, transparent: true, opacity: .58, depthWrite: false });
   const denied = new THREE.MeshBasicMaterial({ color: 0xf08865, transparent: true, opacity: .56, depthWrite: false });
   const penRadius = 2.84;
@@ -87,6 +88,15 @@ export function createCampScene(parent, makeHearth) {
         box(raw, wood, x, 2.36, -1.29, .11, .1, 2.69);
       }
       box(raw, wood, 0, 2.36, -2.62, 2.45, .1, .11);
+    } else if (type === 'plot') {
+      box(raw, clay, 0, .055, 0, 1.95, .18, 2.30);
+      for (const x of [-.9, .9]) box(raw, poles, x, .14, 0, .13, .24, 2.34);
+      for (const z of [-1.15, 1.15]) box(raw, poles, 0, .14, z, 1.90, .24, .13);
+    } else if (type === 'market') {
+      for (const x of [-1.92, 1.92]) for (const z of [-1.26, 1.26]) box(raw, poles, x, .97, z, .13, 2.24, .13);
+      box(raw, leather, 0, 2.02, 0, 4.17, .065, 2.97, .06);
+      box(raw, poles, 0, .64, -.76, 2.7, .15, .66);
+      for (const x of [-1.16, 1.16]) box(raw, wood, x, .26, -.76, .15, .64, .49);
     }
     const result = new THREE.Group();
     const byMaterial = new Map();
@@ -118,6 +128,8 @@ export function createCampScene(parent, makeHearth) {
   preview.add(palette);
   const firePrototype = makeHearth();
   prototypeRoot.add(firePrototype.base);
+  const seedShape = new THREE.ConeGeometry(.13, .49, 5);
+  geometry(prototypeRoot, seedlings, seedShape, 0, 0, 0);
   let previewShape;
   let previewType;
   function showPreview(candidate, valid) {
@@ -138,12 +150,24 @@ export function createCampScene(parent, makeHearth) {
     let model = models.get(building.id);
     if (!model) {
       model = building.type === 'fire' ? makeHearth() : { base: template(building.type).clone(true) };
+      if (building.type === 'plot') {
+        model.crop = new THREE.Group();
+        for (const x of [-.58, 0, .58]) for (const z of [-.68, 0, .68]) {
+          geometry(model.crop, seedlings, seedShape, x, .31, z);
+        }
+        model.base.add(model.crop);
+      }
       model.base.position.set(building.x, groundHeight(building.x, building.z), building.z);
       model.base.rotation.y = building.angle;
       parent.add(model.base);
       models.set(building.id, model);
     }
     if (model.fire) model.fire.visible = (state.fires[building.id]?.until ?? 0) > state.time;
+    if (model.crop) {
+      const remaining = (state.plots[building.id] ?? 0) - state.time;
+      model.crop.visible = Object.hasOwn(state.plots, building.id);
+      model.crop.scale.y = 1 - Math.max(0, remaining) / 70;
+    }
   }
 
   const rounded = new THREE.SphereGeometry(1, 8, 5);

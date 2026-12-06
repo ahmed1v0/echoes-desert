@@ -94,6 +94,8 @@ export async function loadWorld(scene, materials) {
 
   let guide;
   let guideGreeting;
+  let guideIdle;
+  let guideWalk;
   for (const spec of placements) {
     const { scene: template, animations } = models.get(spec.model);
     const detail = template.clone(true);
@@ -142,7 +144,9 @@ export async function loadWorld(scene, materials) {
       decorateCharacter(object, materials.guideWrap, materials.guideCloth);
       object.rotation.y = -Math.PI / 4;
       guide = new THREE.AnimationMixer(object);
-      guide.clipAction(THREE.AnimationClip.findByName(animations, 'Idle')).play();
+      guideIdle = guide.clipAction(THREE.AnimationClip.findByName(animations, 'Idle')).play();
+      const walk = THREE.AnimationClip.findByName(animations, 'Walk');
+      if (walk) guideWalk = guide.clipAction(walk);
       guideGreeting = createGreeting(guide);
     }
   }
@@ -155,7 +159,7 @@ export async function loadWorld(scene, materials) {
   scene.add(player);
   scene.updateMatrixWorld(true);
   return {
-    player, animations, guide, guideGreeting, obstacles, backdropObstacles, cameraMeshes, staticCameraMeshes: true, terrain,
+    player, animations, guide, guideGreeting, guideIdle, guideWalk, obstacles, backdropObstacles, cameraMeshes, staticCameraMeshes: true, terrain,
     groundHeight, canStand: (x, z) => canStand(x, z, obstacles)
   };
 }

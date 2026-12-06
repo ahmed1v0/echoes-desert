@@ -68,6 +68,22 @@ try {
   await page.locator('#construction').waitFor({ state: 'hidden' });
   assert.deepEqual(errors, []);
   console.log('Production survival launch, live gathering, waterskin crafting, hearth and campfire placement passed.');
+  await page.reload();
+  await page.getByRole('button', { name: 'Desert Survival' }).click();
+  await page.locator('#survivalStatus').waitFor();
+  await page.keyboard.down('KeyD');
+  await page.keyboard.down('KeyW');
+  try {
+    await page.locator('#prompt').filter({ hasText: 'Caravan traveler' }).waitFor();
+  } finally {
+    await page.keyboard.up('KeyD');
+    await page.keyboard.up('KeyW');
+  }
+  await page.keyboard.press('KeyE');
+  await page.getByRole('button', { name: 'Barter', exact: true }).waitFor();
+  await page.getByText('The old runoff channel', { exact: false }).waitFor();
+  assert.deepEqual(errors, []);
+  console.log('The live caravan traveler opens a barter panel with goods, livestock, and an exploration rumor.');
 } finally {
   await browser?.close();
   await server.close();
