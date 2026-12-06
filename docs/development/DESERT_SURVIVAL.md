@@ -1,0 +1,27 @@
+# Desert Survival roadmap
+
+Desert Survival is a free-form game in the existing Wadi Rum-inspired valley. Keep the chapter, Camp Life, Petra survey, and timed ride playable from their existing entry points. The survival game has its own world state and save slot.
+
+## 1. Audit and foundation
+
+- Three.js 0.170 and Vite 6 serve a static, bilingual game. The authored valley is bounded at 160 × 136 metres. JSON places landmarks, route scenery and collision proxies over a GLB terrain with a matching runtime height function. Petra uses separate terrain and navigation.
+- The shared controller provides camera-relative movement, keyboard and touch input, terrain following and obstacle collision. The renderer owns one animation loop with capped frame delta and explicitly pauses for panels and hidden tabs. Reuse it for survival and share the same audio mixer, asset loading, cleanup, and UI lifecycle.
+- Camp Life is a chore sequence with a goat that follows the player. It has no inventory, simulation needs, building placement, economy or resumable world. The chapter profile stores preferences and completion flags. Keep the survival save separate to preserve those records.
+- The current renderer uses instanced scrub, cliff LODs and adaptive resolution. Keep farms, wildlife, and resource counts bounded. Run animal decisions at a lower frequency than drawing and reuse geometry. Retain the existing handmade terrain and landmarks, which already support exploration and static hosting.
+- GLB models, processed textures and WAV audio live in the local asset pipeline. Vite resolves them for the game. The landing page, public-demo generator and packaging tools rely on the static output.
+- Baseline: all 17 Node tests passed and the production build succeeded. The existing Edge browser suite supplies route, controls, mobile, save and launch regression checks.
+
+## Delivery sequence
+
+| Phase | Playable result |
+| --- | --- |
+| 2. Core survival | Gather wood, stone, fiber and water. Craft a waterskin and tools. Read needs, eat, drink and recover. |
+| 3. Hunting and cooking | Read bird behavior and approach quietly. Bring a harvest to a fire, process it and cook meals on a timer. |
+| 4. Livestock and camp | Construct and rotate camp modules, lead sheep and goats into pens, care for them and collect produce. |
+| 5. Living world | Discover regions and sites with distinct resources, alter travel plans in heat and sandstorms, and see animals and travelers change their routines. |
+| 6. Trading and progression | Barter with a traveler, improve equipment and camp facilities, and pursue optional settlement milestones. |
+| 7. Polish and release | Resume after reload, preserve legacy profiles, and exercise the complete loop in desktop and touch layouts. |
+
+Rules and persistent state live in plain JavaScript modules. Three.js meshes and the interface consume that state through the existing entry point. Use modular placement on the current terrain. A voxel world or another engine would require replacing the terrain, movement and asset pipeline before players could use the new systems.
+
+Each phase must build, pass the Node tests, and include a targeted gameplay check. Use the browser suite against the final production output, including desktop and portrait touch layouts, state recovery, and existing modes. Keep the phase notes current as mechanics land. Track real-device performance and Jordanian cultural review as release validation items.
