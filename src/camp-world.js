@@ -88,6 +88,7 @@ export function createCampWorld(scene) {
   let waypoint;
   let gait;
   return {
+    root: campObjects,
     goatPosition: goat.position,
     sync(camp) {
       for (const [id, object] of Object.entries(supplyObjects)) object.visible = !camp.collected.has(id);

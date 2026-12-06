@@ -1,4 +1,5 @@
-import { addItems, canPay, dayLength, pay, quantity } from './survival.js';
+import { dayLength } from './survival.js';
+import { addItems, exchangeItems, packAfter, pay } from './survival-inventory.js';
 import { makeAnimal, maxLivestock, siteDistance } from './survival-camp.js';
 
 const bargains = [
@@ -19,20 +20,20 @@ export function availableTrades(state) {
 
 export function canTrade(state, trade) {
   const known = availableTrades(state).find(offer => offer.id === trade?.id);
-  return known === trade && (!trade.once || !state.completedRequest) &&
-    (!trade.animal || state.livestock.length < maxLivestock) && canPay(state, trade.cost);
+  return Boolean(known && known === trade && (!trade.once || !state.completedRequest) &&
+    (!trade.animal || state.livestock.length < maxLivestock) && packAfter(state, trade.cost, trade.receive));
 }
 
 export function barter(state, trade, player) {
   if (!canTrade(state, trade)) return false;
-  pay(state, trade.cost);
+  if (!exchangeItems(state, trade.cost, trade.receive ?? {})) return false;
   if (trade.animal) {
     const animal = makeAnimal(state.nextAnimal++, trade.animal, player.x, player.z);
     animal.mode = 'following';
     animal.fedUntil = state.time + 115;
     state.livestock.push(animal);
     state.hasLivestock = true;
-  } else addItems(state, trade.receive);
+  }
   if (trade.once) state.completedRequest = true;
   state.trades++;
   return true;
@@ -41,9 +42,8 @@ export function barter(state, trade, player) {
 export function sellLivestock(state, id, player) {
   const index = state.livestock.findIndex(animal => animal.id === id && animal.mode === 'following' &&
     siteDistance(animal, player) < 7);
-  if (index < 0) return false;
+  if (index < 0 || !addItems(state, { metal: 2, rice: 2 })) return false;
   state.livestock.splice(index, 1);
-  addItems(state, { metal: 2, rice: 2 });
   state.trades++;
   return true;
 }
@@ -102,7 +102,7 @@ export function tendPlot(state, building) {
   const readyAt = state.plots[building.id];
   if (readyAt !== undefined) {
     if (readyAt > state.time) return 'growing';
-    addItems(state, { dates: 2, herbs: 3, seeds: 1 });
+    if (!addItems(state, { dates: 2, herbs: 3, seeds: 1 })) return 'packFull';
     delete state.plots[building.id];
     return 'crop';
   }

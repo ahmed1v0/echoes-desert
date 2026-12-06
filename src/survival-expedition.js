@@ -1,4 +1,5 @@
-import { addItems } from './survival.js';
+import { damage } from './survival.js';
+import { addItems } from './survival-inventory.js';
 import { siteDistance } from './survival-camp.js';
 
 export const survivalBounds = [-147, 118, -155, 64];
@@ -100,7 +101,14 @@ export function discover(state, player) {
   const site = sites.find(site => !state.discovered.includes(site.id) && Math.hypot(player.x - site.x, player.z - site.z) < site.radius);
   if (!site) return null;
   state.discovered.push(site.id);
-  addItems(state, site.reward);
+  if (!addItems(state, site.reward)) state.pendingRewards.push(site.id);
+  return site;
+}
+
+export function claimDiscoveryReward(state, player) {
+  const site = sites.find(site => state.pendingRewards.includes(site.id) && siteDistance(site, player) < site.radius);
+  if (!site || !addItems(state, site.reward)) return null;
+  state.pendingRewards = state.pendingRewards.filter(id => id !== site.id);
   return site;
 }
 
@@ -160,7 +168,7 @@ export function stepWildlife(wildlife, state, dt, player, canStand, climate, she
     const z = animal.z + Math.cos(animal.facing) * travel;
     if (canStand(x, z)) Object.assign(animal, { x, z });
     if (!sheltered && (kind === 'wolf' || kind === 'snake') && distance < 1.6 && animal.alarmUntil <= state.time) {
-      state.needs.health = Math.max(0, state.needs.health - (kind === 'wolf' ? 13 : 8));
+      damage(state, kind === 'wolf' ? 13 : 8);
       scarePredator(animal, state.time);
       danger = kind === 'snake' ? 'snakeBite' : 'wolfBite';
     }

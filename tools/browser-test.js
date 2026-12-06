@@ -4,6 +4,7 @@ import { chromium, firefox } from 'playwright-core';
 import { createServer, preview } from 'vite';
 import mission from '../data/mission.json' with { type: 'json' };
 import { raceGates } from '../src/race.js';
+import { petraGateways } from '../src/petra-gateway.js';
 
 const browserOptions = {
   args: process.env.ECHOES_HARDWARE === '1' ? ['--enable-gpu', '--use-gl=angle', '--use-angle=d3d11'] :
@@ -166,7 +167,7 @@ async function verifyEnglishSettings(browser, address) {
     assert.equal(await page.locator('#effects').inputValue(), '100');
     assert.ok(await page.locator('#muted').isChecked());
     await page.keyboard.press('Escape');
-    await page.getByRole('button', { name: 'Play solo' }).click();
+    await page.getByRole('button', { name: 'Creative' }).click();
     await page.getByText('Speak to the guide', { exact: true }).waitFor();
     await page.keyboard.press('KeyF');
     await page.getByText('Guide · to your right', { exact: true }).waitFor();
@@ -242,7 +243,7 @@ async function verifyEchoAudio(browser, address) {
     await page.route('**/memory_ridge_stones-*.wav', route =>
       route.fulfill({ contentType: 'audio/wav', body: 'Invalid audio for the first attempt.' }), { times: 1 });
     await page.goto(address);
-    await page.getByRole('button', { name: 'Play solo' }).click();
+    await page.getByRole('button', { name: 'Creative' }).click();
     await page.locator('#game').waitFor();
     await page.keyboard.press('KeyJ');
     await page.getByRole('heading', { name: 'Echoes journal' }).waitFor();
@@ -322,7 +323,7 @@ async function verifyMiniGames(browser, address) {
       }
     });
     const openGameJournal = async () => {
-      await page.getByRole('button', { name: 'Play solo' }).click();
+      await page.getByRole('button', { name: 'Creative' }).click();
       await page.getByText('Speak to the guide', { exact: true }).waitFor();
       await page.keyboard.press('KeyJ');
       await page.locator('#journal').waitFor();
@@ -436,20 +437,32 @@ async function verifyCampLaunch(browser, address) {
   const errors = collectErrors(page);
   try {
     await page.goto(address);
-    const [campModule] = await Promise.all([
-      page.waitForResponse(response => /\/camp-world-[^/]+\.js$/.test(response.url())),
-      page.locator('#playCamp').click()
-    ]);
-    assert.ok(campModule.ok());
+    assert.deepEqual(await page.locator('#launch [data-mode]').evaluateAll(buttons => buttons.map(button => button.dataset.mode)),
+      ['survival', 'creative']);
+    await startCreativeCamp(page, campModule => assert.ok(campModule.ok()));
     await page.getByText('تحدّث إلى راعي المخيّم', { exact: true }).waitFor();
     await page.keyboard.press('KeyQ');
     await page.getByRole('heading', { name: 'المخيّم · اليوم 1' }).waitFor();
     await assertPanelFits(page, '#camp');
     assert.deepEqual(errors, []);
-    console.log('The production build starts Camp Life and shows its Arabic chores panel.');
+    console.log('The production build offers two modes, and Creative opens Camp Life with its Arabic chores panel.');
   } finally {
     await page.close();
   }
+}
+
+async function startCreativeCamp(page, verifyModule) {
+  await page.locator('#play').click();
+  await page.locator('#game').waitFor();
+  await page.keyboard.press('KeyP');
+  if (verifyModule) {
+    const [response] = await Promise.all([
+      page.waitForResponse(response => /\/camp-world-[^/]+\.js$/.test(response.url())),
+      page.locator('#pauseCampActivity').click()
+    ]);
+    verifyModule(response);
+  } else await page.locator('#pauseCampActivity').click();
+  await page.locator('#campBtn').waitFor();
 }
 
 async function verifyMobileControls(browser, address) {
@@ -473,7 +486,7 @@ async function verifyMobileControls(browser, address) {
     assert.ok(await guide.locator('.keyboard-help').isHidden());
     await guide.getByRole('button', { name: 'Close' }).tap();
     await guide.waitFor({ state: 'hidden' });
-    await page.getByRole('button', { name: 'Play solo' }).tap();
+    await page.getByRole('button', { name: 'Creative' }).tap();
     await page.locator('#touchControls').waitFor();
     assert.ok(await page.locator('#look').isHidden());
     await page.waitForFunction(() => document.querySelector('canvas').getBoundingClientRect().height === 844);
@@ -691,14 +704,14 @@ async function verifyPetra(browser, address) {
   try {
     await page.goto(`${address}?lang=en`);
     await page.locator('#play').click();
+    await page.locator('#game').waitFor();
+    await page.keyboard.press('KeyP');
+    assert.equal(await page.locator('#pause').getByRole('button', { name: /map|Petra/i }).count(), 0);
+    await page.keyboard.press('Escape');
+    await traverse(page, [[0, 11], [-7.5, 5], [-8.2, -12], [-8.8, -31], [petraGateways.valley.position[0], -44.9]]);
+    await page.locator('#prompt').filter({ hasText: 'Enter the hidden passage' }).waitFor();
     const before = await page.evaluate(() => window.readGameTestState().player);
-    async function travelTo(button) {
-      await page.keyboard.press('KeyP');
-      await page.locator('#pauseExpedition').click();
-      await assertPanelFits(page, '#expedition');
-      await page.locator(button).click();
-    }
-    await travelTo('#travelPetra');
+    await page.keyboard.press('KeyE');
     await page.waitForFunction(() => document.querySelector('#nextLandmark').textContent === 'Petra');
     await walk(page, 1, 12);
     await page.keyboard.press('KeyE');
@@ -732,9 +745,13 @@ async function verifyPetra(browser, address) {
     });
     assert.ok(metrics.calls < 150 && metrics.triangles < 80000, JSON.stringify(metrics));
     console.log(`Petra survey completed in Edge. Survey court drew ${metrics.calls} calls and ${metrics.triangles} triangles.`);
-    await travelTo('#travelValley');
-    assert.deepEqual(await page.evaluate(() => window.readGameTestState().player), before);
-    await travelTo('#travelPetra');
+    await traverse(page, [[8, -29], [0, -24], [0, -12], [0, 7], [0, 16.3]]);
+    await page.locator('#prompt').filter({ hasText: 'back to Wadi Rum' }).waitFor();
+    await page.keyboard.press('KeyE');
+    const returned = await page.evaluate(() => window.readGameTestState().player);
+    assert.ok(Math.hypot(...returned.map((value, index) => value - before[index])) < .15);
+    await page.locator('#prompt').filter({ hasText: 'Enter the hidden passage' }).waitFor();
+    await page.keyboard.press('KeyE');
     await walk(page, 1, 12);
     await page.keyboard.press('KeyE');
     assert.equal(await page.locator('#beginSurvey').textContent(), 'Survey again');
@@ -749,6 +766,7 @@ async function verifyPetra(browser, address) {
     await page.locator('#launchProfile').click();
     assert.equal(await page.locator('#outfitSelect').inputValue(), 'survey');
     assert.deepEqual(errors, []);
+    console.log('Creative entered and returned from Petra through the hidden passage, with the survey intact.');
   } finally {
     await page.close();
   }
@@ -1039,7 +1057,7 @@ async function verifyCampDay(browser, address) {
   const errors = collectErrors(page);
   try {
     await page.goto(new URL('?lang=en', address).href);
-    await page.getByRole('button', { name: 'Camp Life' }).click();
+    await startCreativeCamp(page);
     await page.getByText('Speak to the campkeeper', { exact: true }).waitFor();
     await walk(page, 2.2, 20.5);
     await page.keyboard.press('KeyE');
@@ -1086,8 +1104,11 @@ async function verifyCampDay(browser, address) {
     await page.getByText('Supplies 0 / 2').waitFor();
     await page.keyboard.press('KeyP');
     await Promise.all([page.waitForEvent('load'), page.getByRole('button', { name: 'Return to title' }).click()]);
-    await page.getByRole('button', { name: 'Camp Life' }).click();
+    await startCreativeCamp(page);
     await page.getByText('Camp · Day 2', { exact: true }).waitFor();
+    await page.keyboard.press('KeyP');
+    await page.getByRole('button', { name: 'Leave Camp Life' }).click();
+    await page.getByText('Speak to the guide', { exact: true }).waitFor();
     assert.deepEqual(errors, []);
     console.log('Camp Life passed a full morning: both supply finds, the goat walk, feeding, delivery and a saved next day.');
   } finally {
@@ -1105,7 +1126,7 @@ async function verifyHorseRide(browser, address) {
   };
   try {
     await page.goto(new URL('?lang=en', address).href);
-    await page.getByRole('button', { name: 'Play solo', exact: true }).click();
+    await page.getByRole('button', { name: 'Creative', exact: true }).click();
     await page.getByText('Speak to the guide', { exact: true }).waitFor();
     await nearHorse();
     await page.keyboard.press('KeyE');
@@ -1149,14 +1170,14 @@ async function verifyHorseRide(browser, address) {
     assert.deepEqual((await readState()).horse, paused.horse, 'the horse stays put when the player walks away');
 
     await page.reload();
-    await page.getByRole('button', { name: 'Camp Life' }).click();
+    await startCreativeCamp(page);
     await page.getByText('Speak to the campkeeper', { exact: true }).waitFor();
     await nearHorse();
     await page.keyboard.press('KeyE');
     await page.locator('#dismount').waitFor();
     assert.ok((await readState()).mounted, 'Camp Life also allows riding');
     assert.deepEqual(errors, []);
-    console.log('Horse riding passed in both modes, including speed, pause, dismount, and remount.');
+    console.log('Horse riding passed in Creative and the Camp Life activity, including speed, pause, dismount, and remount.');
   } finally {
     await page.close();
   }

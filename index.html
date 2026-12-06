@@ -16,10 +16,8 @@
       <p class="alternate-title" id="alternateTitle" lang="en" dir="ltr" data-copy="subtitle">Echoes of the Desert</p>
       <p class="tagline" data-copy="tagline">اتبع وصف الدليل واقرأ معالم الوادي حتى تصل إلى المطلّ.</p>
       <div class="launch-actions">
-        <button id="playSurvival" class="survival-launch" type="button">البقاء في الصحراء</button>
-        <button id="play" type="button">العب منفردًا</button>
-        <button id="launchExplore" type="button">استكشف العالم</button>
-        <button id="playCamp" type="button">حياة المخيّم</button>
+        <button id="playSurvival" class="survival-launch" data-mode="survival" type="button">البقاء في الصحراء</button>
+        <button id="play" data-mode="creative" data-copy="play" type="button">الإبداع</button>
         <button id="launchProfile" type="button" aria-controls="profilePanel" aria-expanded="false">ملفّ المستكشف</button>
         <button id="launchSettings" type="button" aria-controls="settings" aria-expanded="false" data-copy="settings">الإعدادات</button>
         <button id="launchControls" type="button" aria-controls="controls" aria-expanded="false" data-copy="camera">التحكم</button>
@@ -40,6 +38,7 @@
             <div id="survivalRegion"></div>
             <div id="survivalWeather" dir="auto"></div>
             <div id="survivalNeeds"></div>
+            <div id="survivalWarnings" role="status"></div>
           </div>
         </div>
         <div class="objective-tools">
@@ -95,9 +94,11 @@
         <button type="button" data-view="herd" hidden></button>
         <button type="button" data-view="stored" hidden></button>
         <button type="button" data-view="tradeMenu" hidden></button>
+        <button type="button" data-view="managePack" hidden></button>
         <button type="button" id="survivalJournal" data-view="journal"></button>
       </div>
       <div id="survivalContent" tabindex="-1"></div>
+      <p id="survivalFeedback" role="status"></p>
       <div class="settings-actions"><button id="closeSurvival" type="button"></button></div>
     </section>
     <section id="dialog" class="game-panel" hidden role="dialog" aria-modal="true" aria-labelledby="missionTitle">
@@ -107,6 +108,7 @@
         <p id="intro"></p>
         <ol id="clues"></ol>
         <p id="lastClue"></p>
+        <p id="gatewayHint"></p>
       </div>
       <div class="clue-actions">
         <button id="close" type="button"><span data-copy="resume">متابعة الاستكشاف</span> <kbd>Q</kbd></button>
@@ -116,11 +118,12 @@
       <h2 id="pauseTitle" data-copy="pause">إيقاف مؤقت</h2>
       <p data-copy="pauseHint">توقّفت الحركة. استأنف الاستكشاف عندما تكون جاهزًا.</p>
       <p id="survivalSave" role="status" hidden></p>
+      <p id="campActivityStatus" role="status"></p>
       <div class="settings-actions">
         <button id="resume" type="button" data-copy="resume">متابعة الاستكشاف</button>
         <button id="pauseControls" type="button" aria-controls="controls" aria-expanded="false" data-copy="camera">التحكم</button>
         <button id="pauseSettings" type="button" aria-controls="settings" aria-expanded="false" data-copy="settings">الإعدادات</button>
-        <button id="pauseExpedition" type="button" aria-controls="expedition" aria-expanded="false">خريطة العالم</button>
+        <button id="pauseCampActivity" type="button">حياة المخيّم</button>
         <button id="pauseRace" type="button" aria-controls="racePanel" aria-expanded="false">سباق وادي رم</button>
         <button id="pauseProfile" type="button" aria-controls="profilePanel" aria-expanded="false">ملفّ المستكشف</button>
         <button id="pauseJournal" class="mobile-only" type="button" aria-controls="journal" aria-expanded="false" data-copy="journal">سجلّ الأصداء</button>
@@ -131,10 +134,6 @@
       <p class="location" id="expeditionLocation"></p>
       <h2 id="expeditionTitle" tabindex="-1"></h2>
       <p id="expeditionCopy"></p>
-      <div id="expeditionDestinations">
-        <button id="travelValley" type="button"><strong></strong><span></span><small></small></button>
-        <button id="travelPetra" type="button"><strong></strong><span></span><small></small></button>
-      </div>
       <p id="expeditionStatus" role="status"></p>
       <div class="settings-actions">
         <button id="beginSurvey" type="button" hidden></button>

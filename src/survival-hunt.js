@@ -1,10 +1,10 @@
-import { addItems, canPay, pay, quantity } from './survival.js';
+import { addItems, canPay, exchangeItems, packAfter, pay, quantity } from './survival-inventory.js';
 
 export const hearth = { id: 'trail-fire', x: -3.35, z: 15.35 };
 export const cooking = [
   { item: 'grilled', cost: { meat: 1 }, seconds: 9 },
   { item: 'tea', cost: { water: 1, herbs: 1 }, seconds: 6 },
-  { item: 'flatbread', cost: { water: 1, flour: 1 }, seconds: 8 },
+  { item: 'flatbread', cost: { water: 1, flour: 1, dates: 1 }, seconds: 8 },
   { item: 'dried', cost: { meat: 1 }, seconds: 17 },
   { item: 'stew', cost: { meat: 1, rice: 1, water: 1 }, seconds: 15 }
 ];
@@ -110,33 +110,38 @@ export function hunt(state, bird) {
 
 export function harvest(state, bird) {
   if (bird.mode !== 'down') return false;
+  if (!addItems(state, { game: 1, feathers: bird.kind === 'houbara' ? 3 : 2 })) return false;
   bird.mode = 'taken';
   bird.returnAt = state.time + 135;
   state.harvested++;
-  addItems(state, { game: 1, feathers: bird.kind === 'houbara' ? 3 : 2 });
   return true;
 }
 
 export function prepareGame(state) {
-  if (!pay(state, { game: 1 })) return false;
-  addItems(state, { meat: 1 });
-  return true;
+  return exchangeItems(state, { game: 1 }, { meat: 1 });
 }
 
 export function lightFire(state, id) {
+  if (id !== hearth.id && !state.buildings.some(building => building.id === id && building.type === 'fire')) return false;
   if (state.fires[id]?.job || state.fires[id]?.until > state.time || !pay(state, { wood: 1 })) return false;
   state.fires[id] = { until: state.time + 69 };
   return true;
 }
 
-export function canCook(state, id, recipe) {
+export function cookIssue(state, id, recipe) {
+  if (!cooking.includes(recipe)) return 'unavailableTarget';
   const fire = state.fires[id];
-  return fire && !fire.job && fire.until >= state.time + recipe.seconds && canPay(state, recipe.cost);
+  if (!fire || fire.until <= state.time) return 'coldFire';
+  if (fire.job) return 'cookingWait';
+  if (fire.until < state.time + recipe.seconds) return 'flameFading';
+  if (!canPay(state, recipe.cost)) return 'needMaterials';
+  if (!packAfter(state, recipe.cost, { [recipe.item]: 1 })) return 'packFull';
+  return null;
 }
 
 export function startCooking(state, id, recipe) {
-  if (!canCook(state, id, recipe)) return false;
-  pay(state, recipe.cost);
+  if (cookIssue(state, id, recipe)) return false;
+  if (!pay(state, recipe.cost)) return false;
   state.fires[id].job = { item: recipe.item, finish: state.time + recipe.seconds };
   return true;
 }
@@ -144,7 +149,7 @@ export function startCooking(state, id, recipe) {
 export function collectMeal(state, id) {
   const fire = state.fires[id];
   if (!fire?.job || fire.job.finish > state.time) return false;
-  addItems(state, { [fire.job.item]: 1 });
+  if (!addItems(state, { [fire.job.item]: 1 })) return false;
   delete fire.job;
   state.meals++;
   return true;

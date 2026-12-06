@@ -1,13 +1,15 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { consume, craft, gather, newSurvival, recipes, resources, skyAt, stepSurvival } from '../src/survival.js';
+import { consume, craft, craftIssue, gather, newSurvival, recoverAtTrailhead, resources, skyAt,
+  stepSurvival, tuning, waterSource } from '../src/survival.js';
+import { addItems, discardStack, exchangeItems, items, packCapacity, slotsUsed } from '../src/survival-inventory.js';
 import {
-  birdContact, collectMeal, cooking, harvest, hunt, lightFire, newBirds, prepareGame, startCooking, stepBirds
+  birdContact, collectMeal, cooking, harvest, hearth, hunt, lightFire, newBirds, prepareGame, startCooking, stepBirds
 } from '../src/survival-hunt.js';
 import { animalAction, blocksMovement, breedAnimals, newLivestock, penAnimals, placeStructure, useStorage } from '../src/survival-camp.js';
-import { discover, newWildlife, naturalShelter, sites, stepWildlife } from '../src/survival-expedition.js';
+import { claimDiscoveryReward, discover, newWildlife, naturalShelter, sites, stepWildlife } from '../src/survival-expedition.js';
 import { availableTrades, barter, campRank, sellLivestock, tendPlot, travelerPosition } from '../src/survival-trade.js';
-import { loadSurvival, saveSurvival, survivalBackupKey, survivalKey } from '../src/survival-save.js';
+import { loadSurvival, saveSurvival, survivalBackupKey, survivalKey, survivalSaveVersion } from '../src/survival-save.js';
 
 test('gathering, crafting and water storage form a renewable trailhead loop', () => {
   const state = newSurvival();
@@ -15,13 +17,13 @@ test('gathering, crafting and water storage form a renewable trailhead loop', ()
   const fiber = resources.find(site => site.item === 'fiber');
   assert.equal(gather(state, well), 'drank');
   assert.equal(state.needs.thirst, 100);
-  assert.equal(craft(state, recipes[0]), false);
+  assert.equal(craft(state, 'waterskin'), false);
   assert.equal(gather(state, fiber), 'gathered');
   assert.equal(gather(state, fiber), 'regrowing');
-  assert.equal(craft(state, recipes[0]), true);
-  assert.equal(craft(state, recipes[0]), false);
+  assert.equal(craft(state, 'waterskin'), true);
+  assert.equal(craft(state, 'waterskin'), false);
   assert.equal(gather(state, well), 'filled');
-  assert.equal(gather(state, well), 'full');
+  assert.equal(gather(state, well), 'hydrated');
   state.needs.thirst = 82;
   assert.equal(gather(state, well), 'drank');
   assert.equal(state.inventory.water, 5);
@@ -32,6 +34,80 @@ test('gathering, crafting and water storage form a renewable trailhead loop', ()
   assert.equal(state.needs.thirst, 100);
   state.time += 85;
   assert.equal(gather(state, fiber), 'gathered');
+});
+
+test('stacks share pack space and rejected operations leave every item intact', () => {
+  const state = newSurvival();
+  state.inventory = { wood: items.wood.stack * (packCapacity - 1), fiber: 3 };
+  assert.equal(slotsUsed(state.inventory), packCapacity);
+  assert.ok(addItems(state, { fiber: 1 }));
+  const full = structuredClone(state.inventory);
+  assert.equal(addItems(state, { dates: 1 }), false);
+  assert.equal(addItems(state, { unknown: 2 }), false);
+  assert.equal(addItems(state, { wood: -2 }), false);
+  assert.equal(exchangeItems(state, { wood: 2, dates: 1 }, { metal: 1 }), false);
+  assert.equal(addItems(state, { water: 1 }), false);
+  assert.equal(craftIssue(state, 'waterskin'), 'packFull');
+  assert.equal(craft(state, 'waterskin'), false);
+  assert.deepEqual(state.inventory, full);
+  assert.ok(exchangeItems(state, { fiber: 4 }, { waterskin: 1 }));
+  assert.equal(addItems(state, { waterskin: 1 }), false);
+  assert.equal(craft(state, 'invalid'), false);
+});
+
+test('an eligible bench recipe exchanges all ingredients for its full output', () => {
+  const state = newSurvival();
+  state.inventory = { wood: 2, stone: 2, feathers: 1 };
+  assert.equal(craftIssue(state, 'arrows'), 'benchOnly');
+  assert.equal(craft(state, 'arrows', true), true);
+  assert.deepEqual(state.inventory, { wood: 1, stone: 1, arrows: 5 });
+  assert.equal(craft(state, 'arrows', true), false);
+});
+
+test('discarding one stack frees a slot and a filled waterskin cannot be discarded by itself', () => {
+  const state = newSurvival();
+  state.inventory = { wood: items.wood.stack * (packCapacity - 2), water: 4, waterskin: 1 };
+  assert.equal(discardStack(state, 'waterskin'), false);
+  assert.equal(state.inventory.water, 4);
+  assert.ok(discardStack(state, 'wood'));
+  assert.equal(slotsUsed(state.inventory), packCapacity - 1);
+  assert.ok(addItems(state, { fiber: 4 }));
+});
+
+test('dry wells refill, and a full pack leaves water and resources available', () => {
+  const state = newSurvival();
+  const well = resources.find(site => site.id === 'well');
+  const wood = resources.find(site => site.item === 'wood');
+  state.inventory = { stone: items.stone.stack * (packCapacity - 1), waterskin: 1 };
+  assert.equal(gather(state, well), 'packFull');
+  assert.equal(gather(state, wood), 'packFull');
+  assert.equal(state.gathered[wood.id], undefined);
+  assert.equal(state.waterSources.well, undefined);
+  delete state.inventory.stone;
+  assert.equal(gather(state, well), 'filled');
+  for (let index = 0; index < 5; index++) consume(state, 'water');
+  assert.equal(gather(state, well), 'filled');
+  assert.equal(state.inventory.water, 4);
+  assert.equal(gather(state, well), 'dryWell');
+  assert.equal(waterSource(state, 'well').remaining, 0);
+  state.time += tuning.water.refill;
+  assert.equal(gather(state, well), 'filled');
+  assert.equal(gather(state, null), 'unavailableTarget');
+});
+
+test('a stone hatchet improves yield, and a failed gather leaves the patch and stamina intact', () => {
+  const state = newSurvival();
+  const wood = resources.find(site => site.item === 'wood');
+  Object.assign(state.inventory, { wood: 2, stone: 2, fiber: 1 });
+  assert.ok(craft(state, 'axe'));
+  state.needs.stamina = 3;
+  assert.equal(gather(state, wood), 'tooTired');
+  assert.equal(state.gathered[wood.id], undefined);
+  assert.equal(state.needs.stamina, 3);
+  state.needs.stamina = 45;
+  assert.equal(gather(state, wood), 'gathered');
+  assert.equal(state.inventory.wood, 6);
+  assert.equal(state.needs.stamina, 45 - tuning.gather.toolStamina);
 });
 
 test('needs and day change with simulation time and sprinting exhausts stamina', () => {
@@ -45,6 +121,42 @@ test('needs and day change with simulation time and sprinting exhausts stamina',
   assert.equal(skyAt(0).night, 1);
   assert.equal(skyAt(210).night, 0);
   assert.equal(skyAt(420).day, 2);
+});
+
+test('hunger and thirst slow recovery, zero water damages health, and exhaustion gates sprinting', () => {
+  const active = newSurvival();
+  active.needs.stamina = 40;
+  const hungry = structuredClone(active);
+  const thirsty = structuredClone(active);
+  hungry.needs.hunger = tuning.low.hunger;
+  thirsty.needs.thirst = tuning.low.thirst;
+  const climate = { temperature: 26, storm: 0 };
+  for (const state of [active, hungry, thirsty]) stepSurvival(state, 1, { climate });
+  assert.ok(active.needs.stamina > hungry.needs.stamina);
+  assert.ok(active.needs.stamina > thirsty.needs.stamina);
+  thirsty.needs.thirst = 0;
+  thirsty.needs.health = 1;
+  assert.ok(stepSurvival(thirsty, 1, { climate }));
+  recoverAtTrailhead(thirsty);
+  assert.equal(thirsty.needs.health, 65);
+  active.needs.stamina = 7;
+  stepSurvival(active, 1, { climate, sprinting: true });
+  assert.equal(active.exhausted, true);
+  stepSurvival(active, 1, { climate });
+  assert.equal(active.exhausted, true);
+  stepSurvival(active, 2, { climate });
+  assert.equal(active.exhausted, false);
+});
+
+test('splitting active elapsed time into frames yields the same depletion away from thresholds', () => {
+  const longFrame = newSurvival();
+  longFrame.needs.stamina = 70;
+  const manyFrames = structuredClone(longFrame);
+  const options = { climate: { temperature: 36, storm: .4 }, sprinting: true };
+  stepSurvival(longFrame, 2, options);
+  for (let frame = 0; frame < 120; frame++) stepSurvival(manyFrames, 1 / 60, options);
+  for (const need of Object.keys(longFrame.needs)) assert.ok(Math.abs(longFrame.needs[need] - manyFrames.needs[need]) < 1e-8, need);
+  assert.ok(Math.abs(longFrame.time - manyFrames.time) < 1e-8);
 });
 
 test('birds detect fast movement, and a harvest needs a tool, a shot, and a separate collection', () => {
@@ -71,16 +183,43 @@ test('the fire consumes fuel once, cooking consumes ingredients and a ready meal
   const state = newSurvival();
   Object.assign(state.inventory, { wood: 2, meat: 1 });
   const recipe = cooking[0];
-  assert.equal(startCooking(state, 'fire', recipe), false);
-  assert.ok(lightFire(state, 'fire'));
-  assert.equal(lightFire(state, 'fire'), false);
-  assert.ok(startCooking(state, 'fire', recipe));
-  assert.equal(startCooking(state, 'fire', recipe), false);
-  assert.equal(collectMeal(state, 'fire'), false);
+  assert.equal(startCooking(state, hearth.id, recipe), false);
+  assert.equal(lightFire(state, 'missing'), false);
+  assert.ok(lightFire(state, hearth.id));
+  assert.equal(lightFire(state, hearth.id), false);
+  assert.ok(startCooking(state, hearth.id, recipe));
+  assert.equal(startCooking(state, hearth.id, recipe), false);
+  assert.equal(collectMeal(state, hearth.id), false);
   state.time += recipe.seconds;
-  assert.ok(collectMeal(state, 'fire'));
-  assert.equal(collectMeal(state, 'fire'), false);
+  const supplies = state.inventory;
+  state.inventory = { wood: items.wood.stack * packCapacity };
+  assert.equal(collectMeal(state, hearth.id), false);
+  assert.equal(state.fires[hearth.id].job.item, 'grilled');
+  state.inventory = supplies;
+  assert.ok(collectMeal(state, hearth.id));
+  assert.equal(collectMeal(state, hearth.id), false);
   assert.equal(state.inventory.grilled, 1);
+});
+
+test('campfire and shelter components are spent only when placement succeeds', () => {
+  const state = newSurvival();
+  Object.assign(state.inventory, { wood: 10, stone: 4, fiber: 5 });
+  assert.ok(craft(state, 'fireKit'));
+  assert.ok(craft(state, 'shelterCover'));
+  const fire = { type: 'fire', x: 15, z: 15, angle: Math.PI / 4 };
+  const shelter = { type: 'tent', x: 21, z: 16, angle: Math.PI / 4 };
+  const player = { x: 11, z: 11 };
+  const stand = () => true;
+  const flat = () => 0;
+  assert.equal(placeStructure(state, fire, player, stand, flat, [{ x: 15, z: 15 }]), null);
+  assert.equal(state.inventory.fireKit, 1);
+  const built = placeStructure(state, fire, player, stand, flat, []);
+  assert.ok(built);
+  assert.equal(state.inventory.fireKit, undefined);
+  assert.equal(placeStructure(state, { ...shelter, x: 16.5 }, player, stand, flat, []), null);
+  assert.equal(state.inventory.shelterCover, 1);
+  assert.ok(placeStructure(state, shelter, player, stand, flat, []));
+  assert.equal(state.inventory.shelterCover, undefined);
 });
 
 test('placement charges resources once and preserves terrain access and the pen gate', () => {
@@ -120,9 +259,27 @@ test('a penned, fed and watered herd produces goods and can breed within capacit
   assert.ok(breedAnimals(state, pen));
   assert.equal(breedAnimals(state, pen), false);
   const store = { id: 'camp-2', type: 'store' };
+  state.buildings.push(store);
   assert.ok(useStorage(state, store, 'milk', false));
   assert.ok(useStorage(state, store, 'milk', true));
   assert.equal(state.inventory.milk, 1);
+});
+
+test('a failed retrieval leaves the stash intact and a discovery waits for space', () => {
+  const state = newSurvival();
+  state.inventory = { stone: items.stone.stack * packCapacity };
+  const store = { id: 'camp-1', type: 'store' };
+  state.buildings.push(store);
+  state.stashes[store.id] = { herbs: 1 };
+  assert.equal(useStorage(state, store, 'herbs', true), false);
+  assert.deepEqual(state.stashes[store.id], { herbs: 1 });
+  const site = sites.find(site => site.id === 'oasis');
+  assert.equal(discover(state, site), site);
+  assert.deepEqual(state.pendingRewards, [site.id]);
+  assert.equal(claimDiscoveryReward(state, site), null);
+  delete state.inventory.stone;
+  assert.equal(claimDiscoveryReward(state, site), site);
+  assert.equal(claimDiscoveryReward(state, site), null);
 });
 
 test('an expedition discovery is rewarded once and shelter reduces storm exposure', () => {
@@ -183,7 +340,7 @@ test('a seed bed consumes one seed and water and cannot be harvested early or tw
   const state = newSurvival();
   const plot = { id: 'camp-1', type: 'plot' };
   assert.equal(tendPlot(state, plot), 'plantSupplies');
-  Object.assign(state.inventory, { seeds: 1, water: 1 });
+  Object.assign(state.inventory, { seeds: 1, waterskin: 1, water: 1 });
   assert.equal(tendPlot(state, plot), 'planted');
   assert.equal(tendPlot(state, plot), 'growing');
   state.time += 57;
@@ -216,7 +373,7 @@ test('saves round-trip complete state and recover a valid previous snapshot', ()
   state.discovered.push('oasis');
   assert.equal(loadSurvival(storage).status, 'fresh');
   assert.ok(saveSurvival(snapshot, storage));
-  assert.deepEqual(loadSurvival(storage).data, { ...snapshot, version: 1 });
+  assert.deepEqual(loadSurvival(storage).data, { ...snapshot, version: survivalSaveVersion });
   const original = data.get(survivalKey);
   state.inventory.wood = 10;
   assert.ok(saveSurvival(snapshot, storage));
@@ -225,10 +382,33 @@ test('saves round-trip complete state and recover a valid previous snapshot', ()
   assert.equal(loadSurvival(storage).status, 'recovered');
   assert.equal(loadSurvival(storage).data.state.buildings[0].angle, Math.PI / 2);
   assert.equal(loadSurvival(storage).data.state.inventory.wood, undefined);
-  data.set(survivalKey, JSON.stringify({ version: 2 }));
+  data.set(survivalKey, JSON.stringify({ version: survivalSaveVersion + 1 }));
   assert.equal(loadSurvival(storage).status, 'newer');
   assert.equal(saveSurvival(snapshot, storage), false);
-  assert.equal(JSON.parse(data.get(survivalKey)).version, 2);
+  assert.equal(JSON.parse(data.get(survivalKey)).version, survivalSaveVersion + 1);
+});
+
+test('version-one saves retain over-capacity supplies, current needs, shelter, and an active fire', () => {
+  const state = newSurvival();
+  const snapshot = { version: 1, state, pose: { x: 20, z: 31, yaw: .3, facing: 2.8 }, birds: [], wildlife: [] };
+  for (const key of ['packLimit', 'exhausted', 'pendingRewards', 'waterSources']) delete state[key];
+  state.inventory = { wood: items.wood.stack * 36, waterskin: 1, water: 3 };
+  state.needs.stamina = 4;
+  state.buildings.push({ id: 'camp-1', type: 'tent', x: 22, z: 30, angle: .5 });
+  state.fires[hearth.id] = { until: state.time + 60 };
+  let raw = JSON.stringify(snapshot);
+  const storage = { getItem: key => key === survivalKey ? raw : null, setItem: (key, value) => { if (key === survivalKey) raw = value; } };
+  const migrated = loadSurvival(storage).data;
+  assert.equal(migrated.version, survivalSaveVersion);
+  assert.deepEqual(migrated.state.inventory, state.inventory);
+  assert.deepEqual(migrated.state.buildings, state.buildings);
+  assert.deepEqual(migrated.state.fires, state.fires);
+  assert.deepEqual(migrated.state.needs, state.needs);
+  assert.equal(migrated.state.exhausted, true);
+  assert.equal(migrated.state.packLimit, slotsUsed(state.inventory));
+  assert.deepEqual(migrated.state.waterSources, {});
+  assert.ok(saveSurvival(migrated, storage));
+  assert.equal(JSON.parse(raw).version, survivalSaveVersion);
 });
 
 test('blocked storage and malformed world records leave a usable fresh session', () => {

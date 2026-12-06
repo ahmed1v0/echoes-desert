@@ -1,17 +1,18 @@
-import { items, needs, recipes, resources } from './survival.js';
+import { needs, resources, tuning } from './survival.js';
+import { items, knownItem, packCapacity, slotsUsed, stashCapacity, waterCapacity } from './survival-inventory.js';
 import { cooking, hearth, newBirds } from './survival-hunt.js';
-import { livestockNames, maxBuildings, maxLivestock, penCapacity, storageItems, structures } from './survival-camp.js';
+import { canStore, livestockNames, maxBuildings, maxLivestock, penCapacity, structures } from './survival-camp.js';
 import { newWildlife, sites, survivalBounds } from './survival-expedition.js';
 
 export const survivalKey = 'echoes-desert.survival';
 export const survivalBackupKey = survivalKey + '.previous';
-const version = 1;
+export const survivalSaveVersion = 2;
 const maxTime = 1e9;
 const maxSaveSize = 128 * 1024;
 const resourceIds = new Set(resources.map(site => site.id));
+const waterIds = new Set(resources.filter(site => site.item === 'water').map(site => site.id));
 const siteIds = new Set(sites.map(site => site.id));
 const mealIds = new Set(cooking.map(recipe => recipe.item));
-const uniqueItems = new Set(recipes.filter(recipe => recipe.unique).map(recipe => recipe.item));
 const birdIds = new Set(newBirds().map(animal => animal.id));
 const wildlifeIds = new Set(newWildlife().map(animal => animal.id));
 const [left, right, back, front] = survivalBounds;
@@ -24,9 +25,9 @@ const angle = value => Number.isFinite(value) && Math.abs(value) < 1e5;
 const within = value => record(value) && validNumber(value.x, left, right) && validNumber(value.z, back, front);
 const entriesMatch = (value, validate) => record(value) && Object.entries(value).every(validate);
 
-function validPack(value, allowed = id => Object.hasOwn(items, id)) {
+function validPack(value, allowed = knownItem) {
   return entriesMatch(value, ([item, count]) =>
-    allowed(item) && validInt(count, 1, item === 'water' ? 24 : uniqueItems.has(item) ? 1 : Number.MAX_SAFE_INTEGER));
+    allowed(item) && validInt(count, 1, items[item].unique ? 1 : Number.MAX_SAFE_INTEGER));
 }
 
 function validPopulation(array, ids, validate) {
@@ -41,8 +42,12 @@ function validPopulation(array, ids, validate) {
 
 function validState(state) {
   if (!record(state) || !validTime(state.time) || !record(state.needs) ||
-      !needs.every(need => validNumber(state.needs[need], 0, 100)) || !validPack(state.inventory) ||
-      (state.inventory.water ?? 0) > 5 || !entriesMatch(state.gathered, ([id, until]) => resourceIds.has(id) && validTime(until)) ||
+      !needs.every(need => validNumber(state.needs[need], 0, tuning.maxNeed)) || !bool(state.exhausted) || !validPack(state.inventory) ||
+      !validInt(state.packLimit, packCapacity, Number.MAX_SAFE_INTEGER) || slotsUsed(state.inventory) > state.packLimit ||
+      (state.inventory.water ?? 0) > waterCapacity(state.inventory) ||
+      !entriesMatch(state.gathered, ([id, until]) => resourceIds.has(id) && validTime(until)) ||
+      !entriesMatch(state.waterSources, ([id, source]) => waterIds.has(id) && record(source) &&
+        validInt(source.remaining, 0, tuning.water.supply) && validTime(source.refillsAt)) ||
       !['harvested', 'meals', 'trades'].every(key => validInt(state[key], 0, Number.MAX_SAFE_INTEGER)) ||
       !['hasLivestock', 'foundWater', 'completedRequest'].every(key => bool(state[key]))) return false;
   if (!Array.isArray(state.buildings) || state.buildings.length > maxBuildings ||
@@ -51,14 +56,16 @@ function validState(state) {
   const buildings = new Map(state.buildings.map(building => [building.id, building]));
   if (!Array.isArray(state.discovered) || new Set(state.discovered).size !== state.discovered.length ||
       !state.discovered.every(site => siteIds.has(site))) return false;
+  if (!Array.isArray(state.pendingRewards) || new Set(state.pendingRewards).size !== state.pendingRewards.length ||
+      !state.pendingRewards.every(site => state.discovered.includes(site))) return false;
   if (!entriesMatch(state.fires, ([id, fire]) => (id === hearth.id || buildings.get(id)?.type === 'fire') && record(fire) &&
       validTime(fire.until) && (fire.job === undefined || (record(fire.job) && mealIds.has(fire.job.item) &&
         validTime(fire.job.finish) && fire.job.finish <= fire.until)))) return false;
   if (!entriesMatch(state.stashes, ([id, pack]) => {
     const building = buildings.get(id);
     if (building?.type !== 'cistern' && building?.type !== 'store') return false;
-    return validPack(pack, item => storageItems(building).includes(item)) &&
-      Object.values(pack).reduce((sum, count) => sum + count, 0) <= 24;
+    return validPack(pack, item => canStore(building, item)) &&
+      Object.values(pack).reduce((sum, count) => sum + count, 0) <= stashCapacity;
   }) || !entriesMatch(state.plots, ([id, readyAt]) => buildings.get(id)?.type === 'plot' && validTime(readyAt))) return false;
   if (!Array.isArray(state.livestock) || state.livestock.length > maxLivestock ||
       !validInt(state.nextAnimal, 5, Number.MAX_SAFE_INTEGER)) return false;
@@ -91,8 +98,18 @@ function decode(raw) {
     return { status: 'invalid' };
   }
   if (!record(data) || !Number.isSafeInteger(data.version)) return { status: 'invalid' };
-  if (data.version > version) return { status: 'newer' };
-  if (data.version < version) return { status: 'outdated' };
+  if (data.version > survivalSaveVersion) return { status: 'newer' };
+  if (data.version < 1) return { status: 'outdated' };
+  if (data.version === 1 && record(data.state) && record(data.state.inventory)) {
+    const { state } = data;
+    const inventory = { ...state.inventory };
+    // Old saves never enforced pack space. Keep existing supplies and open a full-capacity pack for new runs.
+    if (inventory.water > 0 && !inventory.waterskin) inventory.waterskin = 1;
+    data = { ...data, version: survivalSaveVersion, state: {
+      ...state, inventory, packLimit: Math.max(packCapacity, slotsUsed(inventory)),
+      exhausted: state.needs?.stamina <= tuning.sprint.stop, waterSources: {}, pendingRewards: []
+    } };
+  }
   if (!validState(data.state) || !within(data.pose) || !angle(data.pose.yaw) || !angle(data.pose.facing) ||
     !validPopulation(data.birds, birdIds, bird => angle(bird.facing) && validNumber(bird.height, 0, 4) &&
       validNumber(bird.changedAt, -20, maxTime) && validTime(bird.returnAt) &&
@@ -119,7 +136,7 @@ export function loadSurvival(storage) {
 export function saveSurvival(snapshot, storage) {
   try {
     const store = storage ?? globalThis.localStorage;
-    const serialized = JSON.stringify({ ...snapshot, version });
+    const serialized = JSON.stringify({ ...snapshot, version: survivalSaveVersion });
     if (!decode(serialized).data) return false;
     const current = store.getItem(survivalKey);
     const previous = decode(current);

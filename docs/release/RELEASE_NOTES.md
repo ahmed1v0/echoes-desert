@@ -1,5 +1,11 @@
 # Release Notes
 
+## v0.9.0 — Survival foundation
+
+- Gather with a stone hatchet, carry water from renewable wells, and cook gathered ingredients at your own fire. The pack tracks stack capacity, and recipes make the campfire kit and shelter cover needed for placement.
+- Hunger and thirst reduce stamina recovery, and the field kit shows how much food and drink restore. Version-one survival saves migrate with their existing supplies and structures.
+- Choose between Desert Survival and Creative. Creative keeps the missions and Camp Life as an optional activity. Discover the hidden passage to Petra and return through the same route.
+
 ## v0.8.0 — Desert Survival
 
 - Start or resume a free-form survival game in an expanded Wadi Rum-inspired valley. Gather supplies, hunt birds, cook at a fire, and shelter from heat, cold and sandstorms.

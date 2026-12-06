@@ -65,6 +65,8 @@ try {
   assert.ok(terrain.ok());
   assert.match(terrain.headers()['content-type'], /model\/gltf-binary|application\/octet-stream|binary\/octet-stream/);
   await page.locator('#play').waitFor();
+  assert.deepEqual(await page.locator('#launch [data-mode]').evaluateAll(buttons => buttons.map(button => button.dataset.mode)),
+    ['survival', 'creative']);
   assert.equal(await page.locator('html').getAttribute('lang'), 'en');
   assert.equal(new URL(page.url()).pathname, new URL('play/', root).pathname);
   await page.locator('#play').click();
@@ -77,7 +79,7 @@ try {
   await page.keyboard.press('KeyE');
   await page.getByRole('heading', { name: 'The Road to the Lookout' }).waitFor();
   await page.reload();
-  await page.getByRole('button', { name: 'Play solo' }).waitFor();
+  await page.getByRole('button', { name: 'Creative' }).waitFor();
   const notices = await page.request.get(new URL('play/THIRD_PARTY_NOTICES.txt', root).href);
   assert.match(await notices.text(), /MIT License/);
   assert.deepEqual(failures, []);

@@ -1,8 +1,9 @@
-import { addItems, canPay, dayLength, pay, quantity } from './survival.js';
+import { dayLength, restoreNeeds, tuning } from './survival.js';
+import { addItems, canPay, items, knownItem, packAfter, pay, planItems } from './survival-inventory.js';
 
 export const structures = {
-  fire: { name: ['Campfire', 'موقد المخيّم'], size: [1.65, 1.55], cost: { stone: 4, wood: 2 } },
-  tent: { name: ['Bayt sha’ar tent', 'بيت شعر'], size: [5, 3.8], cost: { wood: 5, fiber: 5 } },
+  fire: { name: ['Campfire', 'موقد المخيّم'], size: [1.65, 1.55], cost: { fireKit: 1 } },
+  tent: { name: ['Bayt sha’ar tent', 'بيت شعر'], size: [5, 3.8], cost: { wood: 3, fiber: 2, shelterCover: 1 } },
   bed: { name: ['Sleeping mat', 'حصيرة للنوم'], size: [1.25, 2.2], cost: { fiber: 3 } },
   pen: { name: ['Livestock pen', 'حظيرة المواشي'], size: [5.8, 5.8], cost: { wood: 7, stone: 3 }, rank: 1 },
   cistern: { name: ['Water jar', 'جرّة ماء'], size: [1.5, 1.5], cost: { clay: 3, stone: 2 }, rank: 1 },
@@ -76,49 +77,66 @@ export function lookoutHeight(buildings, x, z) {
 
 export function canPlace(state, candidate, player, canStand, groundHeight, protectedSites) {
   if (!Object.hasOwn(structures, candidate.type) || state.buildings.length >= maxBuildings) return false;
+  if (![candidate.x, candidate.z, candidate.angle].every(Number.isFinite)) return false;
   if (!canPay(state, structures[candidate.type].cost) || inFootprint(candidate, player.x, player.z, .7)) return false;
-  // Sample corners, edges and the interior. Terrain collision proxies also protect the existing landmarks.
   const [width, depth] = structures[candidate.type].size;
   const center = groundHeight(candidate.x, candidate.z);
   for (const x of [-width / 2, 0, width / 2]) {
     for (const z of [-depth / 2, 0, depth / 2]) {
       const [px, pz] = worldPoint(candidate, x, z);
-      if (!canStand(px, pz) || Math.abs(groundHeight(px, pz) - center) > .49 ||
-        state.buildings.some(building => inFootprint(building, px, pz, .65))) return false;
+      if (!canStand(px, pz) || Math.abs(groundHeight(px, pz) - center) > .49) return false;
     }
   }
-  // Test in both directions so a smaller building cannot be covered by a larger one.
-  return !state.buildings.some(building => inFootprint(candidate, building.x, building.z, .7)) &&
+  return !state.buildings.some(building => footprintsOverlap(candidate, building)) &&
     !protectedSites.some(site => inFootprint(candidate, site.x, site.z, 1.1));
+}
+
+function footprintsOverlap(a, b) {
+  const [aw, ad] = structures[a.type].size;
+  const [bw, bd] = structures[b.type].size;
+  const cos = Math.abs(Math.cos(a.angle - b.angle));
+  const sin = Math.abs(Math.sin(a.angle - b.angle));
+  const [ax, az] = localPoint(a, b.x, b.z);
+  const [bx, bz] = localPoint(b, a.x, a.z);
+  const gap = .55;
+  return Math.abs(ax) < (aw + bw * cos + bd * sin) / 2 + gap &&
+    Math.abs(az) < (ad + bw * sin + bd * cos) / 2 + gap &&
+    Math.abs(bx) < (bw + aw * cos + ad * sin) / 2 + gap &&
+    Math.abs(bz) < (bd + aw * sin + ad * cos) / 2 + gap;
 }
 
 export function placeStructure(state, candidate, player, canStand, heightAt, protectedSites) {
   if (!canPlace(state, candidate, player, canStand, heightAt, protectedSites)) return null;
-  pay(state, structures[candidate.type].cost);
+  if (!pay(state, structures[candidate.type].cost)) return null;
   const building = { ...candidate, id: 'camp-' + (state.buildings.length + 1) };
   state.buildings.push(building);
   return building;
 }
 
+function storageTransfer(state, building, item, taking) {
+  if (!canStore(building, item) || !state.buildings.includes(building)) return null;
+  const one = { [item]: 1 };
+  const inventory = taking ? packAfter(state, {}, one) : packAfter(state, one);
+  const stash = planItems(state.stashes[building.id] ?? {}, taking ? one : {}, taking ? {} : one, { storage: true });
+  return inventory && stash ? { inventory, stash } : null;
+}
+
+export const canUseStorage = (state, building, item, taking) => Boolean(storageTransfer(state, building, item, taking));
+
 export function useStorage(state, building, item, taking) {
-  if (building.type !== 'cistern' && building.type !== 'store') return false;
-  if (!storageItems(building).includes(item)) return false;
-  const stash = state.stashes[building.id] ??= {};
-  const stored = { inventory: stash };
-  if (taking) {
-    if (item === 'water' && (!quantity(state, 'waterskin') || quantity(state, 'water') >= 5)) return false;
-    if (!pay(stored, { [item]: 1 })) return false;
-    addItems(state, { [item]: 1 });
-    return true;
-  }
-  if (Object.values(stash).reduce((sum, amount) => sum + amount, 0) >= 24 || !pay(state, { [item]: 1 })) return false;
-  addItems(stored, { [item]: 1 });
+  const transfer = storageTransfer(state, building, item, taking);
+  if (!transfer) return false;
+  state.inventory = transfer.inventory;
+  state.stashes[building.id] = transfer.stash;
   return true;
 }
 
 export function storageItems(building) {
-  return building.type === 'cistern' ? ['water'] :
-    ['dates', 'flour', 'rice', 'grilled', 'flatbread', 'dried', 'stew', 'meat', 'milk', 'herbs', 'tea'];
+  return Object.keys(items).filter(id => canStore(building, id));
+}
+
+export function canStore(building, item) {
+  return knownItem(item) && (building.type === 'cistern' ? item === 'water' : building.type === 'store' && item !== 'water');
 }
 
 export function sleepAtCamp(state) {
@@ -126,10 +144,7 @@ export function sleepAtCamp(state) {
   if ((night > .29 && night < .70) && state.needs.energy > 67) return false;
   const untilDawn = ((.275 - night + 1) % 1) * dayLength;
   state.time += night > .70 || night < .275 ? Math.max(21, untilDawn) : 30;
-  state.needs.health = Math.min(100, state.needs.health + 20);
-  state.needs.hunger = Math.max(0, state.needs.hunger - 13);
-  state.needs.thirst = Math.max(0, state.needs.thirst - 18);
-  state.needs.stamina = state.needs.energy = 100;
+  restoreNeeds(state, { health: 20, hunger: -13, thirst: -18, stamina: tuning.maxNeed, energy: tuning.maxNeed });
   return true;
 }
 
@@ -159,7 +174,7 @@ export function animalAction(state, animal, action) {
   }
   if (action === 'collect' && animal.mode === 'penned' && animal.fedUntil > state.time &&
       animal.wateredUntil > state.time && animal.produceAt <= state.time) {
-    addItems(state, animal.kind === 'sheep' ? { wool: 2 } : { milk: 1 });
+    if (!addItems(state, animal.kind === 'sheep' ? { wool: 2 } : { milk: 1 })) return false;
     animal.produceAt = state.time + 46;
     return true;
   }

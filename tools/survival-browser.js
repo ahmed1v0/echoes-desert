@@ -6,7 +6,7 @@ import { newSurvival } from '../src/survival.js';
 import { newBirds } from '../src/survival-hunt.js';
 import { makeAnimal } from '../src/survival-camp.js';
 import { newWildlife } from '../src/survival-expedition.js';
-import { survivalBackupKey, survivalKey } from '../src/survival-save.js';
+import { survivalBackupKey, survivalKey, survivalSaveVersion } from '../src/survival-save.js';
 
 const server = await preview({ preview: { host: '127.0.0.1', port: 0 } });
 const screenshots = process.env.ECHOES_SURVIVAL_SCREENSHOTS;
@@ -31,7 +31,7 @@ async function walkUntil(page, keys, prompt) {
 }
 
 async function seedRun(page, state, x, z, birds = newBirds()) {
-  const save = { version: 1, state, pose: { x, z, yaw: 0, facing: Math.PI }, birds, wildlife: newWildlife() };
+  const save = { version: survivalSaveVersion, state, pose: { x, z, yaw: 0, facing: Math.PI }, birds, wildlife: newWildlife() };
   await page.addInitScript(({ key, save }) => {
     if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify(save));
   }, { key: survivalKey, save });
@@ -55,6 +55,64 @@ async function capture(page, name) {
   if (screenshots) await page.screenshot({ path: join(screenshots, name + '.png'), animations: 'disabled' });
 }
 
+async function pauseForSnapshot(page) {
+  await page.keyboard.press('KeyP');
+  await page.locator('#pause').waitFor();
+  const saved = await snapshot(page);
+  await page.keyboard.press('Escape');
+  await page.locator('#pause').waitFor({ state: 'hidden' });
+  assert.ok(saved, 'pausing writes the survival save');
+  return saved;
+}
+
+// Drive the real keyboard in the production build. Sample position through the player's pause-and-save flow.
+async function walkTo(page, point, axes = ['z', 'x']) {
+  let last = (await pauseForSnapshot(page)).pose;
+  for (const axis of axes) {
+    for (let attempt = 0; Math.abs(point[axis] - last[axis]) > .45; attempt++) {
+      assert.ok(attempt < 7, `walk to ${JSON.stringify(point)} stopped at ${JSON.stringify(last)}`);
+      const distance = point[axis] - last[axis];
+      const key = axis === 'z' ? distance > 0 ? 'KeyS' : 'KeyW' : distance > 0 ? 'KeyD' : 'KeyA';
+      await page.keyboard.down(key);
+      try {
+        // The controller caps movement at 50 ms per render on a slow software renderer.
+        await page.evaluate(seconds => new Promise(resolve => {
+          let elapsed = 0;
+          let previous;
+          function frame(time) {
+            if (previous !== undefined) elapsed += Math.min((time - previous) / 1000, .05);
+            if (elapsed >= seconds) resolve();
+            else {
+              previous = time;
+              requestAnimationFrame(frame);
+            }
+          }
+          requestAnimationFrame(frame);
+        }), Math.min(2.8, Math.abs(distance) / 3.8 + .055));
+      } finally {
+        await page.keyboard.up(key);
+      }
+      last = (await pauseForSnapshot(page)).pose;
+    }
+  }
+}
+
+async function interactWith(page, prompt) {
+  await page.locator('#prompt').filter({ hasText: prompt }).waitFor({ timeout: 7000 });
+  await page.keyboard.press('KeyE');
+}
+
+async function place(page, name, rotate = false) {
+  await page.locator('#survivalBuild').click();
+  await page.getByRole('button', { name: `Build ${name}` }).click();
+  await page.locator('#construction').waitFor();
+  if (rotate) await page.keyboard.press('KeyR');
+  await page.locator('#buildStatus').filter({ hasText: name }).waitFor({ timeout: 7000 });
+  await page.keyboard.press('KeyE');
+  await page.locator('#message').filter({ hasText: `Structure built · ${name}` }).waitFor();
+  await page.locator('#construction').waitFor({ state: 'hidden' });
+}
+
 try {
   browser = await chromium.launch({
     args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
@@ -67,48 +125,116 @@ try {
   assert.equal(await page.locator('#survivalRegion').textContent(), 'Rocky valley');
   assert.match(await page.locator('#survivalWeather').textContent(), /Day 1.*Clear/);
   assert.equal(await page.locator('#survivalNeeds meter').count(), 5);
+  assert.equal(await snapshot(page), null, 'the complete loop starts without a prepared save');
   await capture(page, 'survival-trailhead-en');
   for (const item of ['Wood', 'Fiber']) {
     await walkUntil(page, ['KeyW'], `Gather ${item}`);
     await page.keyboard.press('KeyE');
     await page.locator('#message').filter({ hasText: 'Added to your pack' }).waitFor();
   }
+  await walkUntil(page, ['KeyD'], 'Gather Stone');
+  await page.keyboard.press('KeyE');
+  const gathered = await snapshot(page);
+  assert.equal(gathered.state.inventory.wood, 4);
+  assert.equal(gathered.state.inventory.stone, 4);
+  assert.equal(gathered.state.inventory.fiber, 4);
   await page.keyboard.press('KeyQ');
   await page.locator('#survivalCraft').click();
   await page.getByRole('button', { name: 'Craft Waterskin' }).click();
-  await page.locator('#survivalInventory').click();
-  await page.locator('#survivalContent strong').filter({ hasText: 'Waterskin' }).waitFor();
   await page.keyboard.press('KeyQ');
-  await walkUntil(page, ['KeyA'], 'Hearth');
-  await page.keyboard.press('KeyE');
-  await page.getByRole('button', { name: 'Light fire Hearth' }).click();
-  await page.getByText('Fire burning').waitFor();
+  await walkTo(page, { x: -3.9, z: 19.3 }, ['x', 'z']);
+  await interactWith(page, 'Draw water');
+  assert.equal((await snapshot(page)).state.inventory.water, 5);
   await page.keyboard.press('KeyQ');
-  await walkUntil(page, ['KeyD'], 'Gather Stone');
-  await page.keyboard.press('KeyE');
+  const thirsty = await snapshot(page);
+  await page.getByRole('button', { name: 'Drink Water' }).click();
+  const quenched = await snapshot(page);
+  assert.equal(quenched.state.inventory.water, 4);
+  assert.ok(quenched.state.needs.thirst > thirsty.state.needs.thirst);
+  await page.locator('#survivalCraft').click();
+  await page.getByRole('button', { name: 'Craft Stone hatchet' }).click();
+  assert.equal((await snapshot(page)).state.inventory.axe, 1);
+  console.log('Fresh run gathered supplies, filled and drank from a waterskin, and crafted a stone hatchet.');
   await page.keyboard.press('KeyQ');
-  await page.locator('#survivalBuild').click();
-  await page.getByRole('button', { name: 'Build Campfire' }).click();
-  await page.locator('#construction').waitFor();
-  await page.keyboard.press('KeyR');
-  await page.keyboard.down('ArrowRight');
-  try {
-    await page.waitForFunction(() => !document.querySelector('#placeBuild').disabled);
-  } finally {
-    await page.keyboard.up('ArrowRight');
-  }
-  await page.keyboard.press('KeyE');
-  await page.locator('#message').filter({ hasText: 'Structure built' }).waitFor();
-  await page.locator('#construction').waitFor({ state: 'hidden' });
+  await walkTo(page, { x: 8.5, z: 21.5 });
+  await interactWith(page, 'Gather Wood');
+  await walkTo(page, { x: 11.8, z: 25.4 }, ['x', 'z']);
+  await interactWith(page, 'Gather Stone');
+  await walkTo(page, { x: 10.2, z: 26.6 });
+  await interactWith(page, 'Gather Fiber');
+  assert.equal((await snapshot(page)).state.inventory.wood, 8, 'the hatchet increases the later harvest');
+  await walkTo(page, { x: 15.8, z: 31.3 }, ['z', 'x']);
+  await page.keyboard.press('KeyQ');
+  await page.locator('#survivalCraft').click();
+  await page.getByRole('button', { name: 'Craft Campfire kit' }).click();
+  assert.equal((await snapshot(page)).state.inventory.fireKit, 1);
+  await place(page, 'Campfire', true);
   const built = await snapshot(page);
   assert.equal(built.state.buildings[0].type, 'fire');
-  assert.equal(built.state.inventory.waterskin, 1);
+  assert.equal(built.state.inventory.fireKit, undefined);
+  await walkTo(page, { x: 17.9, z: 31.3 }, ['x', 'z']);
+  await walkTo(page, { x: -2.5, z: 22.4 });
+  await walkTo(page, { x: -3.8, z: 13.7 }, ['z', 'x']);
+  await interactWith(page, 'Gather Dates');
+  assert.equal((await snapshot(page)).state.inventory.dates, 4);
+  await walkTo(page, { x: -2.1, z: 22.4 }, ['x', 'z']);
+  const fire = built.state.buildings[0];
+  await walkTo(page, { x: fire.x, z: fire.z - 1.8 }, ['x', 'z']);
+  await interactWith(page, 'Campfire');
+  await page.getByRole('button', { name: 'Light fire Hearth' }).click();
+  await page.getByRole('button', { name: 'Cooking Flatbread' }).click();
+  await page.keyboard.press('KeyQ');
+  await page.locator('#prompt').filter({ hasText: 'Meal ready' }).waitFor();
+  await interactWith(page, 'Meal ready');
+  await page.getByRole('button', { name: 'Collect Flatbread' }).click();
+  await page.locator('#survivalInventory').click();
+  const beforeMeal = await snapshot(page);
+  await page.getByRole('button', { name: 'Use Flatbread' }).click();
+  const afterMeal = await snapshot(page);
+  assert.equal(afterMeal.state.meals, 1);
+  assert.equal(afterMeal.state.inventory.flatbread, undefined);
+  assert.ok(afterMeal.state.needs.hunger > beforeMeal.state.needs.hunger);
+  console.log('Fresh run placed its own campfire and cooked and ate flatbread from gathered dates.');
+  await page.keyboard.press('KeyQ');
+  await walkTo(page, { x: 21.8, z: 34.3 }, ['x', 'z']);
+  await page.keyboard.press('KeyQ');
+  await page.locator('#survivalCraft').click();
+  await page.getByRole('button', { name: 'Craft Woven shelter cover' }).click();
+  await place(page, 'Bayt sha’ar tent');
+  const established = await pauseForSnapshot(page);
+  assert.equal(established.state.buildings[1].type, 'tent');
+  assert.ok(established.state.waterSources.well.remaining < 9);
+  assert.equal(established.state.inventory.shelterCover, undefined);
+  await capture(page, 'survival-foundation-camp');
+  // Drive the visibility lifecycle without generating a browser navigation or changing gameplay data.
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { configurable: true, value: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  const background = await snapshot(page);
+  await page.waitForTimeout(1350);
+  await page.evaluate(() => {
+    delete document.hidden;
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
   await page.keyboard.press('KeyP');
+  const beforeReload = await snapshot(page);
+  assert.ok(beforeReload.state.time - background.state.time < .7, 'background time is excluded from survival');
   await page.locator('#survivalSave').filter({ hasText: 'Progress saves' }).waitFor();
   await Promise.all([page.waitForEvent('load'), page.locator('#returnToTitle').click()]);
   await launch(page);
+  const afterReload = await pauseForSnapshot(page);
+  assert.deepEqual(afterReload.state.inventory, beforeReload.state.inventory);
+  assert.deepEqual(afterReload.state.buildings, beforeReload.state.buildings);
+  assert.deepEqual(afterReload.state.gathered, beforeReload.state.gathered);
+  assert.deepEqual(afterReload.state.waterSources, beforeReload.state.waterSources);
+  assert.deepEqual(afterReload.state.fires, beforeReload.state.fires);
+  assert.equal(afterReload.state.meals, 1);
+  assert.ok(Math.abs(afterReload.state.time - beforeReload.state.time) < 2);
+  assert.ok(Math.abs(afterReload.state.needs.thirst - beforeReload.state.needs.thirst) < 1);
+  assert.ok(Math.hypot(afterReload.pose.x - beforeReload.pose.x, afterReload.pose.z - beforeReload.pose.z) < .1);
   await page.keyboard.press('KeyQ');
-  await page.locator('#survivalContent strong').filter({ hasText: 'Waterskin' }).waitFor();
+  await page.locator('#survivalContent').getByText('Waterskin', { exact: true }).waitFor();
   assert.equal((await snapshot(page)).state.buildings[0].angle, Math.PI / 4);
   await page.evaluate(key => localStorage.setItem(key, '{broken'), survivalKey);
   // Open a separate context with the saved backup so the current page cannot autosave over the test corruption.
@@ -124,7 +250,7 @@ try {
   assert.deepEqual(recoveryErrors, []);
   await recovery.close();
   assert.deepEqual(errors, []);
-  console.log('Production gathering, crafting, hearth, rotating placement, save reload and corrupt-save recovery passed.');
+  console.log('Fresh survival run passed gathering, filling and drinking, tool and fire crafting, placement, gathering dates, cooking and eating flatbread, shelter, backgrounding, reload and backup recovery.');
   await page.close();
 
   const tradePage = await browser.newPage({ viewport: { width: 880, height: 620 } });
@@ -203,9 +329,11 @@ try {
   const mobileErrors = errorsFrom(mobile);
   const explorer = newSurvival();
   explorer.time = 248;
+  explorer.needs.thirst = 30;
   await seedRun(mobile, explorer, 20, -34);
   await openSurvival(mobile, address, 'ar');
   await mobile.locator('#survivalWeather').filter({ hasText: 'عاصفة رمليّة' }).waitFor();
+  await mobile.locator('#survivalWarnings').filter({ hasText: 'العطش' }).waitFor();
   await mobile.locator('#touchControls').waitFor();
   await capture(mobile, 'survival-storm-ar-portrait');
   await mobile.locator('#survivalBtn').tap();

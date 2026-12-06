@@ -1,27 +1,30 @@
 # Echoes of the Desert | أصداء الصحراء
 
-An Arabic-first 3D survival and exploration game set in a fictional valley inspired by southern Jordan. Explore the desert, gather water, hunt and cook, raise sheep and goats, and build a Bedouin camp. The original Wadi Rum chapter, Camp Life, Petra survey and horse ride are available from the title or adventure pause menu.
+An Arabic-first 3D game set in a fictional valley inspired by southern Jordan. Choose **Desert Survival** to gather water, hunt and cook, raise livestock and build a Bedouin camp. Choose **Creative** for the Wadi Rum missions, Echoes and the hidden passage to Petra.
 
 ## Desert Survival
 
-Select **Desert Survival** to start or resume a run. Start near the trailhead well and hearth. Gather fiber for a waterskin, wood for a fire, and stone for a sling. The field kit has your supplies, recipes, building plans, and a journal of places and milestones. A round trip into the valley can bring back water, ingredients, and animals.
+Select **Desert Survival** to start or resume a run. At the trailhead, gather fiber for a waterskin and make a stone hatchet to bring back more wood and stone. Fill your waterskin at a well, then drink from the pack. Water sources show how much they hold and refill after a short wait.
 
 - Use **E** or **Interact** to act on the prompt. Press **Q** or tap **Field kit** to open your pack. **J** opens the journal and **X** toggles quiet movement.
-- Choose **Build**, face open ground, then press **R** to rotate and **E** to place, or use the on-screen controls. A tent provides shelter, a pen protects livestock and a fire lets you cook.
+- Make a campfire kit in **Craft**, then place it in **Build**. Light it with wood and cook flatbread with gathered dates, flour, and carried water. Make a woven cover to build a shelter.
+- Face open ground, then press **R** to rotate a structure and **E** to place it, or use the on-screen controls. Use a chest to make room in your pack. Rest in shelter when tired, and keep food and water up so stamina recovers faster.
 - Visit the caravan traveler at the trailhead in the morning or at the trading post around midday. Barter supplies, buy and sell livestock, and trade for seeds.
 - Survival saves automatically in the current browser. Use **Save and return to title** from the pause menu when leaving. The game can recover a previous valid snapshot if the current one is damaged.
 
-## Original adventure
+[Phase 1 survival foundation](docs/development/SURVIVAL_FOUNDATION.md)
+
+## Creative
 
 Chapter One is playable in Arabic and English. Red cloth and stone markers lead to three optional Echoes, which can be reread or heard in the journal. The camp and ridge Echoes unlock their own mini-games. The lookout ends the chapter and offers free exploration.
 
-Open **World map** from the pause menu to travel between the valley and Petra. Follow the Siq to discover the Treasury, then help the surveyor read three marks, align the survey board, and find the pottery replica. **Q** recalls the survey clues. Petra uses a compressed fictional route based on the [Siq](https://www.visitpetra.jo/en/Location/25) and [Treasury](https://visitpetra.jo/en/Location/2). The survey and its replica are original game content.
+The guide's notes hint at a hidden passage off the main route. Interact with it on foot to reach Petra. Use the return passage near the Siq entrance to return to the valley. Follow the Siq to discover the Treasury, then help the surveyor read three marks, align the survey board, and find the pottery replica. **Q** recalls the survey clues. Petra uses a compressed fictional route based on the [Siq](https://www.visitpetra.jo/en/Location/25) and [Treasury](https://visitpetra.jo/en/Location/2). The survey and its replica are original game content.
 
 Choose **Wadi Rum Timed Ride** from the valley pause menu to race the camp horse. Follow the lit gates in order, steer around rocks, and finish within 45 seconds. A finish earns the race ribbon and records your best time in this browser.
 
 Open **Explorer profile** from the title or pause menu to see your level, XP, coins, discoveries, achievements, and unlocked outfits. Rewards come from discoveries and first completions. Replaying a solved survey or improving a race time keeps its original reward.
 
-Choose **Camp Life** from the title screen to play a morning at the camp. Speak to the campkeeper, find the missing waterskin and provisions chest, and walk with the loose goat to its trough. Feed the goat and return the supplies to finish the morning. Each new morning moves the supply caches. The game saves the number of mornings completed in this browser.
+Choose **Camp Life** from Creative’s valley pause menu to play a morning at the camp. Speak to the campkeeper, find the missing waterskin and provisions chest, and walk with the loose goat to its trough. Feed the goat and return the supplies to finish the morning. **Leave Camp Life** returns you to the point where you started the activity. The game saves the number of mornings completed in this browser.
 
 ## Play Echoes of the Desert
 
@@ -62,7 +65,7 @@ The production output is in `dist/` and can be hosted by any static HTTP server.
 - On a touchscreen, use the on-screen arrows to move, drag the scene to look around, and tap **Interact**. Both portrait and landscape support play.
 - Open **Settings** to switch languages, adjust sensitivity, choose a sprint mode, or change master, music and effects volume. The current browser saves these choices.
 - **E** to speak to the guide or open a nearby Echo. Choose its listen button to hear the memory. Echo audio follows the effects volume and mute settings.
-- In either mode, approach the saddled horse beside the camp and press **E** to mount. Ride with **W A S D**, use **Shift** to gallop, and press **E** again to dismount on clear ground.
+- In Creative, approach the saddled horse beside the camp and press **E** to mount. Ride with **W A S D**, use **Shift** to gallop, and press **E** again to dismount on clear ground.
 - **Q** opens the guide’s clues or the Camp Life chores, depending on the mode. **J** opens the Echoes journal. **P** opens the pause menu.
 - **F** shows a brief bearing toward the current objective. It updates as you turn.
 - **Escape** releases the mouse or closes the active panel. Press a fresh movement or look key when a panel closes, or click to restore mouse look.

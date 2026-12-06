@@ -4,7 +4,7 @@ import englishMission from '../data/mission.en.json';
 const ar = {
   title: 'أصداء الصحراء', subtitle: 'Echoes of the Desert', location: 'وادي مستوحى من وادي رم، الأردن',
   tagline: 'اجمع الماء والمؤن وشَيِّد مخيّمك في وادٍ مستوحى من جنوب الأردن.',
-  play: 'العب منفردًا', freePlay: 'استكشف الوادي', settings: 'الإعدادات', pause: 'إيقاف مؤقت',
+  play: 'الإبداع', settings: 'الإعدادات', pause: 'إيقاف مؤقت',
   touchHelp: 'استخدم الأسهم للحركة واسحب على المشهد للنظر. استخدم زرّ الركض للإسراع وزرّ التفاعل للحديث أو التفاعل مع الأشياء.',
   closeHelp: 'إغلاق',
   menu: 'القائمة', compass: 'الاتجاه', campTasks: 'المهامّ',
@@ -45,7 +45,8 @@ const ar = {
   challengeUnavailable: 'تعذّر تحميل التحدّي. أعد تحميل الصفحة للمحاولة مجددًا.',
   challengeTitles: { weave: 'نسيج المخيّم', cairn: 'رصّ حجارة الحافّة' },
   camp: {
-    play: 'حياة المخيّم', log: 'مهامّ المخيّم', day: day => `المخيّم · اليوم ${day}`,
+    play: 'حياة المخيّم', leave: 'غادر نشاط المخيّم', unavailable: 'تعذّر فتح نشاط المخيّم. حاول مجدّدًا.',
+    log: 'مهامّ المخيّم', day: day => `المخيّم · اليوم ${day}`,
     intro: 'استعِد القِربة وصندوق المؤن. اقترب من الماعز ونادِها، ثم ابقَ بجانبها حتى تصل إلى المعلف. قدّم لها العلف وعد إلى راعي المخيّم.',
     summary: 'عادت المؤن إلى المخيّم، والماعز عند المعلف. انتهت مهامّ الصباح.',
     next: 'ابدأ صباحًا جديدًا', title: 'العودة إلى شاشة البداية',
@@ -72,7 +73,7 @@ const ar = {
 const en = {
   title: 'Echoes of the Desert', subtitle: 'أصداء الصحراء', location: 'A valley inspired by Wadi Rum, Jordan',
   tagline: 'Find water, gather supplies, and build a camp in a valley inspired by southern Jordan.',
-  play: 'Play solo', freePlay: 'Explore the valley', settings: 'Settings', pause: 'Pause',
+  play: 'Creative', settings: 'Settings', pause: 'Pause',
   touchHelp: 'Use the arrows to move and drag the scene to look around. Use Sprint to move faster and Interact to talk or use nearby objects.',
   closeHelp: 'Close',
   menu: 'Menu', compass: 'Bearing', campTasks: 'Chores',
@@ -113,7 +114,8 @@ const en = {
   challengeUnavailable: 'The mini-game could not load. Reload the page to try again.',
   challengeTitles: { weave: 'Camp Weave', cairn: 'Ridge Cairn' },
   camp: {
-    play: 'Camp Life', log: 'Camp chores', day: day => `Camp · Day ${day}`,
+    play: 'Camp Life', leave: 'Leave Camp Life', unavailable: 'Camp Life could not open. Try again.',
+    log: 'Camp chores', day: day => `Camp · Day ${day}`,
     intro: 'Recover the waterskin and the provisions chest. Find the goat, call it, and stay nearby as it walks home. Feed it at the trough, then bring the supplies to the campkeeper.',
     summary: 'The supplies are back and the goat has been fed. Your morning chores are done.',
     next: 'Start next morning', title: 'Return to title',

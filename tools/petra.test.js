@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import {
   canWalkPetra, claimSurveyCache, newSurvey, readMark, surveyCache, surveyMarks, surveyor, turnSurveyDial
 } from '../src/petra.js';
+import { nearbyPetraGateway, petraGateways } from '../src/petra-gateway.js';
 
 test('the survey requires all marks, the correct dial sequence and one cache claim', () => {
   const survey = newSurvey();
@@ -29,4 +30,12 @@ test('survey destinations lie inside the accessible gorge and Treasury court', (
   }
   assert.equal(canWalkPetra(10, 4), false);
   assert.equal(canWalkPetra(0, -45), false);
+});
+
+test('Petra has a local passage at each end, clear of the arrival point', () => {
+  assert.equal(nearbyPetraGateway('valley', { x: 0, z: 22 }), undefined);
+  assert.equal(nearbyPetraGateway('valley', { x: -14, z: -45 }).destination, 'petra');
+  assert.ok(canWalkPetra(...petraGateways.petra.position));
+  assert.equal(nearbyPetraGateway('petra', { x: 0, z: 15 }), undefined);
+  assert.equal(nearbyPetraGateway('petra', { x: 0, z: 16.3 }).destination, 'valley');
 });

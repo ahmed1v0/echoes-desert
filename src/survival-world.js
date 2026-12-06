@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { groundHeight } from './world.js';
-import { resources } from './survival.js';
+import { resources, waterSource } from './survival.js';
 import { hearth } from './survival-hunt.js';
 
 export function createSurvivalWorld(scene) {
@@ -18,6 +18,12 @@ export function createSurvivalWorld(scene) {
   const basin = new THREE.CylinderGeometry(.65, .55, .25, 11);
   const water = new THREE.CircleGeometry(.54, 11);
   const resourceMeshes = new Map();
+  const waterSurfaces = new Map();
+  const targetRing = new THREE.Mesh(new THREE.RingGeometry(.63, .685, 28),
+    new THREE.MeshBasicMaterial({ color: 0xf4c694, transparent: true, opacity: .8, depthWrite: false, side: THREE.DoubleSide }));
+  targetRing.rotation.x = -Math.PI / 2;
+  targetRing.visible = false;
+  group.add(targetRing);
   for (const site of resources) {
     const marker = new THREE.Group();
     marker.position.set(site.x, groundHeight(site.x, site.z), site.z);
@@ -30,6 +36,7 @@ export function createSurvivalWorld(scene) {
       surface.rotation.x = -Math.PI / 2;
       surface.position.y = .23;
       marker.add(base, surface);
+      waterSurfaces.set(site.id, surface);
       for (let i = 0; i < 7; i++) {
         const edge = new THREE.Mesh(rock, rim);
         edge.position.set(Math.sin(i * .898) * .64, .14, Math.cos(i * .898) * .64);
@@ -128,8 +135,18 @@ export function createSurvivalWorld(scene) {
   return {
     group,
     makeHearth,
+    highlight(site) {
+      targetRing.visible = Boolean(site);
+      if (!site) return;
+      targetRing.scale.setScalar(site.item === 'water' ? 1.3 : 1);
+      targetRing.position.copy(resourceMeshes.get(site.id).position);
+      targetRing.position.y += .16;
+    },
     update(state) {
-      for (const site of resources) resourceMeshes.get(site.id).visible = (state.gathered[site.id] ?? 0) <= state.time;
+      for (const site of resources) {
+        if (site.item === 'water') waterSurfaces.get(site.id).visible = waterSource(state, site.id).remaining > 0;
+        else resourceMeshes.get(site.id).visible = (state.gathered[site.id] ?? 0) <= state.time;
+      }
     },
     animate(state, birds, motion) {
       trailFire.fire.visible = (state.fires[hearth.id]?.until ?? 0) > state.time;
