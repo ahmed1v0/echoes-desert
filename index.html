@@ -83,6 +83,19 @@
         <button id="touchInteract" type="button" dir="auto">التفاعل</button>
       </div>
     </div>
+    <nav id="mobileControls" aria-label="عناصر التحكم باللمس">
+      <div class="touch-pad" aria-label="الحركة">
+        <button type="button" class="move up" data-key="KeyW" aria-label="التقدم">▲</button>
+        <button type="button" class="move left" data-key="KeyA" aria-label="التحرك يسارًا">◀</button>
+        <button type="button" class="move down" data-key="KeyS" aria-label="التراجع">▼</button>
+        <button type="button" class="move right" data-key="KeyD" aria-label="التحرك يمينًا">▶</button>
+      </div>
+      <div class="touch-actions">
+        <button type="button" id="touchSprint" data-key="ShiftLeft" aria-pressed="false">ركض</button>
+        <button type="button" id="touchTalk">تحدّث</button>
+      </div>
+      <p>اسحب على المشهد للنظر</p>
+    </nav>
     <button id="look" type="button" data-copy="mouseLook" hidden>استئناف النظر بالفأرة</button>
     <section id="survivalPanel" class="game-panel" hidden role="dialog" aria-modal="true" aria-labelledby="survivalTitle">
       <h2 id="survivalTitle"></h2>
