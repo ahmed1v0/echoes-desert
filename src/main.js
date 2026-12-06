@@ -16,6 +16,7 @@ import { createHorseModel } from './horse-model.js';
 import { createPetraWorld } from './petra-world.js';
 import { advanceRace, newRace, raceCopy, raceGates, raceLimitMs, raceObstacles, raceSpawn } from './race.js';
 import { createRaceWorld } from './race-world.js';
+import { survivalCopy } from './survival-copy.js';
 import { expeditionProgress, hasOutfit, outfits, progressCopy } from './progression.js';
 import {
   claimSurveyCache, newSurvey, petraCopy, petraSpawn, readMark, surveyCache,
@@ -43,6 +44,7 @@ const panels = {
   ending: { focus: 'continueExploring' },
   journal: { focus: 'closeJournal' },
   challenge: { focus: 'challengeTitle' },
+  survivalPanel: { trigger: 'survivalBtn', focus: 'survivalInventory' },
   camp: { trigger: 'campBtn', focus: 'closeCamp' }
 };
 const volumeChannels = ['master', 'music', 'effects'];
@@ -99,6 +101,7 @@ let race;
 let raceWorld;
 let raceFromPause = false;
 let raceSeconds;
+let survival;
 
 function resize({ camera, renderer }) {
   const { clientWidth: width, clientHeight: height } = viewport;
@@ -126,6 +129,7 @@ function disposeEngine() {
   horse = undefined;
   petraWorld = undefined;
   raceWorld = undefined;
+  survival = undefined;
   disposeRendering(previous);
 }
 
@@ -276,9 +280,23 @@ function updateHud() {
   $('campBtn').hidden = !camp;
   $('pauseExpedition').hidden = Boolean(camp);
   $('pauseRace').hidden = Boolean(camp) || region !== 'valley';
-  $('returnToTitle').hidden = !camp;
+  $('returnToTitle').hidden = !camp && !survival;
   $('controlsNotes').textContent = camp ? copy.camp.log : copy.clues;
   $('progress').setAttribute('aria-label', camp ? copy.camp.inventory : copy.progressLabel);
+  $('survivalStatus').hidden = !survival;
+  $('survivalBtn').hidden = !survival;
+  $('journalBtn').hidden = Boolean(survival);
+  $('pauseJournal').hidden = Boolean(survival);
+  $('playerStats').hidden = Boolean(survival);
+  document.body.classList.toggle('survival-mode', Boolean(survival));
+  if (survival) {
+    for (const id of ['routeProgress', 'clueBtn', 'bearingBtn', 'resetProgress', 'pauseExpedition', 'pauseRace']) $(id).hidden = true;
+    $('controlsNotes').textContent = survivalCopy[profile.locale].pack;
+    $('nextLandmark').textContent = '';
+    $('progress').textContent = '';
+    survival.renderLanguage();
+    return;
+  }
   if (racing) {
     const text = raceCopy[profile.locale];
     $('objective').textContent = text.name;
@@ -644,6 +662,8 @@ function renderLanguage() {
     element.setAttribute('aria-label', copy[element.dataset.copyLabel]);
   }
   $('playCamp').textContent = copy.camp.play;
+  $('playSurvival').textContent = survivalCopy[profile.locale].play;
+  $('survivalBtnLabel').textContent = survivalCopy[profile.locale].pack;
   $('campBtnLabel').textContent = copy.camp.log;
   $('returnToTitle').textContent = copy.camp.title;
   $('nextCampMorning').textContent = copy.camp.next;
@@ -1002,6 +1022,7 @@ function updateBearing(time) {
 }
 
 function interact() {
+  if (survival) return survival.interact();
   if (region === 'petra') {
     interactPetra(petraContact());
     return;
@@ -1121,7 +1142,8 @@ function frame(time) {
   lastFrame = time;
   if (dt <= 0) return;
   const { controller, renderer, scene, camera, lighting, player, updateWind } = engine;
-  const speed = controller.step(dt);
+  const allowedToSprint = survival?.canSprint() ?? true;
+  const speed = controller.step(dt, allowedToSprint);
   const mounted = controller.isMounted();
   horse.animate(dt, mounted ? speed : 0, reducedMotion.matches);
   if (region === 'valley') {
@@ -1130,7 +1152,8 @@ function frame(time) {
   }
   if (camp && campWorld.update(camp, player.position, dt, !reducedMotion.matches)) interactWithCamp('arrive');
   engine.worldTime = (engine.worldTime + dt) % 420;
-  const night = THREE.MathUtils.smoothstep(engine.worldTime, 145, 225) *
+  const night = survival?.step(dt, allowedToSprint && controller.isSprinting() && speed > 4) ??
+    THREE.MathUtils.smoothstep(engine.worldTime, 145, 225) *
     (1 - THREE.MathUtils.smoothstep(engine.worldTime, 330, 415));
   if (night !== engine.skyNight.value) {
     engine.skyNight.value = night;
@@ -1140,7 +1163,7 @@ function frame(time) {
   audio?.update(dt, speed, player.position, camera, mounted, region === 'petra');
   const { copy } = language;
   const contact = region === 'petra' ? petraContact() : undefined;
-  const hint = region === 'petra' ? petraCopy[profile.locale][`${contact?.type}Prompt`] ?? '' :
+  const hint = survival ? survival.prompt() : region === 'petra' ? petraCopy[profile.locale][`${contact?.type}Prompt`] ?? '' :
     mounted ? '' : interactionPrompt(player, copy);
   const prompt = hint.replace('{input}', touchDevice.matches ? copy.touchInteract : copy.keyboardInteract);
   if ($('prompt').textContent !== prompt) $('prompt').textContent = prompt;
@@ -1163,7 +1186,7 @@ function frame(time) {
       camera.position.set(0, 4.3, -12);
       camera.lookAt(5, 11.8, -44.5);
     }
-  } else if (!camp) updateMission();
+  } else if (!camp && !survival) updateMission();
   if (!panel && bearingUntil) {
     updateBearing(time);
     if (time >= bearingUntil || (camp ? camp.complete : state.complete)) bearingUntil = 0;
@@ -1172,11 +1195,12 @@ function frame(time) {
   renderer.render(scene, camera);
 }
 
-async function start(campMode) {
+async function start(mode = 'chapter') {
   const play = $('play');
   if (play.disabled) return;
   play.disabled = true;
   $('playCamp').disabled = true;
+  $('playSurvival').disabled = true;
   $('launchExplore').disabled = true;
   $('launchProfile').disabled = true;
   $('launchSettings').disabled = true;
@@ -1187,12 +1211,20 @@ async function start(campMode) {
     audio = createAudio([guideX, groundHeight(guideX, guideZ) + 1.2, guideZ], profile);
     if (!engine) await prepare();
     if (lifetime.signal.aborted) return;
-    if (campMode) {
+    if (mode === 'camp') {
       const { createCampWorld } = await import('./camp-world.js');
       if (lifetime.signal.aborted) return;
       camp = startCampDay(Math.min(profile.campMornings + 1, Number.MAX_SAFE_INTEGER));
       campWorld = createCampWorld(engine.scene);
       campWorld.reset(camp);
+    } else if (mode === 'survival') {
+      const { createSurvivalSession } = await import('./survival-session.js');
+      if (lifetime.signal.aborted) return;
+      survival = createSurvivalSession(engine, {
+        locale: () => profile.locale, notify: message => notify(() => message),
+        open: () => setPanel('survivalPanel'),
+        cue: kind => kind === 'gather' ? audio?.discovery() : audio?.panel()
+      });
     }
     updateHud();
     engine.controller.positionCamera(1);
@@ -1213,6 +1245,7 @@ async function start(campMode) {
     reportStartupError(error);
     play.disabled = false;
     $('playCamp').disabled = false;
+    $('playSurvival').disabled = false;
     $('launchExplore').disabled = false;
     $('launchProfile').disabled = false;
     $('launchSettings').disabled = false;
@@ -1232,10 +1265,16 @@ function syncAudioPause() {
   audio?.setSuspended(document.hidden || !document.hasFocus());
 }
 
-$('play').addEventListener('click', () => start(false), listenerOptions);
-$('playCamp').addEventListener('click', () => start(true), listenerOptions);
+$('play').addEventListener('click', () => start(), listenerOptions);
+$('playCamp').addEventListener('click', () => start('camp'), listenerOptions);
+$('playSurvival').addEventListener('click', () => start('survival'), listenerOptions);
+$('survivalBtn').addEventListener('click', () => survival?.open(), listenerOptions);
+$('closeSurvival').addEventListener('click', closePanel, listenerOptions);
+$('survivalTabs').addEventListener('click', event => {
+  if (event.target.dataset.view) survival?.open(event.target.dataset.view);
+}, listenerOptions);
 $('launchExplore').addEventListener('click', async () => {
-  await start(false);
+  await start();
   if (active) openExpedition('map');
 }, listenerOptions);
 for (const id of ['launchProfile', 'pauseProfile']) {
@@ -1417,7 +1456,7 @@ document.addEventListener('keydown', event => {
   if (panel) {
     if (event.code === 'Tab') keepFocusInPanel(event);
     if (panel === 'challenge' && event.repeat && event.code === 'Enter') event.preventDefault();
-    if (!event.repeat && (event.code === 'Escape' || ((panel === 'dialog' || panel === 'camp') && event.code === 'KeyQ') ||
+    if (!event.repeat && (event.code === 'Escape' || ((panel === 'dialog' || panel === 'camp' || panel === 'survivalPanel') && event.code === 'KeyQ') ||
         ((panel === 'journal' || panel === 'challenge') && event.code === 'KeyJ'))) {
       event.preventDefault();
       closePanel();
@@ -1428,14 +1467,15 @@ document.addEventListener('keydown', event => {
   if (engine.controller.setKey(event.code, true) || ['KeyQ', 'KeyE', 'KeyJ', 'KeyP', 'KeyF', 'KeyC'].includes(event.code)) event.preventDefault();
   if (event.code === 'KeyC') engine.controller.centerView();
   if (event.code === 'KeyQ' && race?.result !== 'running') {
-    if (camp) openCampChecklist();
+    if (survival) survival.open();
+    else if (camp) openCampChecklist();
     else if (region === 'petra') openExpedition('surveyNotes');
     else openClues();
   }
   if (event.code === 'KeyP') setPanel('pause');
-  if (event.code === 'KeyJ') openJournal();
+  if (event.code === 'KeyJ') survival ? survival.open('journal') : openJournal();
   if (event.code === 'KeyE') interact();
-  if (event.code === 'KeyF' && region === 'valley' && race?.result !== 'running') requestBearing();
+  if (event.code === 'KeyF' && !survival && region === 'valley' && race?.result !== 'running') requestBearing();
 }, listenerOptions);
 document.addEventListener('keyup', event => engine?.controller.setKey(event.code, false), listenerOptions);
 

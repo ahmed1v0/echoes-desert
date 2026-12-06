@@ -25,3 +25,7 @@ Desert Survival is a free-form game in the existing Wadi Rum-inspired valley. Ke
 Rules and persistent state live in plain JavaScript modules. Three.js meshes and the interface consume that state through the existing entry point. Use modular placement on the current terrain. A voxel world or another engine would require replacing the terrain, movement and asset pipeline before players could use the new systems.
 
 Each phase must build, pass the Node tests, and include a targeted gameplay check. Use the browser suite against the final production output, including desktop and portrait touch layouts, state recovery, and existing modes. Keep the phase notes current as mechanics land. Track real-device performance and Jordanian cultural review as release validation items.
+
+## Core survival
+
+Choose **Desert Survival** from the title. The trailhead has renewable resource patches and a shallow well. Draw directly from the well or use fiber to craft a waterskin and fill it. Open the field kit with **Q** or its HUD button. Sprinting costs stamina and accelerates needs. Exhaustion sends the player back to the trailhead with their pack.

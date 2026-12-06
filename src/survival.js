@@ -1,0 +1,115 @@
+export const dayLength = 420;
+export const survivalSpawn = [0, 22];
+
+export const resources = [
+  ['wood-1', 'wood', -1.4, 17.9], ['stone-1', 'stone', 2.8, 17.3], ['fiber-1', 'fiber', .9, 13.9],
+  ['fruit-1', 'dates', -3.8, 13], ['well', 'water', -4.3, 19.3],
+  ['wood-2', 'wood', 6, 2.9], ['stone-2', 'stone', 10, -6], ['fiber-2', 'fiber', 1, -9],
+  ['water-2', 'water', 15, -31], ['fruit-2', 'dates', 12, -33], ['wood-3', 'wood', 13, -35],
+  ['stone-3', 'stone', -1, -53], ['fiber-3', 'fiber', 3, -56], ['wood-4', 'wood', -1, -63]
+].map(([id, item, x, z]) => ({ id, item, x, z }));
+
+export const items = {
+  wood: ['Wood', 'حطب'], stone: ['Stone', 'حجر'], fiber: ['Fiber', 'ألياف'],
+  dates: ['Dates', 'تمر'], water: ['Water', 'ماء'],
+  waterskin: ['Waterskin', 'قربة ماء'], sling: ['Sling', 'مقلاع']
+};
+
+export const recipes = [
+  { item: 'waterskin', cost: { fiber: 2 }, unique: true },
+  { item: 'sling', cost: { fiber: 2, stone: 1 }, unique: true }
+];
+
+export const servings = { dates: { hunger: 16, stamina: 4 }, water: { thirst: 28 } };
+export const needs = ['health', 'hunger', 'thirst', 'stamina', 'energy'];
+const clamp = (value, min = 0, max = 100) => Math.max(min, Math.min(max, value));
+
+export function newSurvival() {
+  return {
+    time: dayLength * .275,
+    needs: { health: 100, hunger: 83, thirst: 78, stamina: 100, energy: 93 },
+    inventory: { dates: 1 },
+    gathered: {}
+  };
+}
+
+export function skyAt(time) {
+  const hour = time % dayLength / dayLength * 24;
+  const sun = Math.sin((hour - 6) / 24 * Math.PI * 2);
+  return {
+    hour,
+    day: Math.floor(time / dayLength) + 1,
+    night: 1 - clamp((sun + .16) / .48, 0, 1),
+    temperature: Math.round(13 + 24 * Math.max(0, sun))
+  };
+}
+
+export const quantity = (state, item) => state.inventory[item] ?? 0;
+export const canPay = (state, cost) => Object.entries(cost).every(([item, amount]) => quantity(state, item) >= amount);
+
+export function addItems(state, amounts) {
+  for (const [item, amount] of Object.entries(amounts)) {
+    const next = quantity(state, item) + amount;
+    if (next > 0) state.inventory[item] = next;
+    else delete state.inventory[item];
+  }
+}
+
+export function pay(state, cost) {
+  if (!canPay(state, cost)) return false;
+  addItems(state, Object.fromEntries(Object.entries(cost).map(([item, amount]) => [item, -amount])));
+  return true;
+}
+
+export function gather(state, site) {
+  if ((state.gathered[site.id] ?? 0) > state.time) return 'regrowing';
+  if (site.item === 'water') {
+    if (quantity(state, 'waterskin')) {
+      if (quantity(state, 'water') >= 5) return 'full';
+      addItems(state, { water: 5 - quantity(state, 'water') });
+      return 'filled';
+    }
+    state.needs.thirst = 100;
+    return 'drank';
+  }
+  addItems(state, { [site.item]: site.item === 'dates' ? 3 : 4 });
+  state.gathered[site.id] = state.time + 85;
+  return 'gathered';
+}
+
+export function canCraft(state, recipe) {
+  return (!recipe.unique || !quantity(state, recipe.item)) && canPay(state, recipe.cost);
+}
+
+export function craft(state, recipe) {
+  if (!canCraft(state, recipe)) return false;
+  pay(state, recipe.cost);
+  addItems(state, { [recipe.item]: 1 });
+  return true;
+}
+
+export function consume(state, item) {
+  const serving = Object.hasOwn(servings, item) ? servings[item] : undefined;
+  if (!serving || !pay(state, { [item]: 1 })) return false;
+  for (const [need, amount] of Object.entries(serving)) state.needs[need] = clamp(state.needs[need] + amount);
+  return true;
+}
+
+export function stepSurvival(state, dt, { sprinting = false, sheltered = false } = {}) {
+  state.time += dt;
+  const vital = state.needs;
+  const { temperature } = skyAt(state.time);
+  const exposed = !sheltered && (temperature >= 35 || temperature <= 14);
+  vital.hunger = clamp(vital.hunger - dt * (sprinting ? .18 : .10));
+  vital.thirst = clamp(vital.thirst - dt * (.14 + (sprinting ? .17 : 0) + (exposed ? .13 : 0)));
+  vital.energy = clamp(vital.energy - dt * (sprinting ? .16 : .09));
+  vital.stamina = clamp(vital.stamina + dt * (sprinting ? -7 : 9), 0, 55 + vital.energy * .45);
+  const strain = Number(vital.thirst === 0) + Number(vital.hunger === 0) + Number(vital.energy === 0 && exposed);
+  const recovering = sheltered && vital.hunger > 55 && vital.thirst > 55;
+  vital.health = clamp(vital.health + dt * (strain ? -strain * 1.15 : recovering ? .9 : 0));
+  return vital.health === 0;
+}
+
+export function recoverAtTrailhead(state) {
+  Object.assign(state.needs, { health: 65, hunger: 50, thirst: 62, stamina: 50, energy: 58 });
+}

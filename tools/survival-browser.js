@@ -1,0 +1,40 @@
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright-core';
+import { preview } from 'vite';
+
+const server = await preview({ preview: { host: '127.0.0.1', port: 0 } });
+let browser;
+try {
+  browser = await chromium.launch({
+    args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
+    ...(process.env.ECHOES_BROWSER ? { executablePath: process.env.ECHOES_BROWSER } : { channel: 'msedge' })
+  });
+  const address = `http://127.0.0.1:${server.httpServer.address().port}/`;
+  const page = await browser.newPage({ viewport: { width: 960, height: 650 } });
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto(`${address}?lang=en`);
+  await page.getByRole('button', { name: 'Desert Survival' }).click();
+  await page.locator('#survivalStatus').waitFor();
+  assert.equal(await page.locator('#survivalNeeds meter').count(), 5);
+  for (const item of ['Wood', 'Fiber']) {
+    await page.keyboard.down('KeyW');
+    try {
+      await page.locator('#prompt').filter({ hasText: `Gather ${item}` }).waitFor();
+    } finally {
+      await page.keyboard.up('KeyW');
+    }
+    await page.keyboard.press('KeyE');
+    await page.locator('#message').filter({ hasText: 'Added to your pack' }).waitFor();
+  }
+  await page.keyboard.press('KeyQ');
+  await page.locator('#survivalCraft').click();
+  await page.getByRole('button', { name: 'Craft Waterskin' }).click();
+  await page.locator('#survivalInventory').click();
+  await page.locator('#survivalContent strong').filter({ hasText: 'Waterskin' }).waitFor();
+  assert.deepEqual(errors, []);
+  console.log('Production survival launch, live gathering and waterskin crafting passed.');
+} finally {
+  await browser?.close();
+  await server.close();
+}

@@ -94,6 +94,35 @@ kbd {
 .tagline { max-width: 43ch; font-size: 1.05rem; line-height: 1.6; }
 .launch-actions { display: flex; flex-wrap: wrap; gap: 12px; }
 .launch-actions button { padding: 12px 20px; }
+.launch-actions .survival-launch {
+  background: #dcaf72;
+  color: #201c17;
+  border-color: #e9c591;
+  font-weight: 700;
+}
+
+#survivalStatus { margin-block-start: .42rem; }
+#survivalWeather { font-size: .8rem; color: #ebd3ac; }
+#survivalNeeds { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .4rem; margin-block-start: .35rem; }
+#survivalNeeds div { display: grid; gap: .15rem; font-size: .72rem; }
+#survivalNeeds meter { width: 100%; height: .55rem; accent-color: #d8b17e; }
+#survivalNeeds meter::-webkit-meter-optimum-value { background: #c2c99a; }
+#survivalNeeds meter::-webkit-meter-suboptimum-value { background: #e2ad6f; }
+#survivalNeeds meter::-webkit-meter-even-less-good-value { background: #df8269; }
+#survivalTabs button[aria-pressed="true"] { background: #d6ae7e; color: #231c16; }
+#survivalContent { display: grid; gap: .5rem; margin-block: .8rem; }
+.survival-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: .8rem;
+  padding: .52rem .7rem;
+  background: #f4d3a111;
+  border-radius: .35rem;
+}
+.survival-row small { display: block; color: #dfcdaf; margin-block-start: .12rem; }
+.survival-row button { flex-shrink: 0; }
+.touch-device.survival-mode #survivalStatus { grid-column: 1 / -1; }
 .keyboard-help { margin: 0 0 12px; }
 .keyboard-help div {
   display: flex;
